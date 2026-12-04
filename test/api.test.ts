@@ -260,3 +260,24 @@ test("each website enquiry is emailed to the owner when alerts are switched on",
   } finally { globalThis.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.LEADS_EMAIL; }
   assert.equal((await owner("POST", "/api/leads/alerts/test", {})).status, 400);
 });
+
+test("API keys let a helper use the backend, and can be switched off", async () => {
+  const owner = client();
+  await owner("POST", "/api/auth/login", { email: "ana@example.com", password: "correct horse" });
+  const k = (await owner("POST", "/api/keys", { name: "Claude" })).json;
+  assert.match(k.key, /^lhq_[\w-]{40,}$/);
+  const list = (await owner("GET", "/api/keys")).json;
+  assert.equal(list[0].name, "Claude");
+  assert.equal(list[0].key, undefined); // never shown again
+  const withKey = (method: string, path: string, key: string, body?: unknown) => app.fetch(new Request("http://localhost" + path, {
+    method, headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: body === undefined ? undefined : JSON.stringify(body) }));
+  const brands = await withKey("GET", "/api/brands", k.key);
+  assert.equal(brands.status, 200);
+  assert.ok(((await brands.json()) as any[]).length >= 1);
+  assert.equal((await withKey("GET", "/api/brands", "lhq_" + "x".repeat(43))).status, 401);
+  assert.equal((await withKey("POST", "/api/keys", k.key, { name: "more" })).status, 403); // a key can't make keys
+  assert.equal((await withKey("POST", "/api/account/password", k.key, { current: "correct horse", next: "new password" })).status, 403);
+  assert.ok((await owner("GET", "/api/keys")).json[0].last_used_at);
+  assert.equal((await owner("DELETE", `/api/keys/${k.id}`)).status, 200);
+  assert.equal((await withKey("GET", "/api/brands", k.key)).status, 401);
+});

@@ -86,6 +86,8 @@ export const ready: Promise<void> = (async () => {
   // Enquiries from the website's contact form. They go to the first (owner's) workspace.
   await db.execute("CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
+  // Keys that let a helper (like Claude) use the API on the owner's behalf. Only the hash is stored.
+  await db.execute("CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, user_id TEXT NOT NULL, name TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, hint TEXT NOT NULL, created_at TEXT NOT NULL, last_used_at TEXT)");
   // Photos attached to posts. Served publicly at /m/<id> so Facebook and Instagram can fetch them.
   await db.execute("CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL)");
 })();

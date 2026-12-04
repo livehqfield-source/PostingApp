@@ -555,6 +555,7 @@ function brandConn(b, live, wait) {
 /* ---------- Settings ---------- */
 async function vSet() {
   const hasDemo = BRANDS.some(b => b.demo);
+  const keys = await api('GET', '/api/keys').catch(() => []);
   return `<div class="head"><div><h1>Settings</h1></div></div>
   <div class="price"><div class="panel"><h3>Workspace</h3><form id="wsf"><label class="f" for="wsn">Name</label><div class="row"><input type="text" id="wsn" value="${esc(ME.workspace.name)}" maxlength="80" style="flex:1"><button class="btn" type="submit">Save</button></div></form>
   ${BRANDS.length ? `<h3 style="margin-top:24px">Client colours</h3><p class="note" style="margin-top:4px">Each client's posts are outlined in this colour on the calendar. Pick their brand colour.</p>
@@ -568,6 +569,11 @@ async function vSet() {
   <div class="panel tint"><h3>Plan</h3><div class="big">$29<span style="font-size:20px;font-weight:600;letter-spacing:0">/month</span></div>
   <ul class="feat"><li>Unlimited brands and social accounts</li><li>Client approval links, no client logins</li><li>Optional AI drafts and plain-language analytics</li></ul>
   <h3 style="margin-top:24px">Your account</h3><p style="margin:6px 0 12px">${esc(ME.user.name)} · ${esc(ME.user.email)}</p><button class="btn" data-act="logout">Log out</button>
+  <h3 style="margin-top:24px">Claude access</h3>
+  <p class="note" style="margin-top:4px">An API key lets Claude create, schedule and publish posts here for you. Give it to Claude only through the secure form Claude shows you, never in a chat. Remove a key to switch its access off straight away.</p>
+  ${ui.newKey ? `<div class="keybox"><p style="margin:0 0 6px"><b>Your new key. Copy it now: it won't be shown again.</b></p><div class="linkbox" style="margin:0"><span class="url" id="newkey">${esc(ui.newKey)}</span><button class="btn sm" data-act="copy" data-url="${esc(ui.newKey)}">Copy key</button></div></div>` : ''}
+  ${keys.length ? `<ul class="keys">${keys.map(k => `<li><div><b>${esc(k.name)}</b> <span class="note">…${esc(k.hint)} · made ${esc(ago(k.created_at))} · ${k.last_used_at ? 'last used ' + esc(ago(k.last_used_at)) : 'not used yet'}</span></div><button class="btn sm" data-act="keydel" data-id="${esc(k.id)}">Remove</button></li>`).join('')}</ul>` : ''}
+  <form id="keyf" class="row" style="margin-top:10px;max-width:420px"><input type="text" id="keyn" value="Claude" maxlength="60" aria-label="Key name" style="flex:1"><button class="btn" type="submit">Create a key</button></form>
   <h3 style="margin-top:24px">Change password</h3>
   <form id="pwf" style="max-width:340px"><label class="f" for="pwc">Current password</label><input type="password" id="pwc" autocomplete="current-password" required style="width:100%">
   <label class="f" for="pwn">New password</label><input type="password" id="pwn" autocomplete="new-password" required minlength="8" style="width:100%"><p class="note">At least 8 characters. This logs you out on every other device.</p>
@@ -595,6 +601,7 @@ async function render(quiet) {
 function route() {
   const h = location.hash.slice(1);
   ui.view = VIEWS[h] && (h !== 'compose' || aiOn()) ? h : 'calendar';
+  if (ui.view !== 'settings') ui.newKey = null; // a new key is only shown once
   closeD(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (ME) route(); });
@@ -695,6 +702,7 @@ const handlers = {
     finally { el.disabled = false; el.textContent = 'Send a test email'; }
   },
   async dphotox() { syncD(); if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = !!(ui.d && ui.d.image); drawer(); },
+  async keydel(el) { if (!confirm('Remove this key? Anything using it stops working straight away.')) return; await api('DELETE', '/api/keys/' + encodeURIComponent(el.dataset.id)); ui.newKey = null; await render(); toast('Key removed'); },
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   retry() { render(); },
 };
@@ -744,6 +752,8 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'keyf') {
+      const r = await api('POST', '/api/keys', { name: $('#keyn').value }); ui.newKey = r.key; await render(); toast('Key created. Copy it now.');
     } else if (f.id === 'pwf') {
       await api('POST', '/api/account/password', { current: $('#pwc').value, next: $('#pwn').value }); f.reset(); toast('Password changed');
     } else if (f.id === 'wsf') {

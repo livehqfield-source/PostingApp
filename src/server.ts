@@ -19,7 +19,7 @@ import { startKeepAlive } from "./keepalive.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
-type Env = { Variables: { user: User } };
+type Env = { Variables: { user: User; viaKey?: boolean } };
 export const app = new Hono<Env>();
 const PROD = process.env.NODE_ENV === "production";
 const BASE_URL = (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? "").replace(/\/$/, "");
@@ -111,10 +111,39 @@ app.use("/api/*", async (c, next) => {
   const p = c.req.path;
   if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || (p === "/api/leads" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
-  const u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
+  let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
+  // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
+  const bearer = /^Bearer (lhq_[\w-]{20,})$/.exec(c.req.header("authorization") ?? "")?.[1];
+  if (!u && bearer) {
+    const h = sha256(bearer);
+    u = await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.key_hash=?", h);
+    if (u) {
+      // A key can't manage keys or change the password: those need the owner logged in.
+      if (p.startsWith("/api/keys") || p === "/api/account/password") throw new HttpError(403, "Log in to the backend to do this.");
+      c.set("viaKey", true);
+      await run("UPDATE api_keys SET last_used_at=? WHERE key_hash=?", now(), h);
+    }
+  }
   if (!u) throw new HttpError(401, "Please log in.");
   c.set("user", u);
   await next();
+});
+
+/* ---------------- API keys (Settings → Claude access) ---------------- */
+app.get("/api/keys", async (c) => c.json(await all("SELECT id, name, hint, created_at, last_used_at FROM api_keys WHERE workspace_id=? ORDER BY created_at DESC", ws(c))));
+app.post("/api/keys", async (c) => {
+  const { name } = z.object({ name: z.string().trim().min(1, "Give the key a name.").max(60) }).parse(await c.req.json());
+  if (((await get<{ n: number }>("SELECT COUNT(*) AS n FROM api_keys WHERE workspace_id=?", ws(c)))?.n ?? 0) >= 10) throw new HttpError(409, "You have 10 keys already. Remove one first.");
+  const key = "lhq_" + newToken(), id = newId("key");
+  await run("INSERT INTO api_keys (id, workspace_id, user_id, name, key_hash, hint, created_at) VALUES (?,?,?,?,?,?,?)", id, ws(c), c.get("user").id, name, sha256(key), key.slice(-4), now());
+  await logActivity(ws(c), `Created the API key "${name}"`);
+  return c.json({ id, name, key }); // the only time the key is shown
+});
+app.delete("/api/keys/:id", async (c) => {
+  const r = await run("DELETE FROM api_keys WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!r.changes) throw new HttpError(404, "Key not found.");
+  await logActivity(ws(c), "Removed an API key");
+  return c.json({ ok: true });
 });
 const ws = (c: Context<Env>) => c.get("user").workspace_id;
 
