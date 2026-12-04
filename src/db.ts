@@ -70,6 +70,7 @@ export const ready: Promise<void> = (async () => {
   await db.executeMultiple(SCHEMA);
   // Columns added after the first release.
   try { await db.execute("ALTER TABLE posts ADD COLUMN media TEXT"); } catch { /* already there */ }
+  try { await db.execute("ALTER TABLE accounts ADD COLUMN profile TEXT"); } catch { /* already there */ }
 })();
 
 export const now = () => new Date().toISOString();
@@ -111,7 +112,9 @@ export interface PostRow {
 }
 export interface AccountRow {
   id: string; workspace_id: string; brand_id: string; platform: string; handle: string;
-  secret_enc: string | null; status: string; last_error: string | null; demo: number; created_at: string;
+  secret_enc: string | null; status: string;
+  /** JSON shown on the account card, e.g. logo, subscribers, views */
+  profile?: string | null; last_error: string | null; demo: number; created_at: string;
 }
 export interface TargetRow {
   id: string; post_id: string; platform: string; account_id: string | null; status: string;

@@ -54,6 +54,10 @@ export async function refreshMetrics() {
     if (!adapter || !a.secret_enc) continue;
     const secret = decrypt(a.secret_enc);
     try {
+      if (adapter.profile) {
+        const p = await adapter.profile(a.handle, secret);
+        await run("UPDATE accounts SET profile=?, handle=COALESCE(?, handle), last_error=NULL WHERE id=?", JSON.stringify(p), typeof p.title === "string" ? p.title : null, a.id);
+      }
       if (adapter.followers) {
         const f = await adapter.followers(a.handle, secret);
         await run("INSERT INTO follower_snapshots (account_id, day, followers) VALUES (?,?,?) ON CONFLICT(account_id, day) DO UPDATE SET followers=excluded.followers", a.id, day, f);

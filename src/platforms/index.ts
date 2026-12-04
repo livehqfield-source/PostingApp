@@ -11,6 +11,8 @@ export interface Adapter {
   publish(handle: string, secret: string, text: string, post: PostRow): Promise<PublishResult>;
   metrics?(handle: string, secret: string, externalIds: string[]): Promise<Map<string, Metrics>>;
   followers?(handle: string, secret: string): Promise<number>;
+  /** Details for the account card (logo, counts). Refreshed with the metrics. */
+  profile?(handle: string, secret: string): Promise<Record<string, unknown>>;
   textLength?(text: string): number;
 }
 

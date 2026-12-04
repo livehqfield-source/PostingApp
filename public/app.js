@@ -320,6 +320,16 @@ async function vAppr() {
 }
 
 /* ---------- Connections ---------- */
+function ytCard(a) {
+  const p = a.profile, n = v => v == null ? 'Hidden' : kf(v);
+  const ago = p.updatedAt ? Math.max(0, Math.round((Date.now() - new Date(p.updatedAt)) / 60000)) : null;
+  return `<div class="cc ytc"><div class="yh">${p.avatar ? `<img class="yav" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer" width="48" height="48">` : badge('yt')}
+    <div class="yn"><b>${esc(p.title || a.handle)}</b><span>${badge('yt')}${esc(p.handle || 'YouTube channel')}</span></div></div>
+    <div class="yst"><div><b>${n(p.subscribers)}</b><span>Subscribers</span></div><div><b>${kf(p.views || 0)}</b><span>Views</span></div><div><b>${kf(p.videos || 0)}</b><span>Videos</span></div></div>
+    ${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}
+    <p>Connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
+    <div class="row"><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
+}
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
@@ -327,7 +337,7 @@ async function vConn() {
   ${BRANDS.length ? BRANDS.map(b => {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
     return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
-    ${acc.map(a => `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
+    ${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
     ${live.filter(p => p.connect === 'oauth' && !acc.some(a => a.platform === p.id && !a.demo)).map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
       <p>${esc(p.note)}</p><div><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">Sign in with Google</a></div></div>`).join('')}
     ${live.filter(p => p.connect !== 'oauth').map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>

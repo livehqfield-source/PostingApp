@@ -12,6 +12,27 @@ const UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos";
 export const youtubeConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 export interface YtSecret { refreshToken: string; channelId: string }
+
+interface ChannelItem {
+  id: string;
+  snippet: { title: string; customUrl?: string; thumbnails?: Record<string, { url: string }> };
+  statistics?: { subscriberCount?: string; viewCount?: string; videoCount?: string; hiddenSubscriberCount?: boolean };
+}
+/** What the Connections page shows for a channel. */
+export function channelProfile(c: ChannelItem) {
+  const t = c.snippet.thumbnails ?? {};
+  const st = c.statistics ?? {};
+  return {
+    title: c.snippet.title,
+    handle: c.snippet.customUrl ?? null,
+    avatar: (t.medium ?? t.default ?? t.high)?.url ?? null,
+    url: c.snippet.customUrl ? "https://www.youtube.com/" + c.snippet.customUrl : "https://www.youtube.com/channel/" + c.id,
+    subscribers: st.hiddenSubscriberCount ? null : Number(st.subscriberCount ?? 0),
+    views: Number(st.viewCount ?? 0),
+    videos: Number(st.videoCount ?? 0),
+    updatedAt: new Date().toISOString(),
+  };
+}
 export const parseSecret = (s: string): YtSecret => JSON.parse(s) as YtSecret;
 
 async function google<T>(url: string, init: RequestInit & { token?: string } = {}): Promise<T> {
@@ -45,11 +66,11 @@ export async function finishAuth(code: string, redirectUri: string) {
     body: new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, redirect_uri: redirectUri, grant_type: "authorization_code" }),
   });
   if (!tok.refresh_token) throw new Error("Google didn't return a long-term token. Remove LiveHQ under myaccount.google.com/permissions and connect again.");
-  const ch = await google<{ items?: { id: string; snippet: { title: string } }[] }>(`${API}/channels?part=snippet&mine=true`, { token: tok.access_token });
+  const ch = await google<{ items?: ChannelItem[] }>(`${API}/channels?part=snippet,statistics&mine=true`, { token: tok.access_token });
   const c = ch.items?.[0];
   if (!c) throw new Error("That Google account has no YouTube channel. Create one on YouTube first, or pick the channel's account.");
   cache.set(tok.refresh_token, { token: tok.access_token, until: Date.now() + (tok.expires_in - 60) * 1000 });
-  return { channelId: c.id, title: c.snippet.title, refreshToken: tok.refresh_token };
+  return { channelId: c.id, title: c.snippet.title, refreshToken: tok.refresh_token, profile: channelProfile(c) };
 }
 
 const cache = new Map<string, { token: string; until: number }>();
@@ -137,6 +158,14 @@ export const youtube: Adapter = {
       for (const it of r.items ?? []) out.set(it.id, { likes: Number(it.statistics.likeCount ?? 0), reposts: 0, replies: Number(it.statistics.commentCount ?? 0), quotes: 0 });
     }
     return out;
+  },
+
+  async profile(_handle, secret) {
+    const s = parseSecret(secret);
+    const token = await accessToken(s.refreshToken);
+    const r = await google<{ items?: ChannelItem[] }>(`${API}/channels?part=snippet,statistics&id=${encodeURIComponent(s.channelId)}`, { token });
+    if (!r.items?.[0]) throw new Error("YouTube channel not found. It may have been deleted.");
+    return channelProfile(r.items[0]);
   },
 
   async followers(_handle, secret) {

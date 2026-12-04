@@ -153,7 +153,10 @@ app.delete("/api/brands/:id", async (c) => {
 });
 
 /* ---------------- Social accounts ---------------- */
-app.get("/api/accounts", async (c) => c.json(await all("SELECT id, brand_id, platform, handle, status, last_error, demo, created_at FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c))));
+app.get("/api/accounts", async (c) => {
+  const rows = await all<{ profile: string | null }>("SELECT id, brand_id, platform, handle, status, last_error, demo, created_at, profile FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c));
+  return c.json(rows.map((r) => ({ ...r, profile: r.profile ? JSON.parse(r.profile) : null })));
+});
 app.post("/api/accounts", async (c) => {
   const b = z.object({ brandId: z.string(), platform: z.enum(PLATFORM_IDS as [string, ...string[]]), handle: z.string().trim().min(1).max(200), secret: z.string().min(1).max(500) }).parse(await c.req.json());
   await brandOf(c, b.brandId);
@@ -197,8 +200,9 @@ app.get("/api/oauth/youtube/callback", async (c) => {
     const secret = encrypt(JSON.stringify({ refreshToken: ch.refreshToken, channelId: ch.channelId }));
     const existing = await all<{ id: string; secret_enc: string | null }>("SELECT id, secret_enc FROM accounts WHERE brand_id=? AND platform='yt' AND demo=0", b.id);
     const same = existing.find((a) => { try { return a.secret_enc && parseSecret(decrypt(a.secret_enc)).channelId === ch.channelId; } catch { return false; } });
-    if (same) await run("UPDATE accounts SET handle=?, secret_enc=?, status='ok', last_error=NULL WHERE id=?", ch.title, secret, same.id);
-    else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, created_at) VALUES (?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, now());
+    const profile = JSON.stringify(ch.profile);
+    if (same) await run("UPDATE accounts SET handle=?, secret_enc=?, profile=?, status='ok', last_error=NULL WHERE id=?", ch.title, secret, profile, same.id);
+    else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, created_at) VALUES (?,?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, profile, now());
     await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
     return back("connected=" + encodeURIComponent("YouTube: " + ch.title));
   } catch (e) {

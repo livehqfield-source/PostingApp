@@ -189,3 +189,12 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 [hidden]{display:none!important}
 .ytb{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .ytb input[type=file]{font-size:14px;max-width:100%}
+.ytc .yh{display:flex;gap:12px;align-items:center}
+.ytc .yav{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
+.ytc .yn{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ytc .yn b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytc .yn span{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.ytc .yst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
+.ytc .yst div{display:flex;flex-direction:column;padding:8px 10px;border-radius:8px;background:var(--card)}
+.ytc .yst b{font-size:20px;font-variant-numeric:tabular-nums}
+.ytc .yst span{font-size:12px;color:var(--mute)}

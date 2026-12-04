@@ -19,7 +19,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   calls.push({ method, url, headers, body });
   const json = (o: unknown, status = 200, h: Record<string, string> = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...h } });
   if (url.startsWith("https://oauth2.googleapis.com/token")) return json({ access_token: "at", refresh_token: "rt", expires_in: 3600 });
-  if (url.includes("/youtube/v3/channels?part=snippet")) return json({ items: [{ id: "UC1", snippet: { title: "Studio Channel" } }] });
+  if (url.includes("/youtube/v3/channels?part=snippet")) return json({ items: [{ id: "UC1", snippet: { title: "Studio Channel", customUrl: "@studio", thumbnails: { medium: { url: "https://yt3.ggpht.com/logo" } } }, statistics: { subscriberCount: "1520", viewCount: "48211", videoCount: "37" } }] });
   if (url.includes("/upload/youtube/v3/videos?uploadType=resumable&part=")) return new Response(null, { status: 200, headers: { location: "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=abc" } });
   if (url.includes("upload_id=abc")) {
     const [, end, total] = headers.get("content-range")!.match(/bytes \d+-(\d+)\/(\d+)/)!;
@@ -66,7 +66,8 @@ test("connect a YouTube channel, upload a video in pieces, publish it", async ()
   const accts = (await a("GET", "/api/accounts")).json;
   assert.equal(accts.length, 1);
   assert.equal(accts[0].handle, "Studio Channel");
-  assert.equal(JSON.stringify(accts).includes("rt"), false); // token never sent to the browser
+  assert.equal(JSON.stringify(accts).includes('"rt"'), false); // token never sent to the browser
+  assert.deepEqual({ ...accts[0].profile, updatedAt: "x" }, { title: "Studio Channel", handle: "@studio", avatar: "https://yt3.ggpht.com/logo", url: "https://www.youtube.com/@studio", subscribers: 1520, views: 48211, videos: 37, updatedAt: "x" });
 
   // Connecting the same channel again updates it instead of adding a duplicate
   const start3 = await a("GET", "/api/oauth/youtube/start?brand=" + brand);
