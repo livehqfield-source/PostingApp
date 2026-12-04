@@ -93,7 +93,7 @@ app.post("/api/auth/logout", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping") return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || (p === "/api/leads" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   const u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   if (!u) throw new HttpError(401, "Please log in.");
@@ -103,6 +103,32 @@ app.use("/api/*", async (c, next) => {
 const ws = (c: Context<Env>) => c.get("user").workspace_id;
 
 app.get("/api/health", async (c) => c.json({ ok: true }));
+
+/* ---------------- Website enquiries ---------------- */
+const Lead = z.object({
+  name: z.string().trim().min(1, "Please add your name.").max(100), business: z.string().trim().max(120).default(""),
+  email: z.string().trim().toLowerCase().email("Please check your email address."), phone: z.string().trim().max(40).default(""),
+  services: z.array(z.string().max(40)).max(10).default([]), message: z.string().trim().max(3000).default(""),
+  website: z.string().max(200).optional(), // hidden field people never fill in; bots do
+});
+app.post("/api/leads", async (c) => {
+  const b = Lead.parse(await c.req.json());
+  if (b.website) return c.json({ ok: true }); // a bot: pretend it worked
+  throttle("lead:" + (c.req.header("x-forwarded-for") ?? "local"));
+  const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
+  if (!owner) throw new HttpError(409, "Enquiries aren't open yet.");
+  await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    newId("ld"), owner.id, b.name, b.business, b.email, b.phone, b.services.join(", "), b.message, now());
+  await logActivity(owner.id, `New website enquiry from ${b.name}${b.business ? " (" + b.business + ")" : ""}`);
+  return c.json({ ok: true });
+});
+app.get("/api/leads", async (c) => c.json(await all("SELECT id, name, business, email, phone, services, message, status, created_at FROM leads WHERE workspace_id=? ORDER BY created_at DESC LIMIT 500", ws(c))));
+app.patch("/api/leads/:id", async (c) => {
+  const { status } = z.object({ status: z.enum(["new", "contacted", "won", "lost"]) }).parse(await c.req.json());
+  const r = await run("UPDATE leads SET status=? WHERE id=? AND workspace_id=?", status, c.req.param("id"), ws(c));
+  if (!r.changes) throw new HttpError(404, "Enquiry not found.");
+  return c.json({ ok: true });
+});
 // Hit by the keep-alive pings. Also runs a scheduler pass, so a post due while the app was asleep goes out right away.
 app.get("/api/ping", async (c) => {
   void tick();

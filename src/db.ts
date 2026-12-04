@@ -83,6 +83,8 @@ export const ready: Promise<void> = (async () => {
   try { await db.execute("ALTER TABLE accounts ADD COLUMN external_id TEXT"); } catch { /* already there */ }
   // A sign-in that found several accounts (e.g. Facebook Pages) waits here while you pick.
   await db.execute("CREATE TABLE IF NOT EXISTS oauth_pending (token_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, brand_id TEXT NOT NULL, platform TEXT NOT NULL, data_enc TEXT NOT NULL, expires_at TEXT NOT NULL)");
+  // Enquiries from the website's contact form. They go to the first (owner's) workspace.
+  await db.execute("CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
 })();
 

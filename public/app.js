@@ -85,7 +85,7 @@ async function loadBase() {
 async function boot() {
   try { await loadBase(); } catch { return; }
   $('#auth').hidden = true; $('#app').hidden = false;
-  route();
+  route(); refreshLeadCount();
   const qs = new URLSearchParams(location.search);
   if (qs.has('connected')) { ui.brand = qs.get('only') && BRANDS.some(b => b.id === qs.get('brand')) ? qs.get('brand') : 'all'; store.set('brand', ui.brand); render(); }
   if (qs.has('pick')) {
@@ -100,13 +100,14 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['connections', 'Connections'], ['settings', 'Settings']];
-let approvalCount = 0;
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['connections', 'Connections'], ['settings', 'Settings']];
+let approvalCount = 0, leadCount = 0;
+async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
 const unreplied = () => ACCOUNTS.filter(a => ui.brand === 'all' || a.brand_id === ui.brand).reduce((n, a) => n + (a.unreplied || 0), 0);
 function side() {
-  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}${k === 'comments' && unreplied() ? `<span class="ct" title="Comments waiting for a reply">${unreplied()}</span>` : ''}</a>`).join('');
+  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}${k === 'leads' && leadCount ? `<span class="ct" title="New enquiries">${leadCount}</span>` : ''}${k === 'comments' && unreplied() ? `<span class="ct" title="Comments waiting for a reply">${unreplied()}</span>` : ''}</a>`).join('');
   $('#brands').innerHTML = [{ id: 'all', name: 'All brands', color: 'transparent' }, ...BRANDS].map(b => `<button data-act="brand" data-id="${esc(b.id)}" class="${ui.brand === b.id ? 'on' : ''}"><i class="sw" style="background:${esc(b.color)};${b.id === 'all' ? 'box-shadow:inset 0 0 0 2px currentColor' : ''}"></i>${esc(b.name)}</button>`).join('');
   $('#who').innerHTML = `<b>${esc(ME.workspace.name)}</b><br>${esc(ME.user.email)}`;
 }
@@ -393,6 +394,21 @@ async function vAna() {
 }
 
 /* ---------- Approvals ---------- */
+/* ---------- Leads: enquiries from the website ---------- */
+const LEAD_ST = { new: 'New', contacted: 'Contacted', won: 'Won', lost: 'Lost' };
+async function vLeads() {
+  const ls = await api('GET', '/api/leads');
+  leadCount = ls.filter(l => l.status === 'new').length;
+  const wa = p => { const d = (p || '').replace(/[^0-9]/g, '').replace(/^0/, '27'); return d.length >= 9 ? 'https://wa.me/' + d : null; };
+  return `<div class="head"><div><h1>${leadCount ? `${leadCount} new enquir${leadCount === 1 ? 'y' : 'ies'}` : 'Leads'}</h1><p class="sub">People who filled in the form on your website. Newest first.</p></div><div class="row"><a class="btn" href="/" target="_blank" rel="noopener">Open the website</a></div></div>
+  ${ls.length ? `<div class="leads">${ls.map(l => `<article class="lead${l.status === 'new' ? ' new' : ''}">
+    <div class="lh"><div><h3>${esc(l.name)}${l.business ? ` <span>· ${esc(l.business)}</span>` : ''}</h3><p class="note" style="margin:2px 0 0">${esc(ago(l.created_at))}${l.services ? ' · ' + esc(l.services) : ''}</p></div>
+      <label class="sr" for="ls-${esc(l.id)}">Status</label><select id="ls-${esc(l.id)}" class="lst" data-id="${esc(l.id)}">${Object.entries(LEAD_ST).map(([k, v]) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+    ${l.message ? `<p class="lm">${esc(l.message)}</p>` : ''}
+    <div class="row"><a class="btn sm pri" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Your enquiry')}">Email ${esc(l.email)}</a>${l.phone ? `<a class="btn sm" href="tel:${esc(l.phone)}">Call ${esc(l.phone)}</a>` : ''}${wa(l.phone) ? `<a class="btn sm" href="${esc(wa(l.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
+  </article>`).join('')}</div>` : '<div class="empty">No enquiries yet. When someone fills in the form on your website, it shows up here.</div>'}`;
+}
+
 async function vAppr() {
   const [ps, act] = await Promise.all([api('GET', '/api/posts?from=' + encodeURIComponent(add(new Date(), -60).toISOString())), api('GET', '/api/activity')]);
   const q = visible(ps).filter(p => p.status === 'approval' || p.status === 'changes');
@@ -538,7 +554,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -564,7 +580,7 @@ addEventListener('hashchange', () => { if (ME) route(); });
 
 /* Auto update: every 30 seconds (and when you come back to the tab) the page fetches the latest posts,
    videos, comments and approvals, and redraws only if something changed. It waits while you're editing. */
-const AUTO_VIEWS = ['calendar', 'comments', 'approvals', 'connections', 'analytics'];
+const AUTO_VIEWS = ['leads', 'calendar', 'comments', 'approvals', 'connections', 'analytics'];
 let autoBusy = false;
 async function autoRefresh() {
   if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;
@@ -575,7 +591,7 @@ async function autoRefresh() {
   try {
     if (ui.view !== 'connections') { ACCOUNTS = await api('GET', '/api/accounts'); }
     if (AUTO_VIEWS.includes(ui.view)) await render(true);
-    await refreshApprovalCount();
+    await refreshApprovalCount(); await refreshLeadCount();
   } catch { /* offline for a moment; try again next time */ } finally { autoBusy = false; }
 }
 setInterval(autoRefresh, 30_000);
@@ -679,6 +695,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
   if (t.id === 'dvid' && ui.d) { ui.video = t.files[0] || null; const n = $('#dvidn'); if (n && ui.video) n.textContent = `Ready to upload: ${ui.video.name} (${(ui.video.size / 1048576).toFixed(1)} MB). It uploads when you save.`; }
   if (t.classList.contains('bcol')) { try { await api('PATCH', '/api/brands/' + encodeURIComponent(t.dataset.id), { color: t.value }); await loadBase(); side(); toast('Colour saved'); } catch (err) { fail(err); } }
+  if (t.classList.contains('lst')) { try { await api('PATCH', '/api/leads/' + encodeURIComponent(t.dataset.id), { status: t.value }); await render(); } catch (err) { fail(err); } }
   if (t.id === 'aitog') { try { await api('PATCH', '/api/settings', { aiEnabled: t.checked }); ME.workspace.aiEnabled = t.checked; side(); toast(t.checked ? 'AI features on' : 'AI features off. Everything else works the same.'); } catch (err) { t.checked = !t.checked; fail(err); } }
 });
 document.addEventListener('submit', async e => {

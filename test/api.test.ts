@@ -156,3 +156,21 @@ test("keep-alive pings the public address, never localhost", async () => {
     process.env = saved;
   }
 });
+
+test("website enquiries land in the owner's Leads", async () => {
+  const pub = client(), owner = client();
+  await owner("POST", "/api/auth/login", { email: "ana@example.com", password: "correct horse" }); // the first account owns the website
+  assert.equal((await pub("POST", "/api/leads", { name: "", email: "x@example.com" })).status, 400);
+  assert.equal((await pub("POST", "/api/leads", { name: "Sam", email: "not-an-email" })).status, 400);
+  const ok = await pub("POST", "/api/leads", { name: "Sam", business: "Sam's Diner", email: "Sam@Example.com", phone: "082 123 4567", services: ["Paid ads"], message: "Help!" });
+  assert.equal(ok.status, 200);
+  assert.equal((await pub("POST", "/api/leads", { name: "Bot", email: "bot@example.com", website: "spam.example" })).status, 200);
+  assert.equal((await pub("GET", "/api/leads")).status, 401);
+  const all = (await owner("GET", "/api/leads")).json as any[];
+  const mine = all.filter((l) => l.name === "Sam" || l.name === "Bot");
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].email, "sam@example.com");
+  assert.equal(mine[0].services, "Paid ads");
+  assert.equal((await owner("PATCH", `/api/leads/${mine[0].id}`, { status: "won" })).status, 200);
+  assert.equal(((await owner("GET", "/api/leads")).json as any[]).find((l) => l.id === mine[0].id).status, "won");
+});
