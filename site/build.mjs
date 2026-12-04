@@ -1,11 +1,15 @@
 // Builds the agency website's pages into public/. Run with: npm run site
 // Every page shares the header, footer, logos, public/site.css and public/site.js.
 import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const NAME = "BeStudio";
 const LOGOS = readFileSync(here("./logos.html"), "utf8");
+// A version on the CSS and JS links, so browsers fetch the new files after every change
+const ver = (f) => createHash("sha1").update(readFileSync(here(`../public/${f}`))).digest("hex").slice(0, 8);
+const CSS_V = ver("site.css"), JS_V = ver("site.js");
 
 const NAV = [
   ["/services", "Services"],
@@ -114,7 +118,7 @@ function layout({ path, title, desc, body }) {
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%23111111'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%23FF4D2E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/site.css?v=${CSS_V}">
 </head>
 <body>
 <!-- Built by site/build.mjs: edit that file, then run npm run site. -->
@@ -156,7 +160,7 @@ ${body}
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/site.js" defer></script>
+<script src="/site.js?v=${JS_V}" defer></script>
 </body>
 </html>
 `;
