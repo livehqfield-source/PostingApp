@@ -6,6 +6,11 @@ import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const NAME = "HQ Live";
+// How people reach you.
+const WHATSAPP = "27674072899", WHATSAPP_SHOW = "067 407 2899", EMAIL = "livehqfield@gmail.com";
+const waLink = (msg = `Hi ${NAME}, I'd like to know more about your services.`) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 01-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>';
+
 // The website's public address. Change it here when the domain name is connected.
 const SITE_URL = process.env.SITE_URL || "https://livehq-j0ak.onrender.com";
 const LOGOS = readFileSync(here("./logos.html"), "utf8");
@@ -88,7 +93,7 @@ const NETS = [["ig", "Instagram"], ["fb", "Facebook"], ["tt", "TikTok"], ["yt", 
 
 const FAQ = [
   ["Getting started", [
-    ["How do we get started?", "Fill in the form on our Contact page to book a free strategy call. We'll look at your pages, talk through your goals and send you a clear quote."],
+    ["How do we get started?", `Fill in the form on our Contact page, or WhatsApp us on ${WHATSAPP_SHOW}, to book a free strategy call. We'll look at your pages, talk through your goals and send you a clear quote.`],
     ["Is the strategy call really free?", "Yes. There's no cost and no obligation. If we're not the right fit, we'll tell you."],
     ["What do you need from me?", "Access to your social media pages, your logo and brand colours if you have them, and about 30 minutes for the strategy call. We'll guide you through giving us access safely."],
     ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it. We also build websites."],
@@ -172,6 +177,7 @@ ${body}
   <div class="wrap">
     <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME}" width="104" height="22"></a>
     <span>© <span id="yr">2026</span> ${NAME}</span>
+    <span class="fc"><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a></span>
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/privacy.html">Privacy</a>
@@ -181,6 +187,7 @@ ${body}
   </div>
 </footer>
 
+<a class="wafab" href="${waLink()}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">${WA_ICON}<span>WhatsApp us</span></a>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/site.js?v=${JS_V}" defer></script>
 </body>
@@ -480,7 +487,7 @@ ${band("Get your quote", "Tell us about your business and we'll send a clear mon
 ` });
 
 pages["faq.html"] = layout({ path: "/faq", title: "FAQ", desc: `Answers to common questions about working with ${NAME}.`, body: `
-${phero("FAQ", "Questions people ask us", "Can't find your answer? Ask us on the Contact page and we'll reply within one working day.")}
+${phero("FAQ", "Questions people ask us", `Can't find your answer? WhatsApp us on ${WHATSAPP_SHOW} or ask on the Contact page, and we'll reply within one working day.`)}
 <section style="padding-top:8px">
   <div class="wrap">
     ${FAQ.map(([g, qs]) => `<div class="faqgrp reveal">
@@ -500,10 +507,14 @@ pages["contact.html"] = layout({ path: "/contact", title: "Contact", desc: `Book
     <div class="intro">
       <span class="kicker">Contact</span>
       <h1 style="font-size:clamp(40px,5vw,62px)">Let's grow your socials.</h1>
-      <p>Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.</p>
+      <p>Book a free strategy call. Fill in the form, or WhatsApp or email us. We'll look at your pages and tell you honestly what we'd do.</p>
       <div class="promise">
         <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>We reply within one working day</div>
         <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>No obligation, no spam</div>
+      </div>
+      <div class="reach">
+        <a class="rc wa" href="${waLink()}" target="_blank" rel="noopener"><span class="ri">${WA_ICON}</span><span><b>WhatsApp us</b>${WHATSAPP_SHOW}</span></a>
+        <a class="rc" href="mailto:${EMAIL}"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span><b>Email us</b>${EMAIL}</span></a>
       </div>
       <h2 style="font-size:22px;margin-top:40px">What happens next</h2>
       <ol class="nextsteps">
