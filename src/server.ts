@@ -311,7 +311,7 @@ app.delete("/api/accounts/:id", async (c) => {
 const siteUrl = (c: Context) => BASE_URL || new URL(c.req.url).origin;
 const ytRedirect = (c: Context) => siteUrl(c) + "/api/oauth/youtube/callback";
 app.get("/api/oauth/youtube/start", async (c) => {
-  if (!youtubeConfigured()) return c.redirect("/?error=" + encodeURIComponent("YouTube isn't switched on yet: add the Google keys first.") + "#connections");
+  if (!youtubeConfigured()) return c.redirect("/app?error=" + encodeURIComponent("YouTube isn't switched on yet: add the Google keys first.") + "#connections");
   // brand=new: LiveHQ creates the client (brand) from the channel you pick.
   const target = c.req.query("brand") === "new" ? "new" : (await brandOf(c, c.req.query("brand") ?? "")).id;
   const state = newToken();
@@ -319,7 +319,7 @@ app.get("/api/oauth/youtube/start", async (c) => {
   return c.redirect(authUrl(state, ytRedirect(c)));
 });
 app.get("/api/oauth/youtube/callback", async (c) => {
-  const back = (q: string) => c.redirect("/?" + q + "#connections");
+  const back = (q: string) => c.redirect("/app?" + q + "#connections");
   const [state, brandId] = (getCookie(c, "lhq_yt") ?? "").split(".");
   deleteCookie(c, "lhq_yt", { path: "/api/oauth/" });
   if (c.req.query("error")) return back("error=" + encodeURIComponent("YouTube wasn't connected: you cancelled on Google's page."));
@@ -372,8 +372,8 @@ app.get("/api/oauth/start/:pid", async (c) => {
   const pid = c.req.param("pid"), brand = await brandOf(c, c.req.query("brand") ?? "");
   if (pid === "yt") return c.redirect("/api/oauth/youtube/start?brand=" + encodeURIComponent(brand.id));
   const info = platform(pid), pr = providerFor(pid);
-  if (!info || !pr) return c.redirect("/?error=" + encodeURIComponent("That network can't be connected yet.") + "#connections");
-  if (!providerReady(pr)) return c.redirect("/?error=" + encodeURIComponent(`${info.name} isn't switched on yet. Follow its setup guide first.`) + "#connections");
+  if (!info || !pr) return c.redirect("/app?error=" + encodeURIComponent("That network can't be connected yet.") + "#connections");
+  if (!providerReady(pr)) return c.redirect("/app?error=" + encodeURIComponent(`${info.name} isn't switched on yet. Follow its setup guide first.`) + "#connections");
   const state = newToken();
   setCookie(c, "lhq_oa", [state, pid, brand.id].join("."), { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/api/oauth/", maxAge: 900 });
   return c.redirect(pr.authUrl(state, oaRedirect(c, pr.id)));
@@ -396,7 +396,7 @@ async function connectFound(c: Context<Env>, brandId: string, f: Found) {
 }
 
 app.get("/api/oauth/cb/:provider", async (c) => {
-  const back = (q: string) => c.redirect("/?" + q + "#connections");
+  const back = (q: string) => c.redirect("/app?" + q + "#connections");
   const pr = providerById(c.req.param("provider"));
   const [state, pid, brandId] = (getCookie(c, "lhq_oa") ?? "").split(".");
   deleteCookie(c, "lhq_oa", { path: "/api/oauth/" });
@@ -646,6 +646,9 @@ app.delete("/api/demo", async (c) => { await clearDemo(ws(c)); return c.json({ o
 /* ---------------- Pages ---------------- */
 app.all("/api/*", () => { throw new HttpError(404, "Not found."); });
 app.get("/review/:token", serveStatic({ path: "./public/review.html" }));
+// LiveHQ itself lives at /app; the agency website is the home page.
+app.get("/app", serveStatic({ path: "./public/app.html" }));
+app.get("/app/", (c) => c.redirect("/app"));
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", serveStatic({ path: "./public/index.html" }));
 

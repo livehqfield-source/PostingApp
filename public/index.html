@@ -2,28 +2,283 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveHQ</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230b0c0d'/%3E%3Cpath d='M6 18 L11 12 L15 15 L20 8' stroke='%23e8251a' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeStudio · Social media marketing agency</title>
+<meta name="description" content="BeStudio plans, creates and runs social media for businesses: content, posting, ads, replies and monthly reports.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%23111111'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%23FF4D2E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#111111;--paper:#F7F5F0;--card:#FFFFFF;--line:#E4E0D8;--mute:#5B5852;--acc:#FF4D2E;--accink:#C2321A}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0;letter-spacing:-.01em}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;font:600 15px Inter,sans-serif;text-decoration:none;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.pri{background:var(--ink);color:#fff}.btn.pri:hover{background:#333}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#111}.btn.acc:hover{background:#ff6a50}
+/* header */
+header{position:sticky;top:0;z-index:10;background:rgba(247,245,240,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:24px;min-height:72px;flex-wrap:wrap;padding-block:10px}
+.logo{display:flex;align-items:center;gap:10px;font:700 22px 'Space Grotesk',sans-serif;text-decoration:none}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--ink);display:grid;place-items:center}
+.logo i::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--acc)}
+nav{display:flex;gap:22px;flex:1}
+nav a{text-decoration:none;font-weight:500;color:var(--mute)}nav a:hover{color:var(--ink)}
+.logins{display:flex;gap:10px;margin-left:auto}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center;padding-block:72px 64px}
+.kicker{display:inline-block;font-weight:600;font-size:14px;color:var(--accink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
+.hero h1{font-size:clamp(40px,6vw,72px)}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p.lead{font-size:19px;color:var(--mute);max-width:34em;margin:22px 0 30px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 20px 50px -30px rgba(17,17,17,.35)}
+.cal-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-weight:600}
+.cal-h span{font-size:13px;color:var(--mute);font-weight:500}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.d{min-height:86px;border-radius:10px;background:var(--paper);padding:6px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mute)}
+.d b{font-size:12px;color:var(--ink)}
+.p{display:flex;align-items:center;gap:4px;border-radius:6px;padding:3px 4px;background:#fff;border-left:3px solid var(--c);font-size:10.5px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.ic{width:14px;height:14px;border-radius:4px;flex:none;display:grid;place-items:center;color:#fff;font:700 7px Inter,sans-serif}
+.cal-f{display:flex;gap:16px;margin-top:14px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.cal-f i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* sections */
+section{padding:84px 0}
+.sec-h{max-width:640px;margin-bottom:40px}
+.sec-h h2{font-size:clamp(32px,4vw,46px)}
+.sec-h p{color:var(--mute);font-size:18px;margin:14px 0 0}
+.nets{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:28px 0;border-block:1px solid var(--line)}
+.nets span.lab{color:var(--mute);font-weight:500;margin-right:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+.chip .ic{width:24px;height:24px;border-radius:7px;font-size:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.svc{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px}
+.svc svg{width:30px;height:30px;stroke:var(--acc);margin-bottom:18px}
+.svc h3{font-size:22px;margin-bottom:8px}
+.svc p{margin:0;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;counter-reset:s}
+.step{border-top:3px solid var(--ink);padding-top:18px}
+.step::before{counter-increment:s;content:"0" counter(s);font:700 15px 'Space Grotesk',sans-serif;color:var(--accink)}
+.step h3{font-size:21px;margin:10px 0 8px}
+.step p{margin:0;color:var(--mute)}
+.dark{background:var(--ink);color:#fff;border-radius:28px;padding:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+.dark h2{font-size:clamp(30px,4vw,44px)}
+.dark p{color:#C9C6BF;font-size:18px}
+.dark ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.dark li{display:flex;gap:12px;align-items:flex-start;font-size:17px}
+.dark li::before{content:"";flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/14px no-repeat}
+.dark .btn{border-color:#fff;color:#fff}.dark .btn:hover{background:#fff;color:#111}
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
+.contact h2{font-size:clamp(34px,4.5vw,52px)}
+.contact p{color:var(--mute);font-size:18px}
+.ways{display:flex;flex-direction:column;gap:12px}
+.way{display:flex;align-items:center;gap:16px;padding:20px 22px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-decoration:none}
+.way:hover{border-color:var(--ink)}
+.way svg{width:26px;height:26px;stroke:var(--ink);flex:none}
+.way b{display:block;font-size:17px}.way span{color:var(--mute);font-size:15px}
+footer{border-top:1px solid var(--line);padding:32px 0 44px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+footer nav{flex:none;gap:18px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:500;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media (max-width:900px){
+  nav.main{display:none}
+  .hero,.dark,.contact{grid-template-columns:minmax(0,1fr)}
+  .hero{padding-top:44px;gap:40px}
+  .grid3{grid-template-columns:minmax(0,1fr)}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dark{padding:36px 26px}
+  section{padding:60px 0}
+}
+@media (max-width:520px){
+  .logins{width:100%}.logins .btn{flex:1;padding:0 12px}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .days{gap:4px}.d{min-height:70px;padding:4px}.p span{display:none}
+}
+</style>
 </head>
 <body>
-<div id="auth" hidden></div>
-<div class="app" id="app" hidden>
-<aside>
-  <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>
-  <nav id="nav"></nav>
-  <div><div class="lbl">Brands</div><div class="brands" id="brands"></div>
-  <form class="addb" id="addb"><input type="text" id="nb" placeholder="New brand name" aria-label="New brand name" maxlength="80"><button class="btn sm" type="submit">Add</button></form></div>
-  <div class="plan" id="who"></div>
-</aside>
-<main id="main"><p class="sub">Loading…</p></main>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="BeStudio home"><i aria-hidden="true"></i>BeStudio</a>
+    <nav class="main" aria-label="Main">
+      <a href="#services">Services</a>
+      <a href="#how">How we work</a>
+      <a href="#portal">Client portal</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="logins">
+      <a class="btn" href="#" id="clientLogin">Client Login</a>
+      <a class="btn pri" href="/app">Backend Login</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <span class="kicker">Social media marketing agency</span>
+    <h1>Social media that <em>grows</em> your business.</h1>
+    <p class="lead">We plan, create and run your social media: content, posting, ads, replies and a clear monthly report. You approve, we do the rest, so you can get back to running your business.</p>
+    <div class="ctas">
+      <a class="btn acc" href="#contact">Book a free strategy call</a>
+      <a class="btn" href="#services">See what we do</a>
+    </div>
+  </div>
+
+  <div class="cal" aria-label="Example of a client content calendar">
+    <div class="cal-h">Your content calendar <span>Planned · Approved · Live</span></div>
+    <div class="days">
+      <div class="d"><b>Mon</b><div class="p" style="--c:#FF4D2E"><span class="ic" style="background:#d62976">IG</span><span>Reel</span></div></div>
+      <div class="d"><b>Tue</b><div class="p" style="--c:#2563EB"><span class="ic" style="background:#010101">TT</span><span>Trend</span></div><div class="p" style="--c:#FF4D2E"><span class="ic" style="background:#1877f2">f</span><span>Offer</span></div></div>
+      <div class="d"><b>Wed</b><div class="p" style="--c:#0F766E"><span class="ic" style="background:#e00000">▶</span><span>Video</span></div></div>
+      <div class="d"><b>Thu</b><div class="p" style="--c:#2563EB"><span class="ic" style="background:#0a66c2">in</span><span>Story</span></div></div>
+      <div class="d"><b>Fri</b><div class="p" style="--c:#FF4D2E"><span class="ic" style="background:#d62976">IG</span><span>Carousel</span></div><div class="p" style="--c:#0F766E"><span class="ic" style="background:#010101">TT</span><span>Clip</span></div></div>
+      <div class="d"><b>Sat</b><div class="p" style="--c:#2563EB"><span class="ic" style="background:#1877f2">f</span><span>Event</span></div></div>
+      <div class="d"><b>Sun</b></div>
+    </div>
+    <div class="cal-f"><span><i style="background:#FF4D2E"></i>Client A</span><span><i style="background:#2563EB"></i>Client B</span><span><i style="background:#0F766E"></i>Client C</span></div>
+  </div>
 </div>
-<div class="scrim" id="scrim" data-act="close"></div>
-<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Post editor"></div>
-<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
-<script src="/app.js"></script>
+
+<div class="wrap">
+  <div class="nets" aria-label="Platforms we manage">
+    <span class="lab">We run your channels on</span>
+    <span class="chip"><span class="ic" style="background:#d62976">IG</span>Instagram</span>
+    <span class="chip"><span class="ic" style="background:#1877f2">f</span>Facebook</span>
+    <span class="chip"><span class="ic" style="background:#010101">TT</span>TikTok</span>
+    <span class="chip"><span class="ic" style="background:#e00000">▶</span>YouTube</span>
+    <span class="chip"><span class="ic" style="background:#0a66c2">in</span>LinkedIn</span>
+    <span class="chip"><span class="ic" style="background:#333">@</span>Threads</span>
+  </div>
+</div>
+
+<section id="services">
+  <div class="wrap">
+    <div class="sec-h">
+      <h2>Everything your socials need, from one team</h2>
+      <p>Pick what you need, or let us handle it all.</p>
+    </div>
+    <div class="grid3">
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <h3>Social media management</h3>
+        <p>A monthly content plan, posting at the right times, and your pages kept active and on brand.</p>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>
+        <h3>Content creation</h3>
+        <p>Photos, graphics, Reels, TikToks and YouTube videos, made for each platform and for your audience.</p>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l15-6v14L3 13z"/><path d="M7 13v5a2 2 0 004 0v-4"/></svg>
+        <h3>Paid ads</h3>
+        <p>Facebook, Instagram and TikTok ads that reach the right people, with your budget tracked and spent carefully.</p>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/></svg>
+        <h3>Community management</h3>
+        <p>We reply to comments and messages in your voice, so no customer question goes unanswered.</p>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <h3>Strategy and reporting</h3>
+        <p>A plan built around your goals, and a plain-language monthly report: what worked, what didn't, what's next.</p>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>
+        <h3>YouTube channel growth</h3>
+        <p>Uploads, titles, thumbnails and scheduling handled, with your videos and comments tracked in one place.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="padding-top:20px">
+  <div class="wrap">
+    <div class="sec-h">
+      <h2>How we work</h2>
+      <p>Simple, clear and on schedule.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>Free strategy call</h3><p>We learn about your business, your customers and your goals.</p></div>
+      <div class="step"><h3>Your content plan</h3><p>We build a month of posts and videos on your content calendar.</p></div>
+      <div class="step"><h3>You approve</h3><p>Check every post with one click, or ask for changes. Nothing goes out without your OK.</p></div>
+      <div class="step"><h3>We post and report</h3><p>We publish, reply to your audience and send a monthly report.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="portal" style="padding-top:20px">
+  <div class="wrap">
+    <div class="dark">
+      <div>
+        <h2>Your own client portal</h2>
+        <p>See exactly what we're doing for you, any time. No more chasing emails or WhatsApp threads.</p>
+        <a class="btn" href="#" data-soon>Client Login</a>
+      </div>
+      <ul>
+        <li>Your full content calendar across every platform</li>
+        <li>Approve or comment on posts before they go live</li>
+        <li>New comments on your pages in one place</li>
+        <li>Followers, likes and views as they grow</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="contact" style="padding-top:20px">
+  <div class="wrap contact">
+    <div>
+      <h2>Let's grow your socials.</h2>
+      <p>Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.</p>
+    </div>
+    <div class="ways">
+      <a class="way" href="mailto:[YOUR EMAIL]">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        <div><b>Email us</b><span>[YOUR EMAIL]</span></div>
+      </a>
+      <a class="way" href="https://wa.me/[YOUR WHATSAPP NUMBER]" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/><path d="M9 10c0 3 2 5 5 5"/></svg>
+        <div><b>WhatsApp us</b><span>[YOUR WHATSAPP NUMBER]</span></div>
+      </a>
+      <a class="way" href="https://bestudio.co.za" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>
+        <div><b>bestudio.co.za</b><span>Our studio</span></div>
+      </a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr">2026</span> BeStudio</span>
+    <nav aria-label="Footer">
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/app">Backend Login</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+document.getElementById('yr').textContent = new Date().getFullYear();
+const toast = document.getElementById('toast');
+function soon(e) {
+  e.preventDefault();
+  toast.textContent = 'The client portal is coming soon.';
+  toast.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove('on'), 2600);
+}
+document.getElementById('clientLogin').addEventListener('click', soon);
+document.querySelectorAll('[data-soon]').forEach(a => a.addEventListener('click', soon));
+</script>
 </body>
 </html>
