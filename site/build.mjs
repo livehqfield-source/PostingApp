@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const NAME = "BeStudio";
+const NAME = "HQ Live";
 const LOGOS = readFileSync(here("./logos.html"), "utf8");
 // A version on the CSS and JS links, so browsers fetch the new files after every change
 const ver = (f) => createHash("sha1").update(readFileSync(here(`../public/${f}`))).digest("hex").slice(0, 8);
