@@ -346,7 +346,7 @@ app.get("/api/oauth/youtube/callback", async (c) => {
     await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
     const acct = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='yt' AND handle=? ORDER BY created_at DESC LIMIT 1", b.id, ch.title);
     if (acct) await refreshChannels([acct]);
-    return back("connected=" + encodeURIComponent("YouTube: " + ch.title) + "&brand=" + encodeURIComponent(b.id));
+    return back("connected=" + encodeURIComponent("YouTube: " + ch.title) + "&brand=" + encodeURIComponent(b.id) + (brandId === "new" ? "" : "&only=1"));
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message : "YouTube connection failed."));
   }

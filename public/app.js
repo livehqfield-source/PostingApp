@@ -86,7 +86,7 @@ async function boot() {
   $('#auth').hidden = true; $('#app').hidden = false;
   route();
   const qs = new URLSearchParams(location.search);
-  if (qs.has('connected')) { ui.brand = 'all'; store.set('brand', 'all'); side(); }
+  if (qs.has('connected')) { ui.brand = qs.get('only') && BRANDS.some(b => b.id === qs.get('brand')) ? qs.get('brand') : 'all'; store.set('brand', ui.brand); render(); }
   if (qs.has('connected') || qs.has('error')) {
     toast(qs.has('connected') ? 'Connected ' + qs.get('connected') : qs.get('error'));
     history.replaceState(null, '', location.pathname + location.hash);
@@ -440,11 +440,22 @@ function ytCard(a) {
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
+  const one = ui.brand !== 'all' && BRANDS.some(b => b.id === ui.brand) ? B(ui.brand) : null, ytLive = live.some(p => p.id === 'yt');
+  if (one) return `<div class="head"><div><h1>${esc(one.name)}'s connections</h1><p class="sub">Everything connected for ${esc(one.name)}. Add more of their accounts below.</p></div>
+  <div class="row">${ytLive ? `<a class="btn pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(one.id)}">+ Add a YouTube channel to ${esc(one.name)}</a>` : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}</div></div>
+  ${brandConn(one, live, true)}
+  <section class="sec"><h2>More networks for ${esc(one.name)}</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Coming soon</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
+  <p class="note">You can already plan posts for these networks. Once LiveHQ is approved for a network, you'll connect it here.</p></section>`;
   return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div><div class="row">${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a YouTube channel</a>' : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}</div></div>
   ${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<p class="note" style="margin:-6px 0 14px">Add each client\'s channel: pick it on Google\'s screen and LiveHQ creates the client, connects it and brings in its videos. If your channels share one Google login, Google lists them so you can choose.</p>' : ''}
-  ${BRANDS.length ? BRANDS.map(b => {
+  ${BRANDS.length ? BRANDS.map(b => brandConn(b, live)).join('') : welcome()}
+  <section class="sec"><h2>Coming next</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Needs approval</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
+  <p class="note">You can already plan and approve posts for these networks. They're skipped at publish time until connected.</p></section>`;
+}
+/** One client's connected accounts, plus cards to connect the networks that work today. */
+function brandConn(b, live, only) {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
-    return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
+    return `<section class="sec">${only ? '' : `<h2 class="row">${sw(b.color)}<button class="link bh" data-act="brand" data-id="${esc(b.id)}" title="Show only ${esc(b.name)}">${esc(b.name)}</button></h2>`}<div class="conn">
     ${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
     ${live.filter(p => p.connect === 'oauth' && !acc.some(a => a.platform === p.id && !a.demo)).map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
       <p>${esc(p.note)}</p><div><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">Sign in with Google</a></div></div>`).join('')}
@@ -452,10 +463,8 @@ async function vConn() {
       <input type="text" name="handle" placeholder="yourname.bsky.social" aria-label="${esc(p.name)} handle" autocomplete="off" required>
       <input type="password" name="secret" placeholder="App password" aria-label="App password" autocomplete="off" required style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;background:var(--bg)">
       <p>Create an app password in Bluesky under Settings, Privacy and security, App passwords. Never use your main password. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:inherit">Open Bluesky settings</a></p>
-      <div><button class="btn pri sm" type="submit">Connect</button></div></form>`).join('')}</div></section>`;
-  }).join('') : welcome()}
-  <section class="sec"><h2>Coming next</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Needs approval</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
-  <p class="note">You can already plan and approve posts for these networks. They're skipped at publish time until connected.</p></section>`;
+      <div><button class="btn pri sm" type="submit">Connect</button></div></form>`).join('')}
+    ${!acc.length && !live.length ? '<p class="note">Nothing connected yet.</p>' : ''}</div></section>`;
 }
 
 /* ---------- Settings ---------- */
@@ -487,7 +496,8 @@ async function render(quiet) {
     if (my !== seq) return;
     if (quiet && html === lastHtml) return; // nothing changed: leave the page as it is
     lastHtml = html;
-    $('#main').innerHTML = html;
+    const one = ui.brand !== 'all' && !['calendar', 'settings'].includes(ui.view) && BRANDS.some(b => b.id === ui.brand) ? B(ui.brand) : null;
+    $('#main').innerHTML = (one ? `<div class="only">${sw(one.color)}Showing only <b>${esc(one.name)}</b><button class="link" data-act="brand" data-id="all">Show all clients</button></div>` : '') + html;
     if (ro) { ro.disconnect(); ro = null; }
     if (ui.view === 'analytics' && $('#chart')) { const s = $('#chart'), data = ANA.series; ro = new ResizeObserver(() => drawChart(s, data)); ro.observe($('#chartbox')); }
     side();
