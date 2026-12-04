@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.ALLOW_SIGNUP = "1"; // tests make several accounts
 process.env.PUBLIC_URL = "https://livehq.test";
 process.env.META_APP_ID = "meta-id"; process.env.META_APP_SECRET = "meta-secret";
 process.env.INSTAGRAM_APP_ID = "ig-id"; process.env.INSTAGRAM_APP_SECRET = "ig-secret";

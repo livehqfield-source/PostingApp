@@ -51,7 +51,10 @@ const aiOn = () => ME && ME.workspace.aiEnabled;
 const connected = (brandId, pid) => ACCOUNTS.some(a => a.brand_id === brandId && a.platform === pid && a.status === 'ok' && !a.demo);
 
 /* ---------- Auth ---------- */
-function showAuth(mode) {
+let SIGNUP_OPEN = false;
+async function showAuth(mode) {
+  try { SIGNUP_OPEN = (await (await fetch('/api/auth/status')).json()).signupOpen; } catch { SIGNUP_OPEN = false; }
+  if (!SIGNUP_OPEN) mode = 'login';
   $('#app').hidden = true; const el = $('#auth'); el.hidden = false; el.className = 'auth';
   const su = mode === 'signup';
   el.innerHTML = `<form class="authbox" id="authf"><div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>
@@ -62,8 +65,8 @@ function showAuth(mode) {
   ${su ? '<p class="note">At least 8 characters.</p>' : ''}
   <p class="err" id="aerr" role="alert"></p>
   <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn pri" type="submit">${su ? 'Create account' : 'Log in'}</button>
-  <button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button></div><p class="note" style="margin-top:14px"><a href="/privacy.html" style="color:inherit">Privacy policy</a> · <a href="/terms.html" style="color:inherit">Terms of Service</a></p></form>`;
-  $('#aswap').onclick = () => showAuth(su ? 'login' : 'signup');
+  ${SIGNUP_OPEN ? `<button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button>` : ''}</div><p class="note" style="margin-top:14px"><a href="/privacy.html" style="color:inherit">Privacy policy</a> · <a href="/terms.html" style="color:inherit">Terms of Service</a></p></form>`;
+  if ($('#aswap')) $('#aswap').onclick = () => showAuth(su ? 'login' : 'signup');
   $('#authf').onsubmit = async e => {
     e.preventDefault(); $('#aerr').textContent = '';
     const body = { email: $('#ae').value, password: $('#ap').value };
@@ -550,7 +553,11 @@ async function vSet() {
   <div style="margin-top:10px">${hasDemo ? '<button class="btn" data-act="undemo">Remove sample data</button>' : '<button class="btn" data-act="demo">Load sample data</button>'}</div></div>
   <div class="panel tint"><h3>Plan</h3><div class="big">$29<span style="font-size:20px;font-weight:600;letter-spacing:0">/month</span></div>
   <ul class="feat"><li>Unlimited brands and social accounts</li><li>Client approval links, no client logins</li><li>Optional AI drafts and plain-language analytics</li></ul>
-  <h3 style="margin-top:24px">Your account</h3><p style="margin:6px 0 12px">${esc(ME.user.name)} · ${esc(ME.user.email)}</p><button class="btn" data-act="logout">Log out</button></div></div>`;
+  <h3 style="margin-top:24px">Your account</h3><p style="margin:6px 0 12px">${esc(ME.user.name)} · ${esc(ME.user.email)}</p><button class="btn" data-act="logout">Log out</button>
+  <h3 style="margin-top:24px">Change password</h3>
+  <form id="pwf" style="max-width:340px"><label class="f" for="pwc">Current password</label><input type="password" id="pwc" autocomplete="current-password" required style="width:100%">
+  <label class="f" for="pwn">New password</label><input type="password" id="pwn" autocomplete="new-password" required minlength="8" style="width:100%"><p class="note">At least 8 characters. This logs you out on every other device.</p>
+  <button class="btn" type="submit" style="margin-top:8px">Change password</button></form></div></div>`;
 }
 
 /* ---------- Render & routing ---------- */
@@ -715,6 +722,8 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'pwf') {
+      await api('POST', '/api/account/password', { current: $('#pwc').value, next: $('#pwn').value }); f.reset(); toast('Password changed');
     } else if (f.id === 'wsf') {
       await api('PATCH', '/api/settings', { workspaceName: $('#wsn').value }); ME.workspace.name = $('#wsn').value.trim(); side(); toast('Saved');
     } else if (f.dataset.connect) {

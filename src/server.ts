@@ -63,9 +63,14 @@ async function startSession(c: Context, userId: string) {
   setCookie(c, "lhq", token, { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/", maxAge: SESSION_DAYS * 86400 });
 }
 const Signup = z.object({ name: z.string().trim().min(1).max(80), email: z.string().trim().toLowerCase().email(), password: z.string().min(8, "Password must be at least 8 characters").max(200), workspace: z.string().trim().max(80).optional() });
+// Only the first account can sign up: after that the backend is private to its owner.
+// (Set ALLOW_SIGNUP=1 in the environment to open sign-ups again.)
+const signupOpen = async () => process.env.ALLOW_SIGNUP === "1" || !(await get("SELECT 1 FROM users LIMIT 1"));
+app.get("/api/auth/status", async (c) => c.json({ signupOpen: await signupOpen() }));
 app.post("/api/auth/signup", async (c) => {
   const b = Signup.parse(await c.req.json());
   throttle("signup:" + (c.req.header("x-forwarded-for") ?? "local"));
+  if (!(await signupOpen())) throw new HttpError(403, "This backend is private. Log in with the owner's account.");
   if (await get("SELECT 1 FROM users WHERE email=?", b.email)) throw new HttpError(409, "An account with that email already exists. Log in instead.");
   const ws = newId("ws"), uid = newId("us"), t = now();
   await tx([
@@ -104,6 +109,22 @@ app.use("/api/*", async (c, next) => {
 const ws = (c: Context<Env>) => c.get("user").workspace_id;
 
 app.get("/api/health", async (c) => c.json({ ok: true }));
+
+// Change password: checks the current one, then logs out every other device.
+app.post("/api/account/password", async (c) => {
+  const b = z.object({ current: z.string(), next: z.string().min(8, "Your new password must be at least 8 characters.").max(200) }).parse(await c.req.json());
+  const u = c.get("user");
+  throttle("pw:" + u.id);
+  const row = await get<{ pw_hash: string }>("SELECT pw_hash FROM users WHERE id=?", u.id);
+  if (!row || !verifyPassword(b.current, row.pw_hash)) throw new HttpError(400, "Your current password isn't right.");
+  const keep = sha256(getCookie(c, "lhq") ?? "");
+  await tx([
+    ["UPDATE users SET pw_hash=? WHERE id=?", hashPassword(b.next), u.id],
+    ["DELETE FROM sessions WHERE user_id=? AND token_hash<>?", u.id, keep],
+  ]);
+  attempts.delete("pw:" + u.id);
+  return c.json({ ok: true });
+});
 
 /* ---------------- Website enquiries ---------------- */
 const Lead = z.object({

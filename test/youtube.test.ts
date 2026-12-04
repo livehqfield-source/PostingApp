@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.ALLOW_SIGNUP = "1"; // tests make several accounts
 process.env.GOOGLE_CLIENT_ID = "test-client";
 process.env.GOOGLE_CLIENT_SECRET = "test-secret";
 process.env.PUBLIC_URL = "https://livehq.test";

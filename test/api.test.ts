@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.ALLOW_SIGNUP = "1"; // tests make several accounts
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 const { app } = await import("../src/server.ts");
@@ -187,4 +188,27 @@ test("the website's pages load at clean addresses, and unknown ones say not foun
   assert.equal(nf.status, 404);
   assert.match(nf.text, /This page doesn't exist/);
   assert.match((await pub("GET", "/app")).text, /app\.js/);
+});
+
+test("only the owner gets in: sign-ups close once an account exists, and the password can be changed", async () => {
+  const stranger = client(), owner = client();
+  delete process.env.ALLOW_SIGNUP;
+  try {
+    assert.equal((await stranger("GET", "/api/auth/status")).json.signupOpen, false);
+    const r = await stranger("POST", "/api/auth/signup", { name: "Eve", email: "eve@example.com", password: "correct horse" });
+    assert.equal(r.status, 403);
+    assert.equal((await stranger("GET", "/api/brands")).status, 401);
+    assert.equal((await stranger("GET", "/api/leads")).status, 401);
+  } finally { process.env.ALLOW_SIGNUP = "1"; }
+
+  const other = client();
+  await owner("POST", "/api/auth/signup", { name: "Pat", email: "pat@example.com", password: "first password" });
+  await other("POST", "/api/auth/login", { email: "pat@example.com", password: "first password" });
+  assert.equal((await owner("POST", "/api/account/password", { current: "wrong one", next: "second password" })).status, 400);
+  assert.equal((await owner("POST", "/api/account/password", { current: "first password", next: "short" })).status, 400);
+  assert.equal((await owner("POST", "/api/account/password", { current: "first password", next: "second password" })).status, 200);
+  assert.equal((await owner("GET", "/api/brands")).status, 200); // this device stays logged in
+  assert.equal((await other("GET", "/api/brands")).status, 401); // other devices are logged out
+  assert.equal((await other("POST", "/api/auth/login", { email: "pat@example.com", password: "first password" })).status, 401);
+  assert.equal((await other("POST", "/api/auth/login", { email: "pat@example.com", password: "second password" })).status, 200);
 });
