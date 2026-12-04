@@ -5,7 +5,9 @@ import type { Adapter, Metrics, RemoteComment, RemotePost } from "./index.js";
 // Videos are uploaded as private when a post is saved, and made public when the post publishes,
 // so client approvals and the calendar still decide when a video goes live.
 
-const SCOPE = "https://www.googleapis.com/auth/youtube";
+// youtube.force-ssl covers everything LiveHQ does: uploads, publishing, stats and reading comments.
+const SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
+export const RECONNECT_MSG = "YouTube needs one more permission for comments. Click Reconnect on this channel and allow access.";
 const API = "https://www.googleapis.com/youtube/v3";
 const UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos";
 
@@ -44,6 +46,7 @@ async function google<T>(url: string, init: RequestInit & { token?: string } = {
   try { json = JSON.parse(text); } catch { /* not JSON */ }
   if (!res.ok) {
     const msg = json?.error?.message ?? json?.error_description ?? json?.error ?? text.slice(0, 200);
+    if (res.status === 403 && /insufficient authentication scopes|insufficientPermissions/i.test(text)) throw new Error(RECONNECT_MSG);
     throw new Error(`YouTube: ${typeof msg === "string" ? msg : "request failed"} (${res.status})`);
   }
   return json as T;

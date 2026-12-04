@@ -14,6 +14,7 @@ let keepPrivate = false;
 const inDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString();
 let studio: any[] = [];
 let comments: any[] = [];
+let commentsForbidden = false;
 const comment = (id: string, videoId: string, text: string, at: string) => ({ id: "t" + id, snippet: { videoId, totalReplyCount: 1, topLevelComment: { id, snippet: {
   authorDisplayName: "Viewer " + id, authorProfileImageUrl: "https://yt3.ggpht.com/u" + id, authorChannelUrl: "https://www.youtube.com/@v" + id, textDisplay: text, textOriginal: text, likeCount: 2, publishedAt: at } } } });
 const realFetch = globalThis.fetch;
@@ -31,7 +32,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [, end, total] = headers.get("content-range")!.match(/bytes \d+-(\d+)\/(\d+)/)!;
     return Number(end) + 1 < Number(total) ? new Response(null, { status: 308, headers: { range: "bytes=0-" + end } }) : json({ id: "vid1" });
   }
-  if (url.includes("/youtube/v3/commentThreads?")) return json({ items: comments });
+  if (url.includes("/youtube/v3/commentThreads?")) return commentsForbidden
+    ? json({ error: { code: 403, message: "Request had insufficient authentication scopes.", errors: [{ reason: "insufficientPermissions" }] } }, 403)
+    : json({ items: comments });
   if (url.includes("/youtube/v3/channels?part=contentDetails")) return json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
   if (url.includes("/youtube/v3/playlistItems?")) return json({ items: studio.map((v) => ({ contentDetails: { videoId: v.id } })) });
   if (url.includes("/youtube/v3/videos?part=snippet,status,statistics")) return json({ items: studio });
@@ -194,4 +197,28 @@ test("new comments on a channel's videos are counted and listed", async () => {
   assert.equal(list.comments[0].url, "https://www.youtube.com/watch?v=pub1&lc=c2");
   await a("POST", `/api/accounts/${acct.id}/comments/seen`, {});
   assert.equal((await a("GET", "/api/accounts")).json[0].new_comments, 0);
+});
+
+test("a missing comments permission doesn't stop videos syncing, and says to reconnect", async () => {
+  studio = [{ id: "pubX", snippet: { title: "Still synced", publishedAt: inDays(-1) }, status: { privacyStatus: "public" }, statistics: {} }];
+  commentsForbidden = true;
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Ed", email: "ed@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Story" })).json.id;
+  const s0 = await a("GET", "/api/oauth/youtube/start?brand=" + brand);
+  assert.match(new URL(s0.location).searchParams.get("scope")!, /youtube\.force-ssl/);
+  await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s0.location).searchParams.get("state")}`);
+  const r = (await a("POST", "/api/sync-all", {})).json;
+  assert.equal(r.published, 1);
+  assert.match(r.errors[0], /Click Reconnect/);
+  const posts = (await a("GET", "/api/posts?from=" + encodeURIComponent(inDays(-30)))).json;
+  assert.equal(posts[0].youtube.videoId, "pubX");
+  assert.match((await a("GET", "/api/accounts")).json[0].last_error, /Reconnect/);
+  // Reconnecting with the permission clears the problem
+  commentsForbidden = false;
+  const s1 = await a("GET", "/api/oauth/youtube/start?brand=" + brand);
+  await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s1.location).searchParams.get("state")}`);
+  const acc = (await a("GET", "/api/accounts")).json;
+  assert.equal(acc.length, 1);
+  assert.equal(acc[0].last_error, null);
 });

@@ -131,12 +131,11 @@ export async function refreshChannels(only?: AccountRow[]) {
   for (const a of accounts) {
     const adapter = platform(a.platform)?.adapter;
     if (!adapter || !a.secret_enc) continue;
-    try {
-      if (adapter.importPosts) await importFromNetwork(a);
-      await refreshComments(a);
-    } catch (e) {
-      await run("UPDATE accounts SET last_error=? WHERE id=?", e instanceof Error ? e.message : String(e), a.id);
-    }
+    // Videos and comments are separate, so a comments problem never stops videos from syncing.
+    const errors: string[] = [];
+    try { if (adapter.importPosts) await importFromNetwork(a); } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); }
+    try { await refreshComments(a); } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); }
+    await run("UPDATE accounts SET last_error=? WHERE id=?", errors.length ? errors.join(" ") : null, a.id);
   }
 }
 

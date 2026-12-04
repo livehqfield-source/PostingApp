@@ -400,7 +400,7 @@ function ytCard(a) {
   return `<div class="cc ytc"><div class="yh">${p.avatar ? `<img class="yav" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer" width="48" height="48">` : badge('yt')}
     <div class="yn"><b>${esc(p.title || a.handle)}</b><span>${badge('yt')}${esc(p.handle || 'YouTube channel')}</span></div></div>
     <div class="yst"><div><b>${n(p.subscribers)}</b><span>Subscribers</span></div><div><b>${kf(p.views || 0)}</b><span>Views</span></div><div><b>${kf(p.videos || 0)}</b><span>Videos</span></div></div>
-    ${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}
+    ${a.last_error ? `<div class="warn" style="margin-top:10px">${esc(a.last_error)}<div style="margin-top:8px"><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a></div></div>` : ''}
     <p>Connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
     <div class="row"><button class="btn sm${a.new_comments ? ' pri' : ''}" data-act="comments" data-id="${esc(a.id)}">💬 Comments${a.new_comments ? ` <span class="nc">${a.new_comments} new</span>` : ''}</button><button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync videos</button><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
 }
@@ -535,7 +535,7 @@ const handlers = {
   async approve(el) { await api('POST', `/api/posts/${el.dataset.id}/approve`, {}); ui.ap = null; render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
-  async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(`Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
+  async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(r.warning ? `Videos synced (${r.found}). ${r.warning}` : `Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
   async comments(el) {
     const id = el.dataset.id, r = await api('GET', `/api/accounts/${id}/comments`);
     openPanel(commentsHtml(r));

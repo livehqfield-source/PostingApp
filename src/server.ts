@@ -183,8 +183,9 @@ app.post("/api/accounts/:id/sync", async (c) => {
     let n = 0;
     if (adapter?.importPosts) n = (await importFromNetwork(a)).total;
     if (adapter?.profile && a.secret_enc) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc))), a.id);
-    await refreshComments(a);
-    return c.json({ ok: true, found: n });
+    let warning: string | null = null;
+    try { await refreshComments(a); } catch (e) { warning = e instanceof Error ? e.message : String(e); await run("UPDATE accounts SET last_error=? WHERE id=?", warning, a.id); }
+    return c.json({ ok: true, found: n, warning });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await run("UPDATE accounts SET last_error=? WHERE id=?", msg, a.id);
@@ -200,16 +201,15 @@ app.post("/api/sync-all", async (c) => {
     const adapter = platform(a.platform)?.adapter;
     if (!adapter?.importPosts) continue;
     channels++;
+    const problems: string[] = [];
     try {
       const r = await importFromNetwork(a);
       scheduled += r.scheduled; published += r.published;
-      if (adapter.profile) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc!))), a.id);
-      await refreshComments(a);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      errors.push(`${a.handle}: ${msg}`);
-      await run("UPDATE accounts SET last_error=? WHERE id=?", msg, a.id);
-    }
+      if (adapter.profile) await run("UPDATE accounts SET profile=? WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc!))), a.id);
+    } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+    try { await refreshComments(a); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+    if (problems.length) errors.push(`${a.handle}: ${problems.join(" ")}`);
+    await run("UPDATE accounts SET last_error=? WHERE id=?", problems.length ? problems.join(" ") : null, a.id);
   }
   // Where to look: the next video that's scheduled to go out.
   const next = await get<{ scheduled_at: string }>("SELECT scheduled_at FROM posts WHERE workspace_id=? AND status='scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 1", ws(c), now());
