@@ -1,4 +1,4 @@
-import type { Adapter, Metrics } from "./index.js";
+import type { Adapter, Metrics, RemotePost } from "./index.js";
 
 // YouTube through Google's OAuth and the YouTube Data API v3.
 // Each connected channel stores {refreshToken, channelId} (encrypted) as its secret.
@@ -156,6 +156,41 @@ export const youtube: Adapter = {
       const r = await google<{ items?: { id: string; statistics: { likeCount?: string; commentCount?: string } }[] }>(
         `${API}/videos?part=statistics&id=${ids.slice(i, i + 50).map(encodeURIComponent).join(",")}`, { token });
       for (const it of r.items ?? []) out.set(it.id, { likes: Number(it.statistics.likeCount ?? 0), reposts: 0, replies: Number(it.statistics.commentCount ?? 0), quotes: 0 });
+    }
+    return out;
+  },
+
+  /** The channel's latest 50 uploads: public ones as published, private ones with a publish date as scheduled. */
+  async importPosts(_handle, secret) {
+    const s = parseSecret(secret);
+    const token = await accessToken(s.refreshToken);
+    const ch = await google<{ items?: { contentDetails: { relatedPlaylists: { uploads: string } } }[] }>(
+      `${API}/channels?part=contentDetails&id=${encodeURIComponent(s.channelId)}`, { token });
+    const uploads = ch.items?.[0]?.contentDetails.relatedPlaylists.uploads;
+    if (!uploads) return [];
+    const pl = await google<{ items?: { contentDetails: { videoId: string } }[] }>(
+      `${API}/playlistItems?part=contentDetails&maxResults=50&playlistId=${encodeURIComponent(uploads)}`, { token });
+    const ids = (pl.items ?? []).map((i) => i.contentDetails.videoId);
+    if (!ids.length) return [];
+    const vs = await google<{ items?: {
+      id: string;
+      snippet: { title: string; description?: string; publishedAt: string; thumbnails?: Record<string, { url: string }> };
+      status: { privacyStatus: string; publishAt?: string };
+      statistics?: { likeCount?: string; commentCount?: string };
+    }[] }>(`${API}/videos?part=snippet,status,statistics&id=${ids.map(encodeURIComponent).join(",")}`, { token });
+    const out: RemotePost[] = [];
+    for (const v of vs.items ?? []) {
+      const scheduled = v.status.privacyStatus === "private" && v.status.publishAt && new Date(v.status.publishAt) > new Date();
+      const live = v.status.privacyStatus === "public" || v.status.privacyStatus === "unlisted";
+      if (!scheduled && !live) continue; // private videos without a publish date stay out of the calendar
+      const t = v.snippet.thumbnails ?? {};
+      out.push({
+        externalId: v.id, title: v.snippet.title, description: v.snippet.description ?? "",
+        state: scheduled ? "scheduled" : "published",
+        at: new Date(scheduled ? v.status.publishAt! : v.snippet.publishedAt).toISOString(),
+        url: "https://youtu.be/" + v.id, thumbnail: (t.medium ?? t.default ?? t.high)?.url ?? null,
+        metrics: { likes: Number(v.statistics?.likeCount ?? 0), reposts: 0, replies: Number(v.statistics?.commentCount ?? 0), quotes: 0 },
+      });
     }
     return out;
   },

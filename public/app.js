@@ -106,11 +106,11 @@ async function refreshApprovalCount() {
 
 /* ---------- Calendar ---------- */
 function card(p) {
-  const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status);
+  const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
   return `<div class="pc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
   <span class="pt"><span class="t">${fmtT(hm(d))}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span>
   <span class="tx">${esc(p.text)}</span>
-  <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}</span></div>`;
+  <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? '<span class="tag">From YouTube</span>' : ''}</span></div>`;
 }
 function grid() {
   const today = ymd(new Date()), q = ui.q.toLowerCase();
@@ -160,7 +160,20 @@ function countLine(d) {
   const n = [...d.text].length, over = d.platforms.filter(k => PL[k] && n > PL[k].limit), lim = d.platforms.length ? Math.min(...d.platforms.map(k => PL[k]?.limit || 1e5)) : 0;
   return { cls: over.length ? 'cnt bad' : 'cnt', txt: n + ' / ' + (lim || '–') + (over.length ? ' · too long for ' + over.map(k => PL[k].name).join(', ') : '') };
 }
+function importedDrawer(d) {
+  const v = d.youtube || {}, t = (d.targets || [])[0], vid = v.videoId;
+  $('#drawer').innerHTML = `<div class="dtop"><h2>YouTube video</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="row" style="margin-top:8px">${pill(d.status)}<span class="tag">From YouTube Studio</span></div>
+  ${v.thumbnail ? `<img class="ythumb" src="${esc(v.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}
+  <h3 style="margin:12px 0 4px">${esc(v.title || d.text.split('\n')[0])}</h3>
+  <p class="note" style="margin-top:0">${esc(B(d.brandId).name)} · ${d.status === 'scheduled' ? 'Goes public' : 'Published'} ${esc(fmtWhen(d.scheduledAt))}</p>
+  ${t && t.status === 'published' ? `<p class="note">${t.likes} likes · ${t.replies} comments</p>` : ''}
+  <div class="row" style="margin-top:14px">${vid ? `<a class="btn pri" href="https://youtu.be/${esc(vid)}" target="_blank" rel="noopener">Watch</a><a class="btn" href="https://studio.youtube.com/video/${esc(vid)}/edit" target="_blank" rel="noopener">Edit in YouTube Studio</a>` : ''}</div>
+  <p class="note">This video was scheduled or published in YouTube Studio. Change it there and LiveHQ picks up the changes within 15 minutes.</p>
+  ${d.text.includes('\n\n') ? `<div class="prev"><div class="pbody">${esc(d.text.slice(d.text.indexOf('\n\n') + 2))}</div></div>` : ''}`;
+}
 function drawer() {
+  if (ui.d && ui.d.source) return importedDrawer(ui.d);
   const d = ui.d, lock = LOCKED.includes(d.status), br = B(d.brandId), cl = countLine(d);
   const missing = d.platforms.filter(k => !connected(d.brandId, k));
   const link = d.id && ui.links[d.id];
@@ -330,7 +343,7 @@ function ytCard(a) {
     <div class="yst"><div><b>${n(p.subscribers)}</b><span>Subscribers</span></div><div><b>${kf(p.views || 0)}</b><span>Views</span></div><div><b>${kf(p.videos || 0)}</b><span>Videos</span></div></div>
     ${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}
     <p>Connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
-    <div class="row"><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
+    <div class="row"><button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync videos</button><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
 }
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
@@ -430,6 +443,7 @@ const handlers = {
   async approve(el) { await api('POST', `/api/posts/${el.dataset.id}/approve`, {}); ui.ap = null; render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
+  async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(`Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
   async disconnect(el) { await api('DELETE', '/api/accounts/' + el.dataset.id); await reloadAll(); toast('Account disconnected'); },
   async demo() { await api('POST', '/api/demo', {}); ui.brand = 'all'; store.set('brand', 'all'); await reloadAll(); toast('Sample data loaded'); },
   async undemo() { await api('DELETE', '/api/demo'); await reloadAll(); toast('Sample data removed'); },

@@ -10,6 +10,9 @@ process.env.PUBLIC_URL = "https://livehq.test";
 // A pretend Google: records calls and answers like the real APIs.
 const calls: { method: string; url: string; headers: Headers; body?: string }[] = [];
 let keepPrivate = false;
+// Videos as YouTube Studio has them.
+const inDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString();
+let studio: any[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
@@ -25,6 +28,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [, end, total] = headers.get("content-range")!.match(/bytes \d+-(\d+)\/(\d+)/)!;
     return Number(end) + 1 < Number(total) ? new Response(null, { status: 308, headers: { range: "bytes=0-" + end } }) : json({ id: "vid1" });
   }
+  if (url.includes("/youtube/v3/channels?part=contentDetails")) return json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
+  if (url.includes("/youtube/v3/playlistItems?")) return json({ items: studio.map((v) => ({ contentDetails: { videoId: v.id } })) });
+  if (url.includes("/youtube/v3/videos?part=snippet,status,statistics")) return json({ items: studio });
+  if (url.includes("/youtube/v3/channels?part=statistics")) return json({ items: [{ statistics: { subscriberCount: "1520" } }] });
   if (url.includes("/youtube/v3/videos?part=snippet,status") && method === "PUT") return json({ status: { privacyStatus: keepPrivate ? "private" : "public" } });
   return json({ error: { message: "unexpected " + url } }, 500);
 }) as typeof fetch;
@@ -113,4 +120,46 @@ test("a video YouTube keeps private is reported clearly", async () => {
   const r = (await a("POST", `/api/posts/${post.id}/publish-now`, {})).json;
   assert.equal(r.status, "failed");
   assert.match(r.targets[0].error, /kept the video private/);
+});
+
+test("videos scheduled or published in YouTube Studio appear on the calendar, read-only", async () => {
+  keepPrivate = false;
+  studio = [
+    { id: "pub1", snippet: { title: "Old upload", description: "Watch this", publishedAt: inDays(-3), thumbnails: { medium: { url: "https://i.ytimg.com/pub1.jpg" } } }, status: { privacyStatus: "public" }, statistics: { likeCount: "12", commentCount: "3" } },
+    { id: "sch1", snippet: { title: "Friday drop", publishedAt: inDays(-1) }, status: { privacyStatus: "private", publishAt: inDays(2) } },
+    { id: "prv1", snippet: { title: "Unfinished", publishedAt: inDays(-1) }, status: { privacyStatus: "private" } },
+  ];
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Cy", email: "cy@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Story" })).json.id;
+  // A video LiveHQ itself uploaded must not show twice
+  const s0 = await a("GET", "/api/oauth/youtube/start?brand=" + brand);
+  await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s0.location).searchParams.get("state")}`);
+  const range = "/api/posts?from=" + encodeURIComponent(inDays(-30)) + "&to=" + encodeURIComponent(inDays(30));
+  let posts = (await a("GET", range)).json;
+  assert.deepEqual(posts.map((p: any) => [p.youtube.videoId, p.status, p.source]).sort(), [["pub1", "published", "yt"], ["sch1", "scheduled", "yt"]]);
+  const pub = posts.find((p: any) => p.youtube.videoId === "pub1");
+  assert.equal(pub.youtube.thumbnail, "https://i.ytimg.com/pub1.jpg");
+  assert.equal(pub.targets[0].likes, 12);
+  assert.equal(pub.targets[0].url, "https://youtu.be/pub1");
+  assert.equal((await a("PATCH", "/api/posts/" + pub.id, { text: "x" })).status, 409);
+  assert.equal((await a("DELETE", "/api/posts/" + pub.id)).status, 409);
+
+  // Changes in Studio are picked up; LiveHQ's own uploads aren't duplicated; scheduler leaves imported posts alone
+  const own = (await a("POST", "/api/posts", { brandId: brand, text: "Made here", platforms: ["yt"], scheduledAt: inDays(1) })).json;
+  await a("POST", `/api/posts/${own.id}/youtube/upload`, { size: 4 });
+  await a("PUT", `/api/posts/${own.id}/youtube/chunk`, undefined, { "content-type": "application/octet-stream", "x-livehq-upload": "1", "x-offset": "0" }, new Uint8Array(4));
+  studio[1].status.publishAt = inDays(3);
+  studio.push({ id: "vid1", snippet: { title: "Made here", publishedAt: inDays(0) }, status: { privacyStatus: "private", publishAt: inDays(1) } });
+  const acct = (await a("GET", "/api/accounts")).json[0];
+  const sync = await a("POST", `/api/accounts/${acct.id}/sync`, {});
+  assert.equal(sync.json.found, 3);
+  posts = (await a("GET", range)).json;
+  assert.equal(posts.length, 3); // pub1, sch1 and the LiveHQ post (not a copy of vid1)
+  assert.equal(new Date(posts.find((p: any) => p.youtube?.videoId === "sch1").scheduledAt).toISOString().slice(0, 10), inDays(3).slice(0, 10));
+
+  // Disconnecting the channel removes its imported videos
+  await a("DELETE", "/api/accounts/" + acct.id);
+  posts = (await a("GET", range)).json;
+  assert.deepEqual(posts.map((p: any) => p.id), [own.id]);
 });

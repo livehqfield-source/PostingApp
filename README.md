@@ -26,6 +26,8 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 4. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the app's environment.
 5. In LiveHQ, go to **Connections** and click **Sign in with Google** under each brand, once per channel.
 
+Videos you schedule or publish directly in YouTube Studio show up on the calendar too, marked **From YouTube**. LiveHQ syncs the 50 most recent uploads of each channel every 15 minutes, or straight away with **Sync videos** on the Connections page. They are read-only in LiveHQ: change them in YouTube Studio.
+
 Videos upload as private when you save a post, and go public when the post publishes, so approvals still apply. Google keeps videos from new API projects private until the project passes the [YouTube API audit](https://support.google.com/youtube/contact/yt_api_form). Until then, make each video public in YouTube Studio.
 
 | Platform | Status |

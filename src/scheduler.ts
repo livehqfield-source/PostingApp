@@ -1,4 +1,4 @@
-import { all, get, logActivity, newId, now, run, type AccountRow, type PostRow, type TargetRow } from "./db.js";
+import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type Stmt, type TargetRow } from "./db.js";
 import { platform } from "./platforms/index.js";
 import { decrypt } from "./security.js";
 
@@ -40,8 +40,45 @@ export async function publishPost(post: PostRow): Promise<string> {
 }
 
 export async function publishDue() {
-  const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND scheduled_at <= ? ORDER BY scheduled_at LIMIT 20", now());
+  const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND source IS NULL AND scheduled_at <= ? ORDER BY scheduled_at LIMIT 20", now());
   for (const p of due) await publishPost(p);
+}
+
+/**
+ * Brings a connected account's own recent and scheduled posts (e.g. videos scheduled in YouTube Studio)
+ * into the calendar, read-only. Posts LiveHQ itself made are skipped so nothing shows twice.
+ */
+export async function importFromNetwork(a: AccountRow): Promise<number> {
+  const adapter = platform(a.platform)?.adapter;
+  if (!adapter?.importPosts || !a.secret_enc || a.demo) return 0;
+  const items = await adapter.importPosts(a.handle, decrypt(a.secret_enc));
+  const ours = new Set<string>();
+  for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE workspace_id=? AND source IS NULL AND media IS NOT NULL", a.workspace_id)) {
+    try { const id = JSON.parse(r.media)?.youtube?.videoId; if (id) ours.add(id); } catch { /* ignore */ }
+  }
+  const existing = new Map((await all<{ id: string; external_id: string }>(
+    "SELECT id, external_id FROM posts WHERE workspace_id=? AND source=?", a.workspace_id, a.platform)).map((r) => [r.external_id, r.id]));
+  const t = now(), stmts: Stmt[] = [];
+  for (const v of items) {
+    if (ours.has(v.externalId)) continue;
+    const text = (v.title + (v.description ? "\n\n" + v.description : "")).slice(0, 63206);
+    const media = JSON.stringify({ youtube: { videoId: v.externalId, title: v.title, thumbnail: v.thumbnail } });
+    const pub = v.state === "published";
+    let id = existing.get(v.externalId);
+    if (id) {
+      stmts.push(["UPDATE posts SET brand_id=?, text=?, platforms=?, scheduled_at=?, status=?, published_at=?, media=?, updated_at=? WHERE id=?",
+        a.brand_id, text, JSON.stringify([a.platform]), v.at, v.state, pub ? v.at : null, media, t, id]);
+      stmts.push(["DELETE FROM post_targets WHERE post_id=?", id]);
+    } else {
+      id = newId("po");
+      stmts.push(["INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, published_at, media, source, external_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        id, a.workspace_id, a.brand_id, text, JSON.stringify([a.platform]), v.at, v.state, pub ? v.at : null, media, a.platform, v.externalId, t, t]);
+    }
+    if (pub) stmts.push(["INSERT INTO post_targets (id, post_id, platform, account_id, status, external_id, url, likes, reposts, replies, quotes, metrics_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      newId("tg"), id, a.platform, a.id, "published", v.externalId, v.url, v.metrics.likes, v.metrics.reposts, v.metrics.replies, v.metrics.quotes, t]);
+  }
+  await tx(stmts);
+  return items.length;
 }
 
 /** Pull likes, reposts and replies for posts published in the last 30 days, and a daily follower count. */
@@ -54,6 +91,7 @@ export async function refreshMetrics() {
     if (!adapter || !a.secret_enc) continue;
     const secret = decrypt(a.secret_enc);
     try {
+      if (adapter.importPosts) await importFromNetwork(a);
       if (adapter.profile) {
         const p = await adapter.profile(a.handle, secret);
         await run("UPDATE accounts SET profile=?, handle=COALESCE(?, handle), last_error=NULL WHERE id=?", JSON.stringify(p), typeof p.title === "string" ? p.title : null, a.id);

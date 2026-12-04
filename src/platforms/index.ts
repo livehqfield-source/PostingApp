@@ -4,6 +4,10 @@ import type { PostRow } from "../db.js";
 
 export interface PublishResult { externalId: string; url: string }
 export interface Metrics { likes: number; reposts: number; replies: number; quotes: number }
+export interface RemotePost {
+  externalId: string; title: string; description: string;
+  state: "published" | "scheduled"; at: string; url: string; thumbnail: string | null; metrics: Metrics;
+}
 
 export interface Adapter {
   /** Verify credentials. Returns the canonical handle. */
@@ -11,6 +15,8 @@ export interface Adapter {
   publish(handle: string, secret: string, text: string, post: PostRow): Promise<PublishResult>;
   metrics?(handle: string, secret: string, externalIds: string[]): Promise<Map<string, Metrics>>;
   followers?(handle: string, secret: string): Promise<number>;
+  /** Recent and scheduled posts made outside LiveHQ, to show on the calendar. */
+  importPosts?(handle: string, secret: string): Promise<RemotePost[]>;
   /** Details for the account card (logo, counts). Refreshed with the metrics. */
   profile?(handle: string, secret: string): Promise<Record<string, unknown>>;
   textLength?(text: string): number;

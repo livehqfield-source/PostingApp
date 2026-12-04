@@ -71,6 +71,10 @@ export const ready: Promise<void> = (async () => {
   // Columns added after the first release.
   try { await db.execute("ALTER TABLE posts ADD COLUMN media TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE accounts ADD COLUMN profile TEXT"); } catch { /* already there */ }
+  // Posts brought in from a network (e.g. videos scheduled in YouTube Studio): source = platform id.
+  try { await db.execute("ALTER TABLE posts ADD COLUMN source TEXT"); } catch { /* already there */ }
+  try { await db.execute("ALTER TABLE posts ADD COLUMN external_id TEXT"); } catch { /* already there */ }
+  await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
 })();
 
 export const now = () => new Date().toISOString();
@@ -109,6 +113,9 @@ export interface PostRow {
   created_at: string; updated_at: string;
   /** JSON, e.g. {"youtube":{"videoId":"…","title":"…"}} */
   media: string | null;
+  /** Set for posts brought in from a network rather than made in LiveHQ; those are read-only here. */
+  source?: string | null;
+  external_id?: string | null;
 }
 export interface AccountRow {
   id: string; workspace_id: string; brand_id: string; platform: string; handle: string;

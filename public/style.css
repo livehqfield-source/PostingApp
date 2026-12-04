@@ -200,3 +200,4 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .ytc .yst span{font-size:12px;color:var(--mute)}
 .b.yt{background:none;box-shadow:none;width:24px;border-radius:0}
 .b.yt svg{display:block}
+.ythumb{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-top:12px;background:var(--card)}

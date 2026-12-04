@@ -10,7 +10,7 @@ import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, y
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
-import { publishPost, startScheduler, tick } from "./scheduler.js";
+import { importFromNetwork, publishPost, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 
@@ -171,10 +171,29 @@ app.post("/api/accounts", async (c) => {
   await logActivity(ws(c), `Connected ${info.name} account @${handle}`);
   return c.json({ id, handle });
 });
-app.delete("/api/accounts/:id", async (c) => {
-  const a = await get<{ id: string }>("SELECT id FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+app.post("/api/accounts/:id/sync", async (c) => {
+  const a = await get<AccountRow>("SELECT * FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
   if (!a) throw new HttpError(404, "Account not found.");
-  await tx([["DELETE FROM follower_snapshots WHERE account_id=?", a.id], ["UPDATE post_targets SET account_id=NULL WHERE account_id=?", a.id], ["DELETE FROM accounts WHERE id=?", a.id]]);
+  const adapter = platform(a.platform)?.adapter;
+  try {
+    const n = await importFromNetwork(a);
+    if (adapter?.profile && a.secret_enc) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc))), a.id);
+    return c.json({ ok: true, found: n });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await run("UPDATE accounts SET last_error=? WHERE id=?", msg, a.id);
+    throw new HttpError(400, msg);
+  }
+});
+app.delete("/api/accounts/:id", async (c) => {
+  const a = await get<{ id: string; brand_id: string; platform: string }>("SELECT id, brand_id, platform FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!a) throw new HttpError(404, "Account not found.");
+  // Videos brought in from this channel leave the calendar with it.
+  const imported = "SELECT id FROM posts WHERE brand_id=? AND source=?";
+  await tx([
+    [`DELETE FROM post_targets WHERE post_id IN (${imported})`, a.brand_id, a.platform],
+    [`DELETE FROM reviews WHERE post_id IN (${imported})`, a.brand_id, a.platform],
+    ["DELETE FROM posts WHERE brand_id=? AND source=?", a.brand_id, a.platform],["DELETE FROM follower_snapshots WHERE account_id=?", a.id], ["UPDATE post_targets SET account_id=NULL WHERE account_id=?", a.id], ["DELETE FROM accounts WHERE id=?", a.id]]);
   return c.json({ ok: true });
 });
 
@@ -204,6 +223,8 @@ app.get("/api/oauth/youtube/callback", async (c) => {
     if (same) await run("UPDATE accounts SET handle=?, secret_enc=?, profile=?, status='ok', last_error=NULL WHERE id=?", ch.title, secret, profile, same.id);
     else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, created_at) VALUES (?,?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, profile, now());
     await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
+    const acct = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='yt' AND handle=? ORDER BY created_at DESC LIMIT 1", b.id, ch.title);
+    if (acct) await importFromNetwork(acct).catch((e) => run("UPDATE accounts SET last_error=? WHERE id=?", e instanceof Error ? e.message : String(e), acct.id));
     return back("connected=" + encodeURIComponent("YouTube: " + ch.title));
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message : "YouTube connection failed."));
@@ -212,17 +233,23 @@ app.get("/api/oauth/youtube/callback", async (c) => {
 
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
-interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number } }
+interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string } }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
   const media = mediaOf(p);
-  const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId } : null;
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt };
+  const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, source: p.source ?? null };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
   if (!p) throw new HttpError(404, "Post not found.");
+  return p;
+};
+/** Posts brought in from YouTube Studio are changed there, not here. */
+const editableOf = async (c: Context<Env>, id: string) => {
+  const p = await postOf(c, id);
+  if (p.source) throw new HttpError(409, "This video comes from YouTube Studio. Change it there; LiveHQ picks up the changes.");
   return p;
 };
 const PostBody = z.object({
@@ -249,7 +276,7 @@ app.post("/api/posts", async (c) => {
   return c.json(await postJson(await postOf(c, id)));
 });
 app.patch("/api/posts/:id", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out. Duplicate it to post again.");
   const b = PostBody.partial().parse(await c.req.json());
   if (b.brandId) await brandOf(c, b.brandId);
@@ -263,12 +290,12 @@ app.patch("/api/posts/:id", async (c) => {
   return c.json(await postJson(await postOf(c, p.id)));
 });
 app.delete("/api/posts/:id", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   await tx([["DELETE FROM post_targets WHERE post_id=?", p.id], ["DELETE FROM reviews WHERE post_id=?", p.id], ["DELETE FROM posts WHERE id=?", p.id]]);
   return c.json({ ok: true });
 });
 app.post("/api/posts/:id/publish-now", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   if (p.demo) throw new HttpError(400, "Sample posts can't be published. Create your own post.");
   if (!["scheduled", "draft", "failed", "partial", "approval", "changes"].includes(p.status)) throw new HttpError(409, "This post is already published.");
   await run("UPDATE posts SET status='scheduled' WHERE id=?", p.id);
@@ -285,7 +312,7 @@ async function ytAccountFor(p: PostRow) {
   return a;
 }
 app.post("/api/posts/:id/youtube/upload", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out.");
   const b = z.object({ size: z.number().int().positive().max(256 * 1024 ** 3), type: z.string().max(100).default("video/*"), title: z.string().max(100).optional() }).parse(await c.req.json());
   const a = await ytAccountFor(p);
@@ -319,7 +346,7 @@ app.put("/api/posts/:id/youtube/chunk", async (c) => {
 /* ---------------- Approvals ---------------- */
 const reviewUrl = (c: Context, token: string) => (BASE_URL || new URL(c.req.url).origin) + "/review/" + token;
 app.post("/api/posts/:id/request-approval", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out.");
   const token = newToken();
   await tx([
@@ -331,7 +358,7 @@ app.post("/api/posts/:id/request-approval", async (c) => {
   return c.json({ url: reviewUrl(c, token) });
 });
 app.post("/api/posts/:id/approve", async (c) => {
-  const p = await postOf(c, c.req.param("id"));
+  const p = await editableOf(c, c.req.param("id"));
   await run("UPDATE posts SET status='scheduled', note='', updated_at=? WHERE id=?", now(), p.id);
   await run("DELETE FROM reviews WHERE post_id=?", p.id);
   await logActivity(ws(c), `${c.get("user").name} approved "${shorten(p.text)}"`);
