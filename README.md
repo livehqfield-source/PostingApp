@@ -30,7 +30,7 @@ Videos upload as private when you save a post, and go public when the post publi
 
 | Platform | Status |
 |---|---|
-| Bluesky | Live: connect and publish |
+| Bluesky | Built in but hidden (set `hidden: false` in `src/platforms/index.ts` to show it) |
 | Instagram, Facebook, Threads | Needs Meta business verification and app review |
 | TikTok | Needs the Content Posting API audit |
 | LinkedIn | Needs LinkedIn developer app approval |

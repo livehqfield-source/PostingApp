@@ -20,6 +20,8 @@ export interface PlatformInfo {
   id: string; name: string; short: string; color: string; limit: number;
   /** live = can connect and publish today; approval = needs the network's API approval first */
   availability: "live" | "approval";
+  /** Not shown in the app (kept so it can be switched back on). */
+  hidden?: boolean;
   /** password = handle + app password form; oauth = "Sign in with …" button */
   connect?: "password" | "oauth";
   note: string;
@@ -27,7 +29,7 @@ export interface PlatformInfo {
 }
 
 export const PLATFORMS: PlatformInfo[] = [
-  { id: "bs", name: "Bluesky", short: "BS", color: "#1185fe", limit: 300, availability: "live", connect: "password", note: "Connect with an app password from Bluesky settings.", adapter: bluesky },
+  { id: "bs", name: "Bluesky", short: "BS", color: "#1185fe", limit: 300, availability: "live", hidden: true, connect: "password", note: "Connect with an app password from Bluesky settings.", adapter: bluesky },
   { id: "ig", name: "Instagram", short: "IG", color: "#d62976", limit: 2200, availability: "approval", note: "Needs Meta business verification and app review." },
   { id: "fb", name: "Facebook", short: "f", color: "#1877f2", limit: 63206, availability: "approval", note: "Needs Meta business verification and app review." },
   { id: "th", name: "Threads", short: "@", color: "#333333", limit: 500, availability: "approval", note: "Needs Meta app review for the Threads API." },
@@ -43,5 +45,5 @@ export const platform = (id: string) => PLATFORMS.find((p) => p.id === id);
 /** Platforms as the app shows them: YouTube is live once Google keys are configured. */
 export function platformList(): PlatformInfo[] {
   const ytOn = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-  return PLATFORMS.map((p) => p.id === "yt" && ytOn ? { ...p, availability: "live" as const, note: "Sign in with Google and pick the channel. Repeat for each channel." } : p);
+  return PLATFORMS.filter((p) => !p.hidden).map((p) => p.id === "yt" && ytOn ? { ...p, availability: "live" as const, note: "Sign in with Google and pick the channel. Repeat for each channel." } : p);
 }

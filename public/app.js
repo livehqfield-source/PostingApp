@@ -21,7 +21,7 @@ const LOCKED = ['published', 'publishing', 'partial'];
 let ME = null, BRANDS = [], ACCOUNTS = [], PL = {}, PIDS = [];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lhq.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lhq.' + k, JSON.stringify(v)); } catch { } } };
 const ui = { view: 'calendar', brand: store.get('brand', 'all'), ws: mon(new Date()), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
-  c: { src: '', plats: ['bs', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
+  c: { src: '', plats: ['yt', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
 
 async function api(method, path, body) {
   const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
@@ -146,7 +146,7 @@ async function vCal() {
 /* ---------- Post editor ---------- */
 function openD(p) { ui.video = null; ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
 function closeD() { ui.d = null; ui.video = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
-function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['bs'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
+function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['yt'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
 function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
 function syncD() {
   const d = ui.d; if (!d || !$('#dtext')) return;

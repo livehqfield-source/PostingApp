@@ -28,7 +28,7 @@ export async function seedDemo(ws: string) {
     for (const b of brands) {
       run("INSERT INTO brands (id, workspace_id, name, color, demo, created_at) VALUES (?,?,?,?,1,?)", b.id, ws, b.name, b.color, t);
       const acct = newId("ac");
-      run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, status, demo, created_at) VALUES (?,?,?,?,?,NULL,'ok',1,?)", acct, ws, b.id, "bs", b.handle, t);
+      run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, status, demo, created_at) VALUES (?,?,?,?,?,NULL,'ok',1,?)", acct, ws, b.id, "yt", b.handle, t);
       for (let d = 60; d >= 0; d--) {
         const day = new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
         run("INSERT INTO follower_snapshots (account_id, day, followers) VALUES (?,?,?)", acct, day, Math.round(b.base + (60 - d) * (1.2 + rnd())));
@@ -47,9 +47,9 @@ export async function seedDemo(ws: string) {
         const boost = (1 + (44 - d) / 50) * (weekend ? 0.75 : 1) * (bi ? 1.6 : 1);
         const pid = newId("po");
         run("INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, demo, published_at, created_at, updated_at) VALUES (?,?,?,?,?,?,'published',1,?,?,?)",
-          pid, ws, b.id, text, JSON.stringify(["bs"]), at.toISOString(), at.toISOString(), t, t);
+          pid, ws, b.id, text, JSON.stringify(["yt"]), at.toISOString(), at.toISOString(), t, t);
         run("INSERT INTO post_targets (id, post_id, platform, account_id, status, likes, reposts, replies, quotes, metrics_at) VALUES (?,?,?,?, 'published', ?,?,?,?,?)",
-          newId("tg"), pid, "bs", (b as typeof b & { acct: string }).acct,
+          newId("tg"), pid, "yt", (b as typeof b & { acct: string }).acct,
           Math.round((8 + rnd() * 18) * boost), Math.round((1 + rnd() * 5) * boost), Math.round(rnd() * 6 * boost), Math.round(rnd() * 2), t);
       }
       i++;
@@ -57,11 +57,11 @@ export async function seedDemo(ws: string) {
     // Upcoming work: scheduled, waiting on a client, and changes requested.
     const up = (days: number, h: number, m: number) => { const x = new Date(Date.now() + days * 864e5); x.setHours(h, m, 0, 0); return x.toISOString(); };
     const next: [number, string, string[], string, string, number, number, string?][] = [
-      [0, "Gingerbread latte is back. Real ginger, molasses, no syrup pumps.", ["bs", "ig"], "scheduled", "", 1, 7],
-      [1, "New year, no resolutions. Just 3 classes a week. January memberships open now.", ["bs", "ig", "tt"], "changes", "Can we mention the free trial week? Otherwise looks great.", 2, 18],
-      [0, "Holiday gift boxes: two bags of beans, a ceramic mug and a handwritten card. Order by Dec 18.", ["bs", "ig", "fb"], "approval", "", 2, 11],
-      [0, "Staff picks: what our team orders when nobody is watching.", ["bs"], "draft", "", 3, 12],
-      [1, "Saturday open gym 9 to 12. Bring a friend free this month.", ["bs", "fb"], "scheduled", "", 4, 9],
+      [0, "Gingerbread latte is back. Real ginger, molasses, no syrup pumps.", ["yt", "ig"], "scheduled", "", 1, 7],
+      [1, "New year, no resolutions. Just 3 classes a week. January memberships open now.", ["yt", "ig", "tt"], "changes", "Can we mention the free trial week? Otherwise looks great.", 2, 18],
+      [0, "Holiday gift boxes: two bags of beans, a ceramic mug and a handwritten card. Order by Dec 18.", ["yt", "ig", "fb"], "approval", "", 2, 11],
+      [0, "Staff picks: what our team orders when nobody is watching.", ["yt"], "draft", "", 3, 12],
+      [1, "Saturday open gym 9 to 12. Bring a friend free this month.", ["yt", "fb"], "scheduled", "", 4, 9],
     ];
     for (const [bi, text, plats, status, note, days, h] of next) {
       run("INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?)",
