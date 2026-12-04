@@ -38,7 +38,9 @@ $('#tundo').onclick = () => { if (tU) { const f = tU; tU = null; $('#toast').cla
 const fail = e => { if (e.message !== 'Please log in.') toast(e.message); };
 
 const B = id => BRANDS.find(b => b.id === id) || { name: 'Unknown brand', color: '#888888' };
-const badge = k => { const p = PL[k] || { short: '?', color: '#888', name: k }; return `<span class="b" style="background:${esc(p.color)}" title="${esc(p.name)}">${esc(p.short)}</span>`; };
+// YouTube shows its own play-button icon; other networks show a coloured letter badge.
+const YT_ICON = '<svg viewBox="0 0 28 20" width="24" height="17" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#FF0000"/><path d="M11.2 5.6v8.8L18.8 10z" fill="#fff"/></svg>';
+const badge = k => { if (k === 'yt') return `<span class="b yt" title="YouTube">${YT_ICON}</span>`; const p = PL[k] || { short: '?', color: '#888', name: k }; return `<span class="b" style="background:${esc(p.color)}" title="${esc(p.name)}">${esc(p.short)}</span>`; };
 const sw = c => `<i class="sw" style="background:${esc(c)}"></i>`;
 const brandQ = () => ui.brand === 'all' ? '' : '&brand=' + encodeURIComponent(ui.brand);
 const visible = ps => ui.brand === 'all' ? ps : ps.filter(p => p.brandId === ui.brand);
