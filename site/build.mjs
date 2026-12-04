@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const NAME = "HQ Live";
+// The website's public address. Change it here when the domain name is connected.
+const SITE_URL = process.env.SITE_URL || "https://livehq-j0ak.onrender.com";
 const LOGOS = readFileSync(here("./logos.html"), "utf8");
 // A version on the CSS and JS links, so browsers fetch the new files after every change
 const ver = (f) => createHash("sha1").update(readFileSync(here(`../public/${f}`))).digest("hex").slice(0, 8);
@@ -36,6 +38,7 @@ const ICON = {
   check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
   bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+  web: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.01M9 6.5h.01"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -73,6 +76,14 @@ const SERVICES = [
     for: "Creators and businesses with a channel, or planning one." },
 ];
 
+// Websites are their own service, shown in their own section on the home page.
+SERVICES.splice(0, 0, { id: "websites", value: "Website design", label: "Website", icon: "web", title: "Website design",
+  short: "A fast, modern website that turns visitors into customers.",
+  long: "Your website is where people go after they find you on social media. We design and build a website that looks great on every phone, loads fast, and makes it easy for customers to contact you, book or buy.",
+  gets: ["Custom design in your brand", "Works perfectly on phones", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Linked to your social media", "Domain, hosting and email help", "Updates and changes when you need them", "Online bookings or shop, if you need them"],
+  for: "Businesses with no website, or one that's slow, old or hard to use on a phone." });
+const SOCIAL = SERVICES.filter((x) => x.id !== "websites");
+
 const NETS = [["ig", "Instagram"], ["fb", "Facebook"], ["tt", "TikTok"], ["yt", "YouTube"], ["li", "LinkedIn"], ["th", "Threads"]];
 
 const FAQ = [
@@ -80,7 +91,14 @@ const FAQ = [
     ["How do we get started?", "Fill in the form on our Contact page to book a free strategy call. We'll look at your pages, talk through your goals and send you a clear quote."],
     ["Is the strategy call really free?", "Yes. There's no cost and no obligation. If we're not the right fit, we'll tell you."],
     ["What do you need from me?", "Access to your social media pages, your logo and brand colours if you have them, and about 30 minutes for the strategy call. We'll guide you through giving us access safely."],
-    ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it."],
+    ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it. We also build websites."],
+  ]],
+  ["Websites", [
+    ["Do you build websites?", "Yes. We design and build websites for businesses: fast, modern, made for phones and set up to be found on Google, with contact forms and WhatsApp buttons."],
+    ["Can I get a website without social media management?", "Yes. You can get a website on its own, add one to any package, or start with one and add the other later."],
+    ["How long does a website take, and what does it cost?", "It depends on how many pages and features you need. After a short call we'll send you a clear quote and timeline."],
+    ["Can you help with my domain name and email?", "Yes. We can register your domain (like yourbusiness.co.za), set up hosting and business email, or work with what you already have."],
+    ["Can I change my website later?", "Yes. Tell us what to change and we'll update it. If you'd like to make small changes yourself, we can set that up too."],
   ]],
   ["Content and posting", [
     ["Do I have to approve every post?", "You can. Every post waits on your client portal until you approve it or ask for changes. If you'd rather not check each one, tell us and we'll post on schedule."],
@@ -103,7 +121,7 @@ const FAQ = [
 // ---------- shared layout ----------
 function layout({ path, title, desc, body }) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
-  const full = title ? `${title} · ${NAME}` : `${NAME} · Social media marketing agency`;
+  const full = title ? `${title} · ${NAME}` : `${NAME} · Social media and website agency`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -114,6 +132,10 @@ function layout({ path, title, desc, body }) {
 <meta property="og:title" content="${full}">
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
+<meta property="og:image" content="${SITE_URL}/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="${SITE_URL}${path || "/"}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E0B14">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -223,12 +245,12 @@ const portalMock = `<div class="appr" aria-label="Example of a post waiting for 
 // ---------- pages ----------
 const pages = {};
 
-pages["index.html"] = layout({ path: "/", desc: `${NAME} plans, creates and runs social media for businesses: content, posting, ads, replies and a clear monthly report. Book a free strategy call.`, body: `
+pages["index.html"] = layout({ path: "/", desc: `${NAME} runs social media and builds websites for businesses: content, posting, ads, replies, websites and a clear monthly report. Book a free strategy call.`, body: `
 <div class="wrap hero">
   <div>
-    <span class="kicker">Social media marketing agency</span>
+    <span class="kicker">Social media and website agency</span>
     <h1>Social media that <em>grows</em> your business.</h1>
-    <p class="lead">We plan, create and run your social media: content, posting, ads, replies and a clear monthly report. You approve, we do the rest, so you can get back to running your business.</p>
+    <p class="lead">We plan, create and run your social media, and build websites that turn visitors into customers. You approve, we do the rest, so you can get back to running your business.</p>
     <div class="ctas">
       <a class="btn acc" href="/contact">Book a free strategy call ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
@@ -265,12 +287,35 @@ ${netChips}
       <p>Pick what you need, or let us handle it all. Every service comes with your client portal and a monthly report.</p>
     </div>
     <div class="grid3">
-      ${SERVICES.map((s) => `<a class="svc reveal" href="/services#${s.id}" style="text-decoration:none">
+      ${SOCIAL.map((s) => `<a class="svc reveal" href="/services#${s.id}" style="text-decoration:none">
         <div class="ico">${icon(s.icon)}</div>
         <h3>${s.title}</h3>
         <p>${s.short}</p>
         <span class="more">Learn more</span>
       </a>`).join("\n      ")}
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="webf reveal">
+      <div>
+        <span class="kicker">Websites</span>
+        <h2>A website that works as hard as your socials</h2>
+        <p>Your posts bring people in. Your website turns them into customers. We design and build fast, modern websites that look great on every phone.</p>
+        <ul>${ticks(["Custom design in your brand", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Domain, hosting and email help"])}</ul>
+        <div class="ctas"><a class="btn acc" href="/contact?service=Website%20design">Get a website quote ${ARROW}</a><a class="btn" href="/services#websites">More about websites</a></div>
+      </div>
+      <div class="browser" aria-label="Example of a website we build">
+        <div class="bb"><i></i><i></i><i></i><span>yourbusiness.co.za</span></div>
+        <div class="bs">
+          <div class="bnav"><b></b><span></span><span></span><span></span><em></em></div>
+          <div class="bhero"><div><b></b><b class="s"></b><span></span><em></em></div><div class="bimg"></div></div>
+          <div class="bcards"><i></i><i></i><i></i></div>
+        </div>
+        <div class="phone"><div class="pn"></div><div class="pimg"></div><b></b><b class="s"></b><em>Book now</em><span class="wa">WhatsApp us</span></div>
+      </div>
     </div>
   </div>
 </section>
@@ -310,8 +355,8 @@ ${netChips}
 ${band("Let's grow your socials.", "Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.")}
 ` });
 
-pages["services.html"] = layout({ path: "/services", title: "Services", desc: "Social media management, content creation, paid ads, community management, strategy and YouTube growth.", body: `
-${phero("Services", "Everything your socials need, from one team", "Pick one service or let us handle it all. Every service comes with your own client portal and a monthly report in plain language.",
+pages["services.html"] = layout({ path: "/services", title: "Services", desc: "Website design, social media management, content creation, paid ads, community management, strategy and YouTube growth.", body: `
+${phero("Services", "Your social media and website, handled", "Pick one service or let us handle it all. Every service comes with your own client portal and a monthly report in plain language.",
   `<div class="jump">${SERVICES.map((s) => `<a href="#${s.id}">${s.title}</a>`).join("")}</div>`)}
 <section style="padding-top:16px">
   <div class="wrap">
@@ -428,6 +473,7 @@ ${phero("Packages", "Start small or hand it all over", "Every business is differ
       </table>
     </div>
     <p class="reveal" style="color:var(--mute);margin-top:18px">Ad budgets are paid directly to the platforms and aren't part of the package. Need something in between? Ask us: packages can be adjusted.</p>
+    <div class="addon reveal"><div class="ico">${icon("web")}</div><div><h3>Need a website too?</h3><p>Add a website to any package, or get one on its own. We'll quote it separately so you can see exactly what it costs.</p></div><a class="btn" href="/contact?service=Website%20design">Get a website quote</a></div>
   </div>
 </section>
 ${band("Get your quote", "Tell us about your business and we'll send a clear monthly price, usually within one working day.", "/contact", "Get a quote")}

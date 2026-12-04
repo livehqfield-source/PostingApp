@@ -716,6 +716,15 @@ app.get("/app.js", async (c, next) => ((await sessionUser(c)) ? appJs(c, next) :
 app.get("/app/", (c) => c.redirect("/app"));
 app.get("/login", async (c, next) => ((await sessionUser(c)) ? c.redirect("/app") : serveStatic({ path: "./public/login.html" })(c, next)));
 app.get("/app.html", (c) => c.redirect("/app"));
+// Tells Google which pages to list (the website) and which to leave out (the backend).
+const SITE_PAGES = ["", "services", "how-we-work", "client-portal", "packages", "faq", "contact"];
+const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
+app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (c) => {
+  c.header("Content-Type", "application/xml; charset=utf-8");
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc></url>`).join("\n")}\n</urlset>\n`);
+});
+
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
 for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {
   app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));

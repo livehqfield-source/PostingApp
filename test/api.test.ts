@@ -186,6 +186,11 @@ test("the website's pages load at clean addresses, and unknown ones say not foun
     assert.match(r.text, /Backend Login/, p);
   }
   assert.equal((await pub("GET", "/services.html")).status, 301);
+  assert.match((await pub("GET", "/contact")).text, /value="Website design"/);
+  const map = (await pub("GET", "/sitemap.xml")).text;
+  assert.match(map, /<loc>http:\/\/localhost\/services<\/loc>/);
+  assert.doesNotMatch(map, /\/app/);
+  assert.match((await pub("GET", "/robots.txt")).text, /Disallow: \/app/);
   const nf = await pub("GET", "/no-such-page");
   assert.equal(nf.status, 404);
   assert.match(nf.text, /This page doesn't exist/);
