@@ -58,7 +58,7 @@ function showAuth(mode) {
   ${su ? '<p class="note">At least 8 characters.</p>' : ''}
   <p class="err" id="aerr" role="alert"></p>
   <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn pri" type="submit">${su ? 'Create account' : 'Log in'}</button>
-  <button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button></div></form>`;
+  <button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button></div><p class="note" style="margin-top:14px"><a href="/privacy.html" style="color:inherit">Privacy policy</a></p></form>`;
   $('#aswap').onclick = () => showAuth(su ? 'login' : 'signup');
   $('#authf').onsubmit = async e => {
     e.preventDefault(); $('#aerr').textContent = '';
