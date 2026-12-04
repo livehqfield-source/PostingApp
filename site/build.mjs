@@ -115,7 +115,7 @@ function layout({ path, title, desc, body }) {
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0E0B14">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230E0B14'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%233DDC84'/%3E%3C/svg%3E">
+<link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=${CSS_V}">
@@ -125,7 +125,7 @@ function layout({ path, title, desc, body }) {
 ${LOGOS}
 <header id="top">
   <div class="wrap bar">
-    <a class="logo" href="/" aria-label="${NAME} home"><i aria-hidden="true"></i>${NAME}</a>
+    <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME} home" width="133" height="28"></a>
     <nav class="main" aria-label="Main">
       ${nav}
     </nav>
@@ -148,7 +148,7 @@ ${body}
 
 <footer>
   <div class="wrap">
-    <a class="logo" href="/" style="font-size:18px"><i aria-hidden="true" style="width:24px;height:24px"></i>${NAME}</a>
+    <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME}" width="104" height="22"></a>
     <span>© <span id="yr">2026</span> ${NAME}</span>
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}

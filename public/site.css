@@ -230,3 +230,4 @@ table.cmp{width:100%;border-collapse:separate;border-spacing:0;background:var(--
 @media (max-width:1180px){nav.main{display:none}.menu{display:grid}}
 @media (max-width:600px){.cmp{font-size:13.5px}.cmp th,.cmp td{padding:11px 7px}.cmp thead th{font-size:14.5px}.cmp td:first-child{padding-left:12px}}
 [hidden]{display:none!important}
+.logo img{display:block;height:auto}
