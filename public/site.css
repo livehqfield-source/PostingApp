@@ -282,3 +282,4 @@ footer .fc a{text-decoration:underline;text-underline-offset:3px}
 footer{padding-bottom:96px}
 @media (max-width:600px){.wafab span{display:none}.wafab{padding:14px;right:16px;bottom:16px}}
 .fld .opts input{min-height:0;padding:0;border:0}
+.ri svg:not([viewBox]){width:26px;height:26px}
