@@ -3,3 +3,4 @@ data/
 .env
 *.zip
 startup-error.log
+hosting-test/started.log
