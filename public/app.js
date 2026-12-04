@@ -21,7 +21,7 @@ const LOCKED = ['published', 'publishing', 'partial'];
 let ME = null, BRANDS = [], ACCOUNTS = [], PL = {}, PIDS = [];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lhq.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lhq.' + k, JSON.stringify(v)); } catch { } } };
 const firstOfMonth = d => new Date(d.getFullYear(), d.getMonth(), 1);
-const ui = { view: 'calendar', brand: store.get('brand', 'all'), ws: mon(new Date()), ms: firstOfMonth(new Date()), cal: store.get('cal', 'month'), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
+const ui = { view: 'calendar', brand: 'all', ws: mon(new Date()), ms: firstOfMonth(new Date()), cal: store.get('cal', 'month'), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
   c: { src: '', plats: ['yt', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
 
 async function api(method, path, body) {
@@ -120,7 +120,7 @@ function monthRange() { const a = mon(ui.ms), last = new Date(ui.ms.getFullYear(
 function mcard(p) {
   const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
   const title = p.youtube && p.youtube.title ? p.youtube.title : p.text.split('\n')[0];
-  return `<div class="pc mini ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(SL[p.status] || p.status)}: ${esc(title)}">
+  return `<div class="pc mini ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(B(p.brandId).name)} · ${esc(SL[p.status] || p.status)}: ${esc(title)}">
   <span class="mt">${fmtT(hm(d))}</span>${p.platforms.slice(0, 2).map(badge).join('')}<span class="mx">${esc(title)}</span></div>`;
 }
 function monthGrid() {
@@ -166,9 +166,16 @@ async function vCal() {
   <div class="row"><input type="search" id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(ui.q)}">
   ${calTools('week')}</div></div>
   ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
+  ${clientChips(ui.posts)}
   <div class="week" id="grid">${grid()}</div>`;
 }
 
+/** One chip per client: the calendar shows every client together, tap one to see only theirs. */
+function clientChips(ps) {
+  if (BRANDS.length < 2) return '';
+  const n = id => ps.filter(p => p.brandId === id).length;
+  return `<div class="cchips" role="group" aria-label="Clients">${[{ id: 'all', name: 'All clients', color: '' }, ...BRANDS].map(b => `<button class="chip" data-act="brand" data-id="${esc(b.id)}" aria-pressed="${ui.brand === b.id}">${b.color ? sw(b.color) : ''}${esc(b.name)} <span class="cn">${b.id === 'all' ? ps.length : n(b.id)}</span></button>`).join('')}</div>`;
+}
 const hasChannels = () => ACCOUNTS.some(a => a.platform === 'yt' && !a.demo);
 function calTools(kind) {
   return `<div class="seg" role="group" aria-label="Calendar view"><button class="btn${ui.cal === 'month' ? ' on' : ''}" data-act="calmode" data-m="month" aria-pressed="${ui.cal === 'month'}">Month</button><button class="btn${ui.cal === 'week' ? ' on' : ''}" data-act="calmode" data-m="week" aria-pressed="${ui.cal === 'week'}">Week</button></div>
@@ -185,8 +192,9 @@ async function vMonth() {
   return `<div class="head"><div><h1>${month} ${ui.ms.getFullYear()}</h1><p class="sub">${inMonth.length} post${inMonth.length === 1 ? '' : 's'}${sch ? `, ${sch} scheduled` : ''}${na ? `, ${na} waiting on a client` : ''} · drag a post to another day to move it</p></div>
   <div class="row"><input type="search" id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(ui.q)}">${calTools('month')}</div></div>
   ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
+  ${clientChips(ui.posts.filter(p => new Date(p.scheduledAt).getMonth() === ui.ms.getMonth()))}
   <div class="month" id="grid">${monthGrid()}</div>
-  <div class="legend"><span><i class="lg s-scheduled"></i>Scheduled</span><span><i class="lg s-approval"></i>Needs approval</span><span><i class="lg s-draft"></i>Draft</span><span><i class="lg s-published"></i>Published</span></div>`;
+  <div class="legend">${BRANDS.length > 1 ? '<span>Each colour is a client.</span>' : ''}<span>Faded: already published</span><span>Red outline: needs approval</span></div>`;
 }
 /** Show the calendar around this date (both views). */
 function focusDate(d) { ui.ws = mon(d); ui.ms = firstOfMonth(d); }
