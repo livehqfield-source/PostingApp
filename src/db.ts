@@ -86,12 +86,14 @@ export const ready: Promise<void> = (async () => {
   // Enquiries from the website's contact form. They go to the first (owner's) workspace.
   await db.execute("CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
+  // Photos attached to posts. Served publicly at /m/<id> so Facebook and Instagram can fetch them.
+  await db.execute("CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL)");
 })();
 
 export const now = () => new Date().toISOString();
 export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
 
-type Param = string | number | null;
+type Param = string | number | null | Uint8Array;
 export type Stmt = [string, ...Param[]];
 const toObj = <T>(rs: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] =>
   rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])) as T);

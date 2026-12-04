@@ -1,5 +1,5 @@
 import type { Adapter, Metrics, RemoteComment, RemotePost } from "./index.js";
-import { run } from "../db.js";
+import { run, type PostRow } from "../db.js";
 import { encrypt } from "../security.js";
 
 // Sign-in and API access for Facebook Pages, Instagram, Threads, TikTok and LinkedIn.
@@ -98,10 +98,18 @@ interface FbPost { id: string; message?: string; created_time?: string; schedule
 interface FbComment { id: string; message?: string; created_time: string; from?: { id: string; name: string; picture?: { data?: { url?: string } } };
   like_count?: number; comment_count?: number; permalink_url?: string; comments?: { data?: { from?: { id: string } }[] } }
 
+// The photo attached to a post in LiveHQ, if any (a public address the network downloads it from).
+const photoOf = (post?: PostRow): string | undefined => { try { return post?.media ? JSON.parse(post.media)?.image?.url : undefined; } catch { return undefined; } };
+
 export const facebook: Adapter = {
   async connect() { throw new Error("Use Sign in with Facebook."); },
-  async publish(_h, secret, text) {
-    const s = fbParse(secret);
+  async publish(_h, secret, text, post) {
+    const s = fbParse(secret), photo = photoOf(post);
+    if (photo) { // a photo post: Facebook downloads the picture and puts the text under it
+      const { json } = await call<{ id: string; post_id?: string }>("Facebook", `${GRAPH}/${s.pageId}/photos`, { method: "POST", form: { url: photo, message: text, access_token: s.token } });
+      const id = json.post_id ?? json.id;
+      return { externalId: id, url: `https://www.facebook.com/${id}` };
+    }
     const { json } = await call<{ id: string }>("Facebook", `${GRAPH}/${s.pageId}/feed`, { method: "POST", form: { message: text, access_token: s.token } });
     return { externalId: json.id, url: `https://www.facebook.com/${json.id}` };
   },
@@ -309,9 +317,9 @@ interface ThPost { id: string; text?: string; timestamp: string; permalink?: str
 
 export const threads: Adapter = {
   async connect() { throw new Error("Use Sign in with Threads."); },
-  async publish(_h, secret, text) {
-    const s = thParse(secret), token = await thToken(s);
-    const id = await thPost(token, { text });
+  async publish(_h, secret, text, post) {
+    const s = thParse(secret), token = await thToken(s), photo = photoOf(post);
+    const id = await thPost(token, photo ? { media_type: "IMAGE", image_url: photo, text } : { text });
     const p = await get<{ permalink?: string }>("Threads", `${TH}/${id}?fields=permalink`, token).catch(() => ({ permalink: undefined }));
     return { externalId: id, url: p.permalink ?? "https://www.threads.net/" };
   },

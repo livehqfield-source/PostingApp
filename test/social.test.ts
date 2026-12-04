@@ -33,6 +33,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (path.endsWith("/p1/posts")) return json({ data: [{ id: "p1_10", message: "Episode 4 is live!\nWatch now", created_time: ago(5), permalink_url: "https://fb/p1_10", likes: { summary: { total_count: 12 } }, comments: { summary: { total_count: 2 } }, shares: { count: 3 } }] });
   if (path.endsWith("/p1/scheduled_posts")) return json({ data: [{ id: "p1_11", message: "Coming Friday", scheduled_publish_time: Math.floor(Date.now() / 1000) + 3 * 86400 }] });
   if (path.endsWith("/p1/feed") && method === "POST") return json({ id: "p1_99" });
+  if (path.endsWith("/p1/photos") && method === "POST") return json({ id: "ph1", post_id: "p1_77" });
   if (path.endsWith("/c1/comments") && method === "POST") return json({ id: "r1" });
   if (path.endsWith("/p1")) return json({ id: "p1", name: "Midnight Archives", username: "midnight", followers_count: 951, fan_count: 900 });
   // Instagram
@@ -67,12 +68,14 @@ const { app } = await import("../src/server.ts");
 
 function client() {
   const jar = new Map<string, string>();
-  return async (method: string, path: string, body?: unknown) => {
+  return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const raw = body instanceof Uint8Array;
     const res = await app.fetch(new Request("https://livehq.test" + path, {
       method, redirect: "manual",
-      headers: { "content-type": "application/json", cookie: [...jar].map(([k, v]) => k + "=" + v).join("; ") },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "content-type": "application/json", ...headers, cookie: [...jar].map(([k, v]) => k + "=" + v).join("; ") },
+      body: body === undefined ? undefined : raw ? (body as BodyInit) : JSON.stringify(body),
     }));
+    if (raw || path.startsWith("/m/")) return { status: res.status, json: null as any, location: "", bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "" };
     for (const sc of res.headers.getSetCookie()) { const [kv] = sc.split(";"); const i = kv.indexOf("="); const v = kv.slice(i + 1); if (v) jar.set(kv.slice(0, i), v); else jar.delete(kv.slice(0, i)); }
     const text = await res.text();
     let j: any = null; try { j = JSON.parse(text); } catch { /* not json */ }
@@ -129,6 +132,30 @@ test("Facebook: sign in, pick the client's Page, see its posts, comments and pub
   const r = (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
   assert.equal(r.status, "published");
   assert.equal(r.targets[0].url, "https://www.facebook.com/p1_99");
+  // A post with a photo goes to the Page as a photo post, and Facebook fetches the photo from LiveHQ
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+  const ph = (await a("POST", "/api/posts", { brandId: brand, text: "Hello with a photo", platforms: ["fb"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  assert.equal((await a("PUT", `/api/posts/${ph.id}/image`, new Uint8Array([1, 2]), { "content-type": "image/gif", "x-livehq-upload": "1" })).status, 400);
+  assert.equal((await a("PUT", `/api/posts/${ph.id}/image`, png, { "content-type": "image/png", "x-livehq-upload": "1" })).status, 200);
+  const withPhoto = (await a("GET", range)).json.find((x: any) => x.id === ph.id);
+  assert.match(withPhoto.image.url, /^https:\/\/livehq\.test\/m\/im_[\w-]+\.png$/);
+  const served = await client()("GET", new URL(withPhoto.image.url).pathname); // public, no login
+  assert.equal(served.status, 200);
+  assert.equal(served.type, "image/png");
+  assert.deepEqual([...served.bytes!], [...png]);
+  const r2 = (await a("POST", `/api/posts/${ph.id}/publish-now`, {})).json;
+  assert.equal(r2.targets[0].url, "https://www.facebook.com/p1_77");
+  const sentPhoto = calls.findLast((x) => x.url.includes("/p1/photos"))!;
+  assert.match(sentPhoto.body, new RegExp("url=" + encodeURIComponent(withPhoto.image.url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(sentPhoto.body, /message=Hello\+with\+a\+photo/);
+  // Removing the photo stops serving it
+  const p3 = (await a("POST", "/api/posts", { brandId: brand, text: "Photo then none", platforms: ["fb"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  await a("PUT", `/api/posts/${p3.id}/image`, png, { "content-type": "image/png", "x-livehq-upload": "1" });
+  const u3 = (await a("GET", range)).json.find((x: any) => x.id === p3.id).image.url;
+  assert.equal((await a("DELETE", `/api/posts/${p3.id}/image`)).status, 200);
+  assert.equal((await client()("GET", new URL(u3).pathname)).status, 404);
+  assert.equal((await a("GET", range)).json.find((x: any) => x.id === p3.id).image, null);
+
   // Its own post isn't imported a second time
   await a("POST", `/api/accounts/${accts[0].id}/sync`, {});
 

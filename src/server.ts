@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
-import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type TargetRow } from "./db.js";
+import { all, get, logActivity, newId, now, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, type Found } from "./platforms/social.js";
@@ -515,13 +515,13 @@ app.post("/api/oauth/pending/:token", async (c) => {
 
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
-interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
+interface Media { image?: { id: string; url: string; mime: string }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
   const media = mediaOf(p);
   const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, remote: media.remote ?? null, source: p.source ?? null };
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, remote: media.remote ?? null, source: p.source ?? null };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
@@ -623,6 +623,45 @@ app.put("/api/posts/:id/youtube/chunk", async (c) => {
     await logActivity(ws(c), `Uploaded a video to YouTube for "${shorten(p.text)}" (private until it publishes)`);
   }
   return c.json(r);
+});
+
+/* ---------------- Photos on posts ---------------- */
+const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAX_IMAGE = 8 * 1024 * 1024;
+app.put("/api/posts/:id/image", async (c) => {
+  const p = await editableOf(c, c.req.param("id"));
+  if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out.");
+  const mime = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!IMAGE_TYPES[mime]) throw new HttpError(400, "Use a JPG, PNG or WebP photo.");
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (!bytes.length) throw new HttpError(400, "That photo is empty.");
+  if (bytes.length > MAX_IMAGE) throw new HttpError(400, "That photo is too big. Use one under 8 MB.");
+  const m = mediaOf(p), id = newId("im");
+  await tx([
+    ...(m.image ? [["DELETE FROM media_files WHERE id=? AND workspace_id=?", m.image.id, ws(c)] as Stmt] : []),
+    ["INSERT INTO media_files (id, workspace_id, mime, data, created_at) VALUES (?,?,?,?,?)", id, ws(c), mime, bytes, now()],
+  ]);
+  m.image = { id, mime, url: `${siteUrl(c)}/m/${id}.${IMAGE_TYPES[mime]}` };
+  await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+  return c.json({ ok: true, url: m.image.url });
+});
+app.delete("/api/posts/:id/image", async (c) => {
+  const p = await editableOf(c, c.req.param("id"));
+  const m = mediaOf(p);
+  if (m.image) {
+    await run("DELETE FROM media_files WHERE id=? AND workspace_id=?", m.image.id, ws(c));
+    delete m.image;
+    await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+  }
+  return c.json({ ok: true });
+});
+// Public: Facebook and Instagram download the photo from here when the post goes out. The id is random and unguessable.
+app.get("/m/:file", async (c) => {
+  const id = c.req.param("file").replace(/\.[a-z]+$/, "");
+  const f = await get<{ mime: string; data: ArrayBuffer | Uint8Array }>("SELECT mime, data FROM media_files WHERE id=?", id);
+  if (!f) return c.text("Not found", 404);
+  const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
+  return new Response(data as BodyInit, { headers: { "Content-Type": f.mime, "Cache-Control": "public, max-age=31536000, immutable" } });
 });
 
 /* ---------------- Approvals ---------------- */

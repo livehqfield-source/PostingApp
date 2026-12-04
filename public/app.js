@@ -193,8 +193,9 @@ async function vMonth() {
 function focusDate(d) { ui.ws = mon(d); ui.ms = firstOfMonth(d); }
 
 /* ---------- Post editor ---------- */
-function openD(p) { ui.video = null; ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
-function closeD() { ui.panel = false; ui.d = null; ui.video = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
+function resetPhoto() { if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = false; }
+function openD(p) { ui.video = null; resetPhoto(); ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
+function closeD() { ui.panel = false; ui.d = null; ui.video = null; resetPhoto(); $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
 function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['yt'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
 function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
 function syncD() {
@@ -246,6 +247,7 @@ function drawer() {
   ${!lock && missing.length ? `<p class="note">Not connected for ${esc(br.name)}: ${missing.map(k => esc(PL[k].name)).join(', ')}. These will be skipped when it publishes. <a href="#connections" data-act="close" style="color:inherit">Connections</a></p>` : ''}
   <label class="f" for="dtext">Post</label><textarea id="dtext" rows="7"${lock ? ' readonly' : ''} maxlength="63206">${esc(d.text)}</textarea>
   <div class="${cl.cls}" id="dcnt">${esc(cl.txt)}</div>
+  ${d.platforms.some(k => k !== 'yt') ? photoBlock(d, lock) : ''}
   ${d.platforms.includes('yt') ? ytBlock(d, lock) : ''}
   <div class="g2"><div><label class="f" for="ddate">Date</label><input type="date" id="ddate" value="${d.date}"${lock ? ' disabled' : ''} style="width:100%"></div><div><label class="f" for="dtime">Time</label><input type="time" id="dtime" value="${d.time}"${lock ? ' disabled' : ''} style="width:100%"></div></div>
   <div class="row" style="margin-top:18px">${lock ? `<button class="btn" data-act="ddup">Duplicate as new</button>` : `
@@ -257,7 +259,32 @@ function drawer() {
     ${d.id ? `<button class="btn" data-act="ddup">Duplicate</button><button class="btn" data-act="ddel">Delete</button>` : ''}`}</div>
   ${link ? `<div class="linkbox"><span class="url">${esc(link)}</span><button class="btn sm" data-act="copy" data-url="${esc(link)}">Copy link</button></div><p class="note">Send this to your client. They can approve or ask for changes without an account.</p>` : ''}
   <div class="prev"><div class="ph"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(fmtD(parseYmd(d.date)))}, ${fmtT(d.time)}</div></div></div>
-  <div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
+  ${photoSrc(d) ? `<img class="pimg" src="${esc(photoSrc(d))}" alt="">` : ''}<div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
+}
+const photoSrc = d => ui.photoUrl || (!ui.dropPhoto && d.image && d.image.url) || '';
+function photoBlock(d, lock) {
+  const src = photoSrc(d);
+  return `<div class="ytb"><label class="f" for="dphoto">Photo</label>
+  ${src ? `<div class="phrow"><img src="${esc(src)}" alt="The post's photo">${lock ? '' : '<button class="btn sm" data-act="dphotox">Remove photo</button>'}</div>` : ''}
+  ${lock ? '' : `<input type="file" id="dphoto" accept="image/jpeg,image/png,image/webp">`}
+  <p class="note">${ui.photo ? 'New photo. It uploads when you save.' : src ? 'Goes out with the post on Facebook, Instagram and Threads.' : 'Optional on Facebook and Threads. Instagram needs one.'}${d.platforms.includes('tt') ? ' TikTok posts are made in the TikTok app for now.' : ''}</p></div>`;
+}
+/* Shrinks big photos to at most 2048 px wide/high before uploading, so they stay well under the size limit. */
+async function shrinkPhoto(file) {
+  if (file.size < 1.5 * 1048576 && file.type !== 'image/png') return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+    return blob && blob.size < file.size ? blob : file;
+  } catch { return file; }
+}
+async function uploadPhoto(postId, file) {
+  const f = await shrinkPhoto(file);
+  const r = await fetch(`/api/posts/${postId}/image`, { method: 'PUT', credentials: 'same-origin', headers: { 'x-livehq-upload': '1', 'content-type': f.type || 'image/jpeg' }, body: f });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'The photo didn\'t upload. Try again.');
 }
 function ytBlock(d, lock) {
   const v = d.youtube || {}, file = ui.video;
@@ -274,6 +301,10 @@ async function saveD(status) {
   if (!d.brandId) throw new Error('Add a brand first.');
   let saved = d.id ? await api('PATCH', '/api/posts/' + d.id, bodyOf(d, status)) : await api('POST', '/api/posts', bodyOf(d, status));
   ui.d = fromPost(saved);
+  if (ui.photo || ui.dropPhoto) {
+    if (ui.photo) await uploadPhoto(saved.id, ui.photo); else await api('DELETE', `/api/posts/${saved.id}/image`);
+    resetPhoto(); saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved);
+  }
   if (ui.video && d.platforms.includes('yt')) { await uploadVideo(saved.id, ui.video, d.youtubeTitle); ui.video = null; saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved); }
   return saved;
 }
@@ -663,6 +694,7 @@ const handlers = {
     catch (err) { fail(err); }
     finally { el.disabled = false; el.textContent = 'Send a test email'; }
   },
+  async dphotox() { syncD(); if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = !!(ui.d && ui.d.image); drawer(); },
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   retry() { render(); },
 };
@@ -689,6 +721,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'tone') ui.c.tone = t.value;
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
+  if (t.id === 'dphoto' && ui.d) { const f = t.files[0]; if (f) { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast('Use a JPG, PNG or WebP photo.'); t.value = ''; return; } syncD(); resetPhoto(); ui.photo = f; ui.photoUrl = URL.createObjectURL(f); drawer(); } }
   if (t.id === 'dvid' && ui.d) { ui.video = t.files[0] || null; const n = $('#dvidn'); if (n && ui.video) n.textContent = `Ready to upload: ${ui.video.name} (${(ui.video.size / 1048576).toFixed(1)} MB). It uploads when you save.`; }
   if (t.classList.contains('bcol')) { try { await api('PATCH', '/api/brands/' + encodeURIComponent(t.dataset.id), { color: t.value }); await loadBase(); side(); toast('Colour saved'); } catch (err) { fail(err); } }
   if (t.classList.contains('lst')) { try { await api('PATCH', '/api/leads/' + encodeURIComponent(t.dataset.id), { status: t.value }); await render(); } catch (err) { fail(err); } }
