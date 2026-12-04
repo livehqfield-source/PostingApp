@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Review post · LiveHQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+.rv{max-width:620px;margin:0 auto;padding:28px 16px 48px}
+.rv h1{margin:18px 0 6px}
+.done{border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="rv" id="rv"><p class="sub">Loading…</p></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NAMES = { bs: 'Bluesky', ig: 'Instagram', fb: 'Facebook', th: 'Threads', tt: 'TikTok', li: 'LinkedIn', yt: 'YouTube', x: 'X', pi: 'Pinterest' };
+const token = location.pathname.split('/').pop();
+const when = iso => new Date(iso).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const logo = '<div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>';
+async function load() {
+  const r = await fetch('/api/review/' + encodeURIComponent(token));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('#rv').innerHTML = logo + `<h1>This link doesn't work anymore</h1><p class="sub">${esc(j.error || 'It may have expired.')} Ask the team for a new link.</p>`; return; }
+  const handled = j.status !== 'approval' && j.status !== 'changes';
+  $('#rv').innerHTML = logo + `<h1>Please review this post for ${esc(j.brand)}</h1>
+  <p class="sub">Planned for ${esc(when(j.scheduledAt))} on ${j.platforms.map(p => esc(NAMES[p] || p)).join(', ')}.</p>
+  ${j.status === 'changes' ? `<div class="warn" style="margin-top:16px">You asked for changes: ${esc(j.note)}. The team is on it, but you can still approve.</div>` : ''}
+  <div class="prev"><div class="ph"><span class="av" style="background:${esc(j.color)}"></span><b>${esc(j.brand)}</b></div><div class="pbody">${esc(j.text)}</div></div>
+  ${handled ? '<div class="done"><b>Thanks, this post is approved.</b></div>' : `
+  <form id="f"><label class="f" for="cm">Comment (needed if you want changes)</label><textarea id="cm" rows="3" maxlength="2000"></textarea>
+  <p class="err" id="er" role="alert"></p>
+  <div class="row"><button class="btn pri" type="submit" data-a="approve">Approve</button><button class="btn" type="submit" data-a="changes">Request changes</button></div></form>`}`;
+  const f = $('#f');
+  if (f) f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const action = e.submitter?.dataset.a || 'approve', comment = $('#cm').value.trim();
+    if (action === 'changes' && !comment) { $('#er').textContent = 'Tell the team what to change.'; $('#cm').focus(); return; }
+    f.querySelectorAll('button').forEach(b => b.disabled = true);
+    const r = await fetch('/api/review/' + encodeURIComponent(token), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, comment }) });
+    const j2 = await r.json().catch(() => ({}));
+    if (!r.ok) { $('#er').textContent = j2.error || 'Something went wrong.'; f.querySelectorAll('button').forEach(b => b.disabled = false); return; }
+    f.outerHTML = `<div class="done"><b>${action === 'approve' ? 'Approved. Thank you!' : 'Thanks, the team has your notes.'}</b><p class="note">${action === 'approve' ? 'It will go out as planned.' : "You'll get a new link once it's updated."}</p></div>`;
+  });
+}
+load();
+}
+</script>
+</body>
+</html>

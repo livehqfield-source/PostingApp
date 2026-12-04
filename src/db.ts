@@ -1,0 +1,104 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { randomBytes } from "node:crypto";
+
+const DB_PATH = process.env.DATABASE_PATH ?? "data/livehq.db";
+if (DB_PATH !== ":memory:") mkdirSync(dirname(DB_PATH), { recursive: true });
+
+export const db = new DatabaseSync(DB_PATH);
+db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS workspaces (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, ai_enabled INTEGER NOT NULL DEFAULT 1,
+  timezone TEXT NOT NULL DEFAULT 'UTC', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw_hash TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS brands (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, color TEXT NOT NULL, demo INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, platform TEXT NOT NULL,
+  handle TEXT NOT NULL, secret_enc TEXT, status TEXT NOT NULL DEFAULT 'ok', last_error TEXT,
+  demo INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS posts (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, text TEXT NOT NULL,
+  platforms TEXT NOT NULL, scheduled_at TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+  demo INTEGER NOT NULL DEFAULT 0, published_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS posts_ws_time ON posts(workspace_id, scheduled_at);
+CREATE INDEX IF NOT EXISTS posts_due ON posts(status, scheduled_at);
+CREATE TABLE IF NOT EXISTS post_targets (
+  id TEXT PRIMARY KEY, post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE, platform TEXT NOT NULL,
+  account_id TEXT, status TEXT NOT NULL, external_id TEXT, url TEXT, error TEXT,
+  likes INTEGER NOT NULL DEFAULT 0, reposts INTEGER NOT NULL DEFAULT 0, replies INTEGER NOT NULL DEFAULT 0,
+  quotes INTEGER NOT NULL DEFAULT 0, metrics_at TEXT
+);
+CREATE TABLE IF NOT EXISTS reviews (
+  token_hash TEXT PRIMARY KEY, post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  at TEXT NOT NULL, message TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS follower_snapshots (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day TEXT NOT NULL, followers INTEGER NOT NULL,
+  PRIMARY KEY (account_id, day)
+);
+`);
+
+export const now = () => new Date().toISOString();
+export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
+
+type Param = string | number | null;
+export function all<T>(sql: string, ...params: Param[]): T[] {
+  return db.prepare(sql).all(...params) as T[];
+}
+export function get<T>(sql: string, ...params: Param[]): T | undefined {
+  return db.prepare(sql).get(...params) as T | undefined;
+}
+export function run(sql: string, ...params: Param[]) {
+  return db.prepare(sql).run(...params);
+}
+export function tx<T>(fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const r = fn();
+    db.exec("COMMIT");
+    return r;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+export function logActivity(workspaceId: string, message: string) {
+  run("INSERT INTO activity (workspace_id, at, message) VALUES (?, ?, ?)", workspaceId, now(), message);
+}
+
+export interface PostRow {
+  id: string; workspace_id: string; brand_id: string; text: string; platforms: string;
+  scheduled_at: string; status: string; note: string; demo: number; published_at: string | null;
+  created_at: string; updated_at: string;
+}
+export interface AccountRow {
+  id: string; workspace_id: string; brand_id: string; platform: string; handle: string;
+  secret_enc: string | null; status: string; last_error: string | null; demo: number; created_at: string;
+}
+export interface TargetRow {
+  id: string; post_id: string; platform: string; account_id: string | null; status: string;
+  external_id: string | null; url: string | null; error: string | null;
+  likes: number; reposts: number; replies: number; quotes: number; metrics_at: string | null;
+}

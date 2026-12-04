@@ -1,0 +1,451 @@
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const parseYmd = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); };
+const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const mon = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return add(x, -((x.getDay() + 6) % 7)); };
+const fmtT = t => { let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + ':' + pad(m) + ap; };
+const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtD = d => DN[(d.getDay() + 6) % 7] + ' ' + MN[d.getMonth()] + ' ' + d.getDate();
+const fmtWhen = iso => { const d = new Date(iso); return fmtD(d) + ', ' + fmtT(hm(d)); };
+const kf = v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'k' : String(Math.round(v));
+const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const TZ = new Date().getTimezoneOffset();
+const SL = { draft: 'Draft', approval: 'Needs approval', changes: 'Changes requested', scheduled: 'Scheduled', publishing: 'Publishing', published: 'Published', partial: 'Partly published', failed: 'Failed' };
+const pill = s => `<span class="pill s-${esc(s)}">${esc(SL[s] || s)}</span>`;
+const LOCKED = ['published', 'publishing', 'partial'];
+
+let ME = null, BRANDS = [], ACCOUNTS = [], PL = {}, PIDS = [];
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lhq.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lhq.' + k, JSON.stringify(v)); } catch { } } };
+const ui = { view: 'calendar', brand: store.get('brand', 'all'), ws: mon(new Date()), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
+  c: { src: '', plats: ['bs', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
+  let j = null;
+  try { j = await r.json(); } catch { }
+  if (r.status === 401 && !path.startsWith('/api/auth')) { showAuth('login'); throw new Error('Please log in.'); }
+  if (!r.ok) throw new Error(j?.error || 'Request failed (' + r.status + ')');
+  return j;
+}
+
+let tT, tU;
+function toast(m, undo) { $('#tmsg').textContent = m; $('#tundo').style.display = undo ? '' : 'none'; tU = undo; $('#toast').classList.add('on'); clearTimeout(tT); tT = setTimeout(() => $('#toast').classList.remove('on'), undo ? 6000 : 3200); }
+$('#tundo').onclick = () => { if (tU) { const f = tU; tU = null; $('#toast').classList.remove('on'); f(); } };
+const fail = e => { if (e.message !== 'Please log in.') toast(e.message); };
+
+const B = id => BRANDS.find(b => b.id === id) || { name: 'Unknown brand', color: '#888888' };
+const badge = k => { const p = PL[k] || { short: '?', color: '#888', name: k }; return `<span class="b" style="background:${esc(p.color)}" title="${esc(p.name)}">${esc(p.short)}</span>`; };
+const sw = c => `<i class="sw" style="background:${esc(c)}"></i>`;
+const brandQ = () => ui.brand === 'all' ? '' : '&brand=' + encodeURIComponent(ui.brand);
+const visible = ps => ui.brand === 'all' ? ps : ps.filter(p => p.brandId === ui.brand);
+const defaultBrand = () => ui.brand !== 'all' ? ui.brand : (BRANDS[0] && BRANDS[0].id) || '';
+const aiOn = () => ME && ME.workspace.aiEnabled;
+const connected = (brandId, pid) => ACCOUNTS.some(a => a.brand_id === brandId && a.platform === pid && a.status === 'ok' && !a.demo);
+
+/* ---------- Auth ---------- */
+function showAuth(mode) {
+  $('#app').hidden = true; const el = $('#auth'); el.hidden = false; el.className = 'auth';
+  const su = mode === 'signup';
+  el.innerHTML = `<form class="authbox" id="authf"><div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>
+  <h1>${su ? 'Create your workspace' : 'Log in'}</h1><p class="sub" style="margin:0">${su ? 'Plan, approve and publish posts for every brand you manage.' : 'Welcome back.'}</p>
+  ${su ? `<label class="f" for="an">Your name</label><input type="text" id="an" autocomplete="name" required maxlength="80">` : ''}
+  <label class="f" for="ae">Email</label><input type="text" inputmode="email" id="ae" autocomplete="email" required>
+  <label class="f" for="ap">Password</label><input type="password" id="ap" autocomplete="${su ? 'new-password' : 'current-password'}" required minlength="${su ? 8 : 1}" style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;width:100%;background:var(--bg)">
+  ${su ? '<p class="note">At least 8 characters.</p>' : ''}
+  <p class="err" id="aerr" role="alert"></p>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn pri" type="submit">${su ? 'Create account' : 'Log in'}</button>
+  <button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button></div></form>`;
+  $('#aswap').onclick = () => showAuth(su ? 'login' : 'signup');
+  $('#authf').onsubmit = async e => {
+    e.preventDefault(); $('#aerr').textContent = '';
+    const body = { email: $('#ae').value, password: $('#ap').value };
+    if (su) body.name = $('#an').value;
+    try { await api('POST', su ? '/api/auth/signup' : '/api/auth/login', body); await boot(); }
+    catch (err) { $('#aerr').textContent = err.message; }
+  };
+  setTimeout(() => (su ? $('#an') : $('#ae')).focus(), 0);
+}
+
+async function loadBase() {
+  const me = await api('GET', '/api/me');
+  const [brands, accounts] = await Promise.all([api('GET', '/api/brands'), api('GET', '/api/accounts')]);
+  ME = me; BRANDS = brands; ACCOUNTS = accounts;
+  PL = {}; for (const p of me.platforms) PL[p.id] = p; PIDS = me.platforms.map(p => p.id);
+  if (ui.brand !== 'all' && !BRANDS.some(b => b.id === ui.brand)) ui.brand = 'all';
+  if (!BRANDS.some(b => b.id === ui.c.brandId)) ui.c.brandId = defaultBrand();
+}
+async function boot() {
+  try { await loadBase(); } catch { return; }
+  $('#auth').hidden = true; $('#app').hidden = false;
+  route();
+}
+
+/* ---------- Shell ---------- */
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['connections', 'Connections'], ['settings', 'Settings']];
+let approvalCount = 0;
+function side() {
+  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}</a>`).join('');
+  $('#brands').innerHTML = [{ id: 'all', name: 'All brands', color: 'transparent' }, ...BRANDS].map(b => `<button data-act="brand" data-id="${esc(b.id)}" class="${ui.brand === b.id ? 'on' : ''}"><i class="sw" style="background:${esc(b.color)};${b.id === 'all' ? 'box-shadow:inset 0 0 0 2px currentColor' : ''}"></i>${esc(b.name)}</button>`).join('');
+  $('#who').innerHTML = `<b>${esc(ME.workspace.name)}</b><br>${esc(ME.user.email)}`;
+}
+async function refreshApprovalCount() {
+  try { const ps = await api('GET', '/api/posts?from=' + encodeURIComponent(add(new Date(), -60).toISOString())); approvalCount = visible(ps).filter(p => p.status === 'approval').length; side(); } catch { }
+}
+
+/* ---------- Calendar ---------- */
+function card(p) {
+  const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status);
+  return `<div class="pc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
+  <span class="pt"><span class="t">${fmtT(hm(d))}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span>
+  <span class="tx">${esc(p.text)}</span>
+  <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}</span></div>`;
+}
+function grid() {
+  const today = ymd(new Date()), q = ui.q.toLowerCase();
+  const ps = visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q));
+  return [...Array(7)].map((_, i) => {
+    const d = add(ui.ws, i), ds = ymd(d);
+    const items = ps.filter(p => ymd(new Date(p.scheduledAt)) === ds);
+    const bt = ui.best[i] || { time: '12:00', fromData: false };
+    const free = ds >= today && !items.some(p => hm(new Date(p.scheduledAt)) === bt.time) && !(ds === today && bt.time <= hm(new Date()));
+    return `<section class="day${ds === today ? ' today' : ''}${ds < today ? ' past' : ''}" data-date="${ds}"><div class="dh"><span>${DN[i]}</span><b>${d.getDate()}</b></div>
+    <div class="posts">${items.map(card).join('')}${free ? `<button class="slot" data-act="slot" data-date="${ds}" data-time="${bt.time}">${bt.fromData ? 'Your best time' : 'Suggested time'} ${fmtT(bt.time)}<br>Add a post</button>` : ''}</div></section>`;
+  }).join('');
+}
+function welcome() {
+  return `<div class="welcome"><h2>Start with your first brand</h2><p class="sub" style="margin-bottom:16px">A brand is a business or client you post for. Each one gets its own accounts, calendar and approvals. Add as many as you like.</p>
+  <form class="row" id="firstbrand"><input type="text" id="fbn" placeholder="e.g. Harbor Coffee Co." aria-label="Brand name" maxlength="80" style="flex:1;min-width:14em"><button class="btn pri" type="submit">Add brand</button></form>
+  <p class="note" style="margin-top:16px">Want to look around first? <button class="link" data-act="demo">Load sample data</button> with two sample brands, a month of posts and analytics. You can remove it any time in Settings.</p></div>`;
+}
+async function vCal() {
+  const a = ui.ws, b = add(ui.ws, 7);
+  [ui.posts, ui.best] = await Promise.all([
+    api('GET', `/api/posts?from=${encodeURIComponent(a.toISOString())}&to=${encodeURIComponent(b.toISOString())}`),
+    api('GET', `/api/best-times?tz=${TZ}${brandQ()}`)]);
+  const wk = visible(ui.posts), na = wk.filter(p => p.status === 'approval' || p.status === 'changes').length;
+  const e = add(ui.ws, 6);
+  const lab = MN[a.getMonth()] + ' ' + a.getDate() + ' – ' + (e.getMonth() !== a.getMonth() ? MN[e.getMonth()] + ' ' : '') + e.getDate() + ', ' + e.getFullYear();
+  return `<div class="head"><div><h1>${wk.length} post${wk.length === 1 ? '' : 's'} this week${na ? `, ${na} waiting on a client` : ''}</h1><p class="sub">${lab} · drag a post to another day to move it</p></div>
+  <div class="row"><input type="search" id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(ui.q)}">
+  <button class="btn" data-act="prev" aria-label="Previous week">‹</button><button class="btn" data-act="today">Today</button><button class="btn" data-act="next" aria-label="Next week">›</button>
+  <button class="btn pri" data-act="new"${BRANDS.length ? '' : ' disabled'}>New post</button></div></div>
+  ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
+  <div class="week" id="grid">${grid()}</div>`;
+}
+
+/* ---------- Post editor ---------- */
+function openD(p) { ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
+function closeD() { ui.d = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
+function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['bs'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
+function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
+function syncD() {
+  const d = ui.d; if (!d || !$('#dtext')) return;
+  d.text = $('#dtext').value; d.date = $('#ddate').value || d.date; d.time = $('#dtime').value || d.time;
+  if ($('#dbrand')) d.brandId = $('#dbrand').value;
+}
+function countLine(d) {
+  const n = [...d.text].length, over = d.platforms.filter(k => PL[k] && n > PL[k].limit), lim = d.platforms.length ? Math.min(...d.platforms.map(k => PL[k]?.limit || 1e5)) : 0;
+  return { cls: over.length ? 'cnt bad' : 'cnt', txt: n + ' / ' + (lim || '–') + (over.length ? ' · too long for ' + over.map(k => PL[k].name).join(', ') : '') };
+}
+function drawer() {
+  const d = ui.d, lock = LOCKED.includes(d.status), br = B(d.brandId), cl = countLine(d);
+  const missing = d.platforms.filter(k => !connected(d.brandId, k));
+  const link = d.id && ui.links[d.id];
+  $('#drawer').innerHTML = `<div class="dtop"><h2>${d.id ? (lock ? 'Sent post' : 'Edit post') : 'New post'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="row" style="margin-top:8px">${pill(d.status)}${d.demo ? '<span class="tag">Sample</span>' : ''}</div>
+  ${d.note ? `<div class="warn" style="margin-top:12px"><b>Client asked:</b> ${esc(d.note)}</div>` : ''}
+  ${d.targets && d.targets.length ? `<div style="margin-top:12px">${d.targets.map(t => `<div class="tg">${badge(t.platform)}<div>${t.status === 'published' ? `Published${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">View post</a>` : ''}${t.likes + t.reposts + t.replies ? ` · ${t.likes} likes, ${t.reposts} reposts, ${t.replies} replies` : ''}` : `<span class="er">${esc(t.error || 'Failed')}</span>`}</div></div>`).join('')}</div>` : ''}
+  <label class="f" for="dbrand">Brand</label><select id="dbrand"${lock ? ' disabled' : ''} style="width:100%">${BRANDS.map(b => `<option value="${esc(b.id)}"${b.id === d.brandId ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+  <label class="f">Platforms</label><div class="row">${PIDS.map(k => `<button class="chip" data-act="dtog" data-p="${k}" aria-pressed="${d.platforms.includes(k)}"${lock ? ' disabled' : ''}>${badge(k)}${esc(PL[k].name)}</button>`).join('')}</div>
+  ${!lock && missing.length ? `<p class="note">Not connected for ${esc(br.name)}: ${missing.map(k => esc(PL[k].name)).join(', ')}. These will be skipped when it publishes. <a href="#connections" data-act="close" style="color:inherit">Connections</a></p>` : ''}
+  <label class="f" for="dtext">Post</label><textarea id="dtext" rows="7"${lock ? ' readonly' : ''} maxlength="63206">${esc(d.text)}</textarea>
+  <div class="${cl.cls}" id="dcnt">${esc(cl.txt)}</div>
+  <div class="g2"><div><label class="f" for="ddate">Date</label><input type="date" id="ddate" value="${d.date}"${lock ? ' disabled' : ''} style="width:100%"></div><div><label class="f" for="dtime">Time</label><input type="time" id="dtime" value="${d.time}"${lock ? ' disabled' : ''} style="width:100%"></div></div>
+  <div class="row" style="margin-top:18px">${lock ? `<button class="btn" data-act="ddup">Duplicate as new</button>` : `
+    <button class="btn pri" data-act="dsave" data-s="scheduled">${d.status === 'failed' ? 'Reschedule' : 'Schedule'}</button>
+    ${d.status === 'approval' || d.status === 'changes' ? `<button class="btn" data-act="dapprove">Approve</button>` : `<button class="btn red" data-act="dsend">Send for approval</button>`}
+    <button class="btn" data-act="dsave" data-s="draft">Save draft</button>
+    ${d.id && !d.demo ? `<button class="btn" data-act="dpub">Publish now</button>` : ''}
+    ${aiOn() ? `<button class="btn" data-act="dai">Rewrite with AI</button>` : ''}
+    ${d.id ? `<button class="btn" data-act="ddup">Duplicate</button><button class="btn" data-act="ddel">Delete</button>` : ''}`}</div>
+  ${link ? `<div class="linkbox"><span class="url">${esc(link)}</span><button class="btn sm" data-act="copy" data-url="${esc(link)}">Copy link</button></div><p class="note">Send this to your client. They can approve or ask for changes without an account.</p>` : ''}
+  <div class="prev"><div class="ph"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(fmtD(parseYmd(d.date)))}, ${fmtT(d.time)}</div></div></div>
+  <div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
+}
+const bodyOf = (d, status) => ({ brandId: d.brandId, text: d.text, platforms: d.platforms, scheduledAt: new Date(d.date + 'T' + d.time).toISOString(), status });
+async function saveD(status) {
+  syncD(); const d = ui.d;
+  if (!d.brandId) throw new Error('Add a brand first.');
+  const saved = d.id ? await api('PATCH', '/api/posts/' + d.id, bodyOf(d, status)) : await api('POST', '/api/posts', bodyOf(d, status));
+  ui.d = fromPost(saved);
+  return saved;
+}
+
+/* ---------- AI composer ---------- */
+const SAMPLE_SRC = "This winter we're launching a seasonal menu built around three drinks: a gingerbread latte made with real ginger and molasses, a maple oat cortado, and a spiced dark hot chocolate. Everything is made in-house, with no syrup pumps. The menu runs until January 31, and every drink is available iced.";
+function outCard(o, i) {
+  const n = [...o.text].length, l = PL[o.platform].limit;
+  return `<div class="oc"><div class="och">${badge(o.platform)}<b>${esc(PL[o.platform].name)}</b>${connected(ui.c.brandId, o.platform) ? '' : '<span class="tag">Not connected</span>'}<span class="ai">${o.bestFromData ? 'Your best time' : 'Suggested time'}: ${fmtT(o.time)}</span></div>
+  <textarea rows="${l <= 300 ? 3 : 6}" data-o="${i}" aria-label="${esc(PL[o.platform].name)} post">${esc(o.text)}</textarea>
+  <div class="cnt${n > l ? ' bad' : ''}" id="oc-${i}">${n} / ${l}${n > l ? ' · over the limit' : ''}</div>
+  <div class="ofoot"><input type="date" data-od="${i}" value="${o.date}" aria-label="Date"><input type="time" data-ot="${i}" value="${o.time}" aria-label="Time">
+  <button class="btn sm" data-act="regen" data-i="${i}">Try another angle</button><button class="btn sm" data-act="crem" data-i="${i}">Remove</button></div></div>`;
+}
+async function vComp() {
+  if (!aiOn()) return `<div class="head"><div><h1>AI is turned off</h1><p class="sub">Write posts yourself from the calendar, or turn AI on in Settings.</p></div></div>`;
+  if (!BRANDS.length) return `<div class="head"><div><h1>Add a brand first</h1></div></div>` + welcome();
+  ui.best = await api('GET', `/api/best-times?tz=${TZ}&brand=${encodeURIComponent(ui.c.brandId)}`);
+  const c = ui.c, engineNote = !ME.ai.claude ? 'No Claude key is set up, so drafts come from the basic built-in writer. Add ANTHROPIC_API_KEY on the server for better drafts.' : 'Drafts are written by Claude. Review each one before it goes out.';
+  return `<div class="head"><div><h1>One idea in, a post for every platform out</h1><p class="sub">Paste a blog post, a video script or rough notes. Optional: you can always write posts yourself from the calendar.</p></div></div>
+  <div class="cmp"><div class="panel tint">
+  <label class="f" for="src" style="margin-top:0">Source content</label><textarea id="src" rows="9" placeholder="${esc(SAMPLE_SRC)}">${esc(c.src)}</textarea>
+  <div class="g2"><div><label class="f" for="cbrand">Brand</label><select id="cbrand" style="width:100%">${BRANDS.map(b => `<option value="${esc(b.id)}"${b.id === c.brandId ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+  <div><label class="f" for="tone">Tone</label><select id="tone" style="width:100%">${['Friendly', 'Professional', 'Playful'].map(t => `<option${t === c.tone ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
+  <label class="f">Platforms</label><div class="row">${PIDS.map(k => `<button class="chip" data-act="ctog" data-p="${k}" aria-pressed="${c.plats.includes(k)}">${badge(k)}${esc(PL[k].name)}</button>`).join('')}</div>
+  <div class="row" style="margin-top:16px"><button class="btn pri" data-act="gen"${c.busy ? ' disabled' : ''}>${c.busy ? 'Drafting…' : 'Draft posts'}</button></div>
+  <p class="note">${esc(engineNote)}</p></div>
+  <div><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>${c.busy ? 'Drafting' : c.out.length + ' draft' + (c.out.length === 1 ? '' : 's')}</h2>
+  <div class="row"><button class="btn red" data-act="sendall"${!c.out.length || c.busy ? ' disabled' : ''}>Send all for approval</button><button class="btn pri" data-act="schedall"${!c.out.length || c.busy ? ' disabled' : ''}>Schedule all</button></div></div>
+  ${c.warning ? `<div class="warn">${esc(c.warning)}</div>` : ''}
+  <div class="outs">${c.busy ? c.plats.map(() => '<div class="shim"></div>').join('') : c.out.length ? c.out.map(outCard).join('') : '<div class="empty">Paste your content, pick platforms and press Draft posts.</div>'}</div></div></div>`;
+}
+function slotFor(pid, i) {
+  const d = add(new Date(), 1 + (i % 3)), bt = ui.best[(d.getDay() + 6) % 7] || { time: '09:00', fromData: false };
+  return { date: ymd(d), time: bt.time, bestFromData: bt.fromData };
+}
+async function pushOuts(status) {
+  const c = ui.c, outs = c.out.filter(o => o.text.trim());
+  if (!outs.length) return;
+  const links = [];
+  for (const o of outs) {
+    const p = await api('POST', '/api/posts', { brandId: c.brandId, text: o.text, platforms: [o.platform], scheduledAt: new Date(o.date + 'T' + o.time).toISOString(), status: status === 'approval' ? 'draft' : 'scheduled' });
+    if (status === 'approval') { const r = await api('POST', `/api/posts/${p.id}/request-approval`, {}); ui.links[p.id] = r.url; links.push(r.url); }
+  }
+  const n = outs.length; c.out = [];
+  if (status === 'approval') { go('approvals'); toast(n + ' post' + (n === 1 ? '' : 's') + ' sent for approval. Copy the links from Approvals.'); }
+  else { ui.ws = mon(new Date(outs[0].date + 'T00:00')); go('calendar'); toast(n + ' post' + (n === 1 ? '' : 's') + ' scheduled'); }
+}
+
+/* ---------- Analytics ---------- */
+let ro = null;
+function drawChart(s, series) {
+  const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+  const v = series.map(x => x.engagement), L = 44, R = W < 520 ? 46 : 60, T = 18, Bm = 28;
+  const mx0 = Math.max(1, ...v), p10 = 10 ** Math.floor(Math.log10(mx0)), mx = Math.ceil(mx0 / p10 * 2) / 2 * p10;
+  const x = i => L + (W - L - R) * i / Math.max(1, v.length - 1), y = val => T + (H - T - Bm) * (1 - val / mx);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const val = mx * k / 4, yy = y(val).toFixed(1); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" style="stroke:var(--line)"/><text x="${L - 6}" y="${+yy + 4}" text-anchor="end">${kf(val)}</text>`; }
+  const step = Math.ceil(v.length / (W < 520 ? 3 : 6));
+  for (let i = 0; i < v.length; i += step) { const d = parseYmd(series[i].day); g += `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : 'middle'}">${MN[d.getMonth()]} ${d.getDate()}</text>`; }
+  const bw = Math.max(2, Math.min(18, (W - L - R) / v.length * 0.7)), last = v.length - 1;
+  s.innerHTML = g + v.map((val, i) => val ? `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${y(val).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(val)).toFixed(1)}" rx="2" style="fill:${val === mx0 ? 'var(--red)' : 'var(--ink)'}"><title>${series[i].day}: ${val} interactions from ${series[i].posts} post${series[i].posts === 1 ? '' : 's'}</title></rect>` : '').join('') + `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--mute)"/>`;
+}
+let ANA = null;
+async function vAna() {
+  const a = ANA = await api('GET', `/api/analytics?days=${ui.range}&tz=${TZ}${brandQ()}${ui.explain ? '&explain=1' : ''}`);
+  ui.explain = false;
+  const k = a.kpis, ex = a.explanation;
+  const ch = c => c === null ? '<span class="up">new</span>' : `<span class="${c >= 0 ? 'up' : 'dn'}">${c >= 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`;
+  const head = `<div class="head"><div><h1>${esc(ex.headline)}</h1><p class="sub">${ui.brand === 'all' ? 'All brands' : esc(B(ui.brand).name)} · likes, reposts, replies and quotes, updated every 15 minutes</p></div>
+  <div class="row" role="group" aria-label="Date range">${[7, 30, 90].map(r => `<button class="btn${ui.range === r ? ' pri' : ''}" data-act="range" data-r="${r}">${r} days</button>`).join('')}</div></div>`;
+  if (!k.posts.value) return head + `<div class="welcome"><h2>Nothing published in this period</h2><p class="sub">Connect an account, publish a few posts and results show up here. ${BRANDS.some(b => b.demo) ? '' : 'Or <button class="link" data-act="demo">load sample data</button> to see how it looks.'}</p></div>`;
+  const mxv = Math.max(1, ...a.platforms.map(p => p.avg));
+  const canExplain = ME.ai.claude && aiOn() && ex.engine !== 'claude';
+  return head + `<div class="kpis">
+  <div class="kpi"><div class="k">Engagement</div><div class="v">${kf(k.engagement.value)}</div>${ch(k.engagement.change)}</div>
+  <div class="kpi"><div class="k">Posts published</div><div class="v">${k.posts.value}</div>${ch(k.posts.change)}</div>
+  <div class="kpi"><div class="k">Average per post</div><div class="v">${k.perPost.value}</div>${ch(k.perPost.change)}</div>
+  <div class="kpi"><div class="k">Followers</div><div class="v">${kf(k.followers.value)}</div><span class="${k.followers.gained >= 0 ? 'up' : 'dn'}">${k.followers.gained >= 0 ? '+' : ''}${k.followers.gained} in ${a.days} days</span></div></div>
+  <div class="ana"><div class="panel"><h3>Engagement by day posted</h3><div class="fig" id="chartbox"><svg id="chart" role="img" aria-label="Daily engagement chart"></svg></div></div>
+  <div class="panel"><h3>Average engagement per post</h3><div style="margin-top:10px">${a.platforms.map((p, i) => `<div class="bar"><span>${esc(p.name)}</span><span class="tr"><span class="fl${i === 0 ? ' top' : ''}" style="display:block;width:${(p.avg / mxv * 100).toFixed(1)}%"></span></span><span class="n">${p.avg}</span></div>`).join('')}</div></div></div>
+  <div class="row" style="justify-content:space-between;margin-top:28px"><h2>What happened, in plain language</h2>${canExplain ? '<button class="btn" data-act="explain">Explain with Claude</button>' : ''}</div>
+  <div class="ins">${ex.insights.map(i => `<div class="in"><p><b>${esc(i.title)}.</b> ${esc(i.detail)}</p><span class="w">Next: ${esc(i.action)}</span></div>`).join('')}</div>
+  <h2>Top posts</h2><div class="scroll"><table class="stack"><thead><tr><th>Post</th><th>Brand</th><th>Published</th><th class="num">Likes</th><th class="num">Reposts</th><th class="num">Replies</th></tr></thead><tbody>
+  ${a.top.map(t => `<tr><td data-l="Post">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(short(t.text, 80))}</a>` : esc(short(t.text, 80))}</td><td data-l="Brand">${esc(B(t.brand_id).name)}</td><td data-l="Published">${esc(fmtWhen(t.published_at))}</td><td class="num" data-l="Likes">${t.likes}</td><td class="num" data-l="Reposts">${t.reposts}</td><td class="num" data-l="Replies">${t.replies}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- Approvals ---------- */
+async function vAppr() {
+  const [ps, act] = await Promise.all([api('GET', '/api/posts?from=' + encodeURIComponent(add(new Date(), -60).toISOString())), api('GET', '/api/activity')]);
+  const q = visible(ps).filter(p => p.status === 'approval' || p.status === 'changes');
+  approvalCount = q.filter(p => p.status === 'approval').length;
+  if (!q.find(p => p.id === ui.ap)) ui.ap = q[0] ? q[0].id : null;
+  const s = q.find(p => p.id === ui.ap), br = s ? B(s.brandId) : null, link = s && ui.links[s.id];
+  return `<div class="head"><div><h1>${q.length ? q.length + ' post' + (q.length === 1 ? '' : 's') + ' waiting on clients' : 'Nothing waiting on clients'}</h1><p class="sub">Clients review from a private link. No account and no login needed.</p></div></div>
+  ${q.length ? `<div class="apg"><div>${q.map(p => `<button class="qi${p.id === ui.ap ? ' on' : ''}" data-act="apsel" data-id="${esc(p.id)}"><span class="pt"><span class="t">${esc(fmtWhen(p.scheduledAt))}</span>${pill(p.status)}</span><span class="tx">${esc(p.text)}</span><span class="pf"><span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span></button>`).join('')}</div>
+  <div><div class="cv"><div class="cvbar"><b>Client review link</b>${link ? `<span class="url">${esc(link)}</span><button class="btn sm" data-act="copy" data-url="${esc(link)}">Copy link</button>` : `<span style="flex:1;color:var(--mute)">For security, links are shown once.</span><button class="btn sm" data-act="newlink" data-id="${esc(s.id)}">Create a new link</button>`}</div>
+  <div class="cvin">${s.status === 'changes' ? `<div class="warn"><b>Client asked for changes:</b> ${esc(s.note)}</div>` : ''}
+  <div class="row"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:13px;color:var(--mute)">Planned for ${esc(fmtWhen(s.scheduledAt))}</div></div></div>
+  <div class="prev"><div class="ph">${s.platforms.map(badge).join('')}<span style="font-size:13px;color:var(--mute)">${s.platforms.map(k => esc(PL[k]?.name || k)).join(', ')}</span></div><div class="pbody">${esc(s.text)}</div></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-act="approve" data-id="${esc(s.id)}">Approve on client's behalf</button><button class="btn" data-act="open" data-id="${esc(s.id)}">Edit post</button></div></div></div></div></div>`
+    : '<div class="empty">Everything is approved. Use Send for approval on any post to get a client link.</div>'}
+  <h2 style="margin-top:28px">Activity</h2><ul class="log">${act.map(l => `<li><time>${esc(fmtWhen(l.at))}</time><span>${esc(l.message)}</span></li>`).join('') || '<li>No activity yet.</li>'}</ul>`;
+}
+
+/* ---------- Connections ---------- */
+async function vConn() {
+  ACCOUNTS = await api('GET', '/api/accounts');
+  const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
+  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">Bluesky works today. The other networks need their own API approval before LiveHQ can post there.</p></div></div>
+  ${BRANDS.length ? BRANDS.map(b => {
+    const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
+    return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
+    ${acc.map(a => `<div class="cc"><div class="h">${badge(a.platform)}@${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
+    ${live.map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
+      <input type="text" name="handle" placeholder="yourname.bsky.social" aria-label="${esc(p.name)} handle" autocomplete="off" required>
+      <input type="password" name="secret" placeholder="App password" aria-label="App password" autocomplete="off" required style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;background:var(--bg)">
+      <p>Create an app password in Bluesky under Settings, Privacy and security, App passwords. Never use your main password. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:inherit">Open Bluesky settings</a></p>
+      <div><button class="btn pri sm" type="submit">Connect</button></div></form>`).join('')}</div></section>`;
+  }).join('') : welcome()}
+  <section class="sec"><h2>Coming next</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Needs approval</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
+  <p class="note">You can already plan and approve posts for these networks. They're skipped at publish time until connected.</p></section>`;
+}
+
+/* ---------- Settings ---------- */
+async function vSet() {
+  const hasDemo = BRANDS.some(b => b.demo);
+  return `<div class="head"><div><h1>Settings</h1></div></div>
+  <div class="price"><div class="panel"><h3>Workspace</h3><form id="wsf"><label class="f" for="wsn">Name</label><div class="row"><input type="text" id="wsn" value="${esc(ME.workspace.name)}" maxlength="80" style="flex:1"><button class="btn" type="submit">Save</button></div></form>
+  <h3 style="margin-top:24px">AI assistance</h3>
+  <label class="switch"><input type="checkbox" id="aitog"${aiOn() ? ' checked' : ''}><span>Show AI features (composer, rewrite, plain-language insights)</span></label>
+  <p class="note">AI is optional. With it off, everything else works the same and you write every post yourself. ${ME.ai.claude ? 'A Claude key is set up on this server.' : 'No Claude key is set up on this server, so AI features use a basic built-in writer.'}</p>
+  <h3 style="margin-top:24px">Sample data</h3>
+  <p class="note" style="margin-top:4px">${hasDemo ? 'Sample brands are loaded. Removing them deletes only sample brands, posts and accounts.' : 'Load two sample brands with a month of posts and analytics to explore.'}</p>
+  <div style="margin-top:10px">${hasDemo ? '<button class="btn" data-act="undemo">Remove sample data</button>' : '<button class="btn" data-act="demo">Load sample data</button>'}</div></div>
+  <div class="panel tint"><h3>Plan</h3><div class="big">$29<span style="font-size:20px;font-weight:600;letter-spacing:0">/month</span></div>
+  <ul class="feat"><li>Unlimited brands and social accounts</li><li>Client approval links, no client logins</li><li>Optional AI drafts and plain-language analytics</li></ul>
+  <h3 style="margin-top:24px">Your account</h3><p style="margin:6px 0 12px">${esc(ME.user.name)} · ${esc(ME.user.email)}</p><button class="btn" data-act="logout">Log out</button></div></div>`;
+}
+
+/* ---------- Render & routing ---------- */
+const VIEWS = { calendar: vCal, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
+let seq = 0;
+async function render() {
+  side(); const my = ++seq;
+  try {
+    const html = await VIEWS[ui.view]();
+    if (my !== seq) return;
+    $('#main').innerHTML = html;
+    if (ro) { ro.disconnect(); ro = null; }
+    if (ui.view === 'analytics' && $('#chart')) { const s = $('#chart'), data = ANA.series; ro = new ResizeObserver(() => drawChart(s, data)); ro.observe($('#chartbox')); }
+    side();
+  } catch (e) { if (my === seq) { $('#main').innerHTML = `<div class="empty">${esc(e.message)} <button class="link" data-act="retry">Try again</button></div>`; } }
+}
+function route() {
+  const h = location.hash.slice(1);
+  ui.view = VIEWS[h] && (h !== 'compose' || aiOn()) ? h : 'calendar';
+  closeD(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { if (ME) route(); });
+const go = v => { if (location.hash.slice(1) === v) route(); else location.hash = v; };
+async function reloadAll() { await loadBase(); render(); refreshApprovalCount(); }
+
+const handlers = {
+  async brand(el) { ui.brand = el.dataset.id; store.set('brand', ui.brand); if (BRANDS.some(b => b.id === ui.brand)) ui.c.brandId = ui.brand; closeD(); render(); refreshApprovalCount(); },
+  prev() { ui.ws = add(ui.ws, -7); render(); }, next() { ui.ws = add(ui.ws, 7); render(); }, today() { ui.ws = mon(new Date()); render(); },
+  new() { newPost(); }, slot(el) { newPost(el.dataset.date, el.dataset.time); },
+  async open(el) {
+    let p = ui.posts.find(x => x.id === el.dataset.id);
+    if (!p) { const all = await api('GET', '/api/posts?from=' + encodeURIComponent(add(new Date(), -400).toISOString())); p = all.find(x => x.id === el.dataset.id); }
+    if (p) openD(fromPost(p));
+  },
+  close() { closeD(); },
+  dtog(el) { syncD(); const ps = ui.d.platforms, i = ps.indexOf(el.dataset.p); if (i >= 0) ps.splice(i, 1); else ps.push(el.dataset.p); drawer(); },
+  async dsave(el) { const s = await saveD(el.dataset.s); closeD(); ui.ws = mon(new Date(s.scheduledAt)); render(); toast(el.dataset.s === 'draft' ? 'Draft saved' : 'Scheduled for ' + fmtWhen(s.scheduledAt)); },
+  async dsend() { const s = await saveD(ui.d.status === 'changes' ? 'changes' : 'draft'); const r = await api('POST', `/api/posts/${s.id}/request-approval`, {}); ui.links[s.id] = r.url; ui.d.status = 'approval'; drawer(); render(); refreshApprovalCount(); toast('Approval link ready. Copy it and send it to your client.'); },
+  async dapprove() { const s = await saveD(ui.d.status); await api('POST', `/api/posts/${s.id}/approve`, {}); closeD(); render(); refreshApprovalCount(); toast('Approved and scheduled'); },
+  async dpub() { const s = await saveD(ui.d.status === 'draft' ? 'scheduled' : ui.d.status); toast('Publishing…'); const r = await api('POST', `/api/posts/${s.id}/publish-now`, {}); ui.d = fromPost(r); drawer(); render(); toast(r.status === 'published' ? 'Published' : r.status === 'partial' ? 'Published to some platforms. See the details.' : 'Couldn\'t publish. See the details.'); },
+  ddup() { syncD(); const d = ui.d, date = d.date < ymd(new Date()) ? ymd(add(new Date(), 1)) : d.date; openD({ ...d, id: null, status: 'draft', note: '', targets: [], demo: false, date }); toast('Copy ready to edit'); },
+  async ddel() {
+    const d = ui.d; await api('DELETE', '/api/posts/' + d.id); closeD(); render();
+    toast('Post deleted', async () => { try { await api('POST', '/api/posts', bodyOf(d, d.status === 'scheduled' ? 'scheduled' : 'draft')); render(); } catch (e) { fail(e); } });
+  },
+  dai() { syncD(); ui.c.src = ui.d.text; ui.c.brandId = ui.d.brandId; ui.c.plats = [...ui.d.platforms]; ui.c.out = []; closeD(); go('compose'); },
+  ctog(el) { const c = ui.c, p = el.dataset.p, i = c.plats.indexOf(p); if (i >= 0) { c.plats.splice(i, 1); c.out = c.out.filter(o => o.platform !== p); } else c.plats.push(p); render(); },
+  async gen() {
+    const c = ui.c; if (!c.src.trim()) { c.src = SAMPLE_SRC; }
+    if (!c.plats.length) return toast('Pick at least one platform');
+    c.busy = true; c.warning = ''; render();
+    try {
+      const r = await api('POST', '/api/ai/drafts', { source: c.src, platforms: c.plats, tone: c.tone, brandId: c.brandId });
+      c.out = r.drafts.map((d, i) => ({ ...d, ...slotFor(d.platform, i), v: 0 })); c.engine = r.engine; c.warning = r.warning || '';
+    } finally { c.busy = false; if (ui.view === 'compose') render(); }
+  },
+  async regen(el) { const o = ui.c.out[+el.dataset.i]; o.v++; const r = await api('POST', '/api/ai/variant', { source: ui.c.src, platform: o.platform, tone: ui.c.tone, variant: o.v, brandId: ui.c.brandId }); o.text = r.text; render(); },
+  crem(el) { const o = ui.c.out.splice(+el.dataset.i, 1)[0]; ui.c.plats = ui.c.plats.filter(p => p !== o.platform); render(); },
+  schedall() { return pushOuts('scheduled'); }, sendall() { return pushOuts('approval'); },
+  range(el) { ui.range = +el.dataset.r; render(); }, explain() { ui.explain = true; toast('Asking Claude…'); render(); },
+  apsel(el) { ui.ap = el.dataset.id; render(); },
+  async approve(el) { await api('POST', `/api/posts/${el.dataset.id}/approve`, {}); ui.ap = null; render(); refreshApprovalCount(); toast('Approved and scheduled'); },
+  async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
+  async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
+  async disconnect(el) { await api('DELETE', '/api/accounts/' + el.dataset.id); await reloadAll(); toast('Account disconnected'); },
+  async demo() { await api('POST', '/api/demo', {}); ui.brand = 'all'; store.set('brand', 'all'); await reloadAll(); toast('Sample data loaded'); },
+  async undemo() { await api('DELETE', '/api/demo'); await reloadAll(); toast('Sample data removed'); },
+  async logout() { await api('POST', '/api/auth/logout', {}); ME = null; showAuth('login'); },
+  retry() { render(); },
+};
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const h = handlers[el.dataset.act]; if (!h) return;
+  if (el.tagName === 'A' && el.dataset.act === 'close') { closeD(); return; }
+  e.preventDefault();
+  const btn = el.tagName === 'BUTTON' ? el : null; if (btn) btn.disabled = true;
+  try { await h(el); } catch (err) { fail(err); } finally { if (btn && btn.isConnected) btn.disabled = false; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.d) closeD(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('input', e => {
+  const t = e.target, ds = t.dataset;
+  if (t.id === 'q') { ui.q = t.value; $('#grid').innerHTML = grid(); }
+  else if (t.id === 'src') ui.c.src = t.value;
+  else if (ds.o !== undefined) { const o = ui.c.out[+ds.o]; o.text = t.value; const n = [...o.text].length, l = PL[o.platform].limit, c = $('#oc-' + ds.o); c.textContent = n + ' / ' + l + (n > l ? ' · over the limit' : ''); c.classList.toggle('bad', n > l); }
+  else if (ds.od !== undefined) ui.c.out[+ds.od].date = t.value;
+  else if (ds.ot !== undefined) ui.c.out[+ds.ot].time = t.value;
+  else if (t.id === 'dtext' && ui.d) { ui.d.text = t.value; const cl = countLine(ui.d), c = $('#dcnt'); c.className = cl.cls; c.textContent = cl.txt; $('#dprev').textContent = t.value; }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'tone') ui.c.tone = t.value;
+  if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
+  if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
+  if (t.id === 'aitog') { try { await api('PATCH', '/api/settings', { aiEnabled: t.checked }); ME.workspace.aiEnabled = t.checked; side(); toast(t.checked ? 'AI features on' : 'AI features off. Everything else works the same.'); } catch (err) { t.checked = !t.checked; fail(err); } }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target; e.preventDefault();
+  try {
+    if (f.id === 'addb' || f.id === 'firstbrand') {
+      const inp = f.id === 'addb' ? $('#nb') : $('#fbn'), name = inp.value.trim(); if (!name) return;
+      const r = await api('POST', '/api/brands', { name }); inp.value = ''; ui.brand = r.id; store.set('brand', r.id); ui.c.brandId = r.id;
+      await reloadAll(); toast(name + ' added. Still $29/month.');
+    } else if (f.id === 'wsf') {
+      await api('PATCH', '/api/settings', { workspaceName: $('#wsn').value }); ME.workspace.name = $('#wsn').value.trim(); side(); toast('Saved');
+    } else if (f.dataset.connect) {
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Checking…';
+      try { const r = await api('POST', '/api/accounts', { brandId: f.dataset.connect, platform: f.dataset.p, handle: f.handle.value, secret: f.secret.value }); await reloadAll(); toast('Connected @' + r.handle); }
+      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Connect'; } }
+    }
+  } catch (err) { fail(err); }
+});
+let dragId = null;
+document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.pc'); if (!c) return; dragId = c.dataset.id; try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch { } });
+document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('.day'); if (!d || !dragId) return; e.preventDefault(); document.querySelectorAll('.day.over').forEach(x => x !== d && x.classList.remove('over')); d.classList.add('over'); });
+document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.day.over').forEach(x => x.classList.remove('over')); });
+document.addEventListener('drop', async e => {
+  const d = e.target.closest && e.target.closest('.day'); if (!d || !dragId) return; e.preventDefault();
+  const p = ui.posts.find(x => x.id === dragId); dragId = null; document.querySelectorAll('.day.over').forEach(x => x.classList.remove('over'));
+  if (!p) return;
+  const nd = d.dataset.date, old = new Date(p.scheduledAt), when = new Date(nd + 'T' + hm(old));
+  if (ymd(old) === nd) return;
+  if (when < new Date()) return toast('Pick a time in the future');
+  try {
+    await api('PATCH', '/api/posts/' + p.id, { scheduledAt: when.toISOString() }); render();
+    toast('Moved to ' + fmtWhen(when.toISOString()), async () => { try { await api('PATCH', '/api/posts/' + p.id, { scheduledAt: old.toISOString() }); render(); } catch (err) { fail(err); } });
+  } catch (err) { fail(err); }
+});
+boot();
+}
