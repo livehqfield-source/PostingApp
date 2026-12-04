@@ -94,12 +94,13 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0;
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
+const unreplied = () => ACCOUNTS.filter(a => ui.brand === 'all' || a.brand_id === ui.brand).reduce((n, a) => n + (a.unreplied || 0), 0);
 function side() {
-  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}${k === 'connections' && newComments() ? `<span class="ct" title="New comments">${newComments()}</span>` : ''}</a>`).join('');
+  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}${k === 'comments' && unreplied() ? `<span class="ct" title="Comments waiting for a reply">${unreplied()}</span>` : ''}</a>`).join('');
   $('#brands').innerHTML = [{ id: 'all', name: 'All brands', color: 'transparent' }, ...BRANDS].map(b => `<button data-act="brand" data-id="${esc(b.id)}" class="${ui.brand === b.id ? 'on' : ''}"><i class="sw" style="background:${esc(b.color)};${b.id === 'all' ? 'box-shadow:inset 0 0 0 2px currentColor' : ''}"></i>${esc(b.name)}</button>`).join('');
   $('#who').innerHTML = `<b>${esc(ME.workspace.name)}</b><br>${esc(ME.user.email)}`;
 }
@@ -405,6 +406,26 @@ function commentsHtml(r) {
     <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 60))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'}${c.replies ? ` · ${c.replies} repl${c.replies === 1 ? 'y' : 'ies'}` : ''} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open</a></div></div></div>`).join('') : '<div class="empty">No comments yet.</div>'}</div>`;
 }
 
+/* ---------- Comments page: every channel's comments that still need a reply ---------- */
+async function vComments() {
+  const chans = await api('GET', '/api/comments' + (ui.brand === 'all' ? '' : '?brand=' + encodeURIComponent(ui.brand)));
+  const total = chans.reduce((n, c) => n + c.comments.length, 0);
+  const head = `<div class="head"><div><h1>${total ? `${total} comment${total === 1 ? '' : 's'} waiting for a reply` : 'All caught up'}</h1><p class="sub">${ui.brand === 'all' ? 'All clients' : esc(B(ui.brand).name)} · comments your channels haven't replied to yet · updates every 5 minutes</p></div>
+  <div class="row">${hasChannels() ? '<button class="btn" data-act="syncall">Check for new comments</button>' : ''}</div></div>`;
+  if (!chans.length) return head + `<div class="empty">No channels with comments yet. Connect a YouTube channel under <a href="#connections" style="color:inherit">Connections</a>.</div>`;
+  return head + chans.map(ch => `<section class="cpg" style="--cc:${esc(B(ch.brandId).color)}">
+    <div class="cph">${ch.avatar ? `<img src="${esc(ch.avatar)}" alt="" width="36" height="36" referrerpolicy="no-referrer">` : badge(ch.platform)}
+      <div><h2>${esc(ch.channel)}</h2><span>${badge(ch.platform)} ${esc(B(ch.brandId).name)} · ${ch.comments.length ? `${ch.comments.length} waiting` : 'all replied'}</span></div>
+      ${ch.inbox ? `<a class="btn sm" href="${esc(ch.inbox)}" target="_blank" rel="noopener">Open in YouTube Studio</a>` : ''}</div>
+    ${ch.comments.length ? ch.comments.map(c => `<div class="cm" data-cid="${esc(c.id)}">
+      ${c.authorAvatar ? `<img src="${esc(c.authorAvatar)}" alt="" width="34" height="34" referrerpolicy="no-referrer">` : '<span class="av0"></span>'}
+      <div style="flex:1;min-width:0"><div class="ch"><b>${esc(c.author)}</b><span>${esc(ago(c.at))}</span></div>
+      <p>${esc(c.text)}</p>
+      <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 70))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open on YouTube</a></div>
+      <form class="rep" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}">${ch.canReply ? `<textarea name="text" rows="1" maxlength="10000" placeholder="Reply as ${esc(ch.channel)}" aria-label="Reply to ${esc(c.author)}"></textarea><button class="btn sm pri" type="submit">Reply</button>` : ''}<button class="btn sm" type="button" data-act="cdone" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}" title="Hide it here without replying">Mark done</button></form></div></div>`).join('')
+      : '<div class="empty" style="padding:18px">Nothing waiting. Nice work.</div>'}</section>`).join('');
+}
+
 /* ---------- Connections ---------- */
 function ytCard(a) {
   const p = a.profile, n = v => v == null ? 'Hidden' : kf(v);
@@ -456,7 +477,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
+const VIEWS = { calendar: vCal, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -481,12 +502,13 @@ addEventListener('hashchange', () => { if (ME) route(); });
 
 /* Auto update: every 30 seconds (and when you come back to the tab) the page fetches the latest posts,
    videos, comments and approvals, and redraws only if something changed. It waits while you're editing. */
-const AUTO_VIEWS = ['calendar', 'approvals', 'connections', 'analytics'];
+const AUTO_VIEWS = ['calendar', 'comments', 'approvals', 'connections', 'analytics'];
 let autoBusy = false;
 async function autoRefresh() {
   if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;
   const f = document.activeElement;
   if (f && f.matches('input, textarea, select') && $('#main').contains(f)) return;
+  if ([...document.querySelectorAll('.rep textarea')].some(t => t.value.trim())) return; // a reply is half written
   autoBusy = true;
   try {
     if (ui.view !== 'connections') { ACCOUNTS = await api('GET', '/api/accounts'); }
@@ -510,6 +532,7 @@ const handlers = {
     toast('Syncing all channels with YouTube…');
     const r = await api('POST', '/api/sync-all', {});
     ACCOUNTS = await api('GET', '/api/accounts');
+    if (ui.view === 'comments') { await render(); const n = unreplied(); return toast(r.errors.length ? `Checked with problems: ${r.errors[0]}` : n ? `${n} comment${n === 1 ? '' : 's'} waiting for a reply` : 'No comments waiting. All caught up.'); }
     focusDate(r.next ? new Date(r.next) : new Date());
     if (ui.view !== 'calendar') go('calendar'); else render();
     toast(r.errors.length ? `Synced with problems: ${r.errors[0]}` : `Synced ${r.channels} channel${r.channels === 1 ? '' : 's'}: ${r.scheduled} scheduled and ${r.published} published video${r.published === 1 ? '' : 's'} on your calendar.`);
@@ -551,6 +574,10 @@ const handlers = {
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(r.warning ? `Videos synced (${r.found}). ${r.warning}` : `Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
+  async cdone(el) {
+    await api('POST', `/api/accounts/${encodeURIComponent(el.dataset.acct)}/comments/${encodeURIComponent(el.dataset.cid)}/done`, {});
+    ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Marked done');
+  },
   async comments(el) {
     const id = el.dataset.id, r = await api('GET', `/api/accounts/${id}/comments`);
     openPanel(commentsHtml(r));
@@ -596,6 +623,11 @@ document.addEventListener('submit', async e => {
       const inp = f.id === 'addb' ? $('#nb') : $('#fbn'), name = inp.value.trim(); if (!name) return;
       const r = await api('POST', '/api/brands', { name }); inp.value = ''; ui.brand = r.id; store.set('brand', r.id); ui.c.brandId = r.id;
       await reloadAll(); toast(name + ' added. Still $29/month.');
+    } else if (f.classList.contains('rep')) {
+      const btn = f.querySelector('button[type=submit]'), text = f.text.value.trim(); if (!text) return;
+      btn.disabled = true; btn.textContent = 'Sending…';
+      try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
+      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
     } else if (f.id === 'wsf') {
       await api('PATCH', '/api/settings', { workspaceName: $('#wsn').value }); ME.workspace.name = $('#wsn').value.trim(); side(); toast('Saved');
     } else if (f.dataset.connect) {

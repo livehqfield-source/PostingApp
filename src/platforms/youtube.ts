@@ -198,15 +198,16 @@ export const youtube: Adapter = {
     return out;
   },
 
-  /** The 30 newest comments across the channel's videos. */
+  /** The 100 newest comments across the channel's videos, with whether the channel has replied. */
   async comments(_handle, secret) {
     const s = parseSecret(secret);
     const token = await accessToken(s.refreshToken);
     type Thread = { id: string; snippet: { videoId?: string; totalReplyCount?: number; topLevelComment: { id: string; snippet: {
-      authorDisplayName: string; authorProfileImageUrl?: string; authorChannelUrl?: string; textDisplay: string; textOriginal?: string; likeCount?: number; publishedAt: string } } } };
+      authorDisplayName: string; authorProfileImageUrl?: string; authorChannelUrl?: string; authorChannelId?: { value?: string }; textDisplay: string; textOriginal?: string; likeCount?: number; publishedAt: string } } };
+      replies?: { comments?: { snippet: { authorChannelId?: { value?: string } } }[] } };
     let r: { items?: Thread[] };
     try {
-      r = await google(`${API}/commentThreads?part=snippet&allThreadsRelatedToChannelId=${encodeURIComponent(s.channelId)}&maxResults=30&order=time&textFormat=plainText`, { token });
+      r = await google(`${API}/commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${encodeURIComponent(s.channelId)}&maxResults=100&order=time&textFormat=plainText`, { token });
     } catch (e) {
       if (/disabled/i.test(e instanceof Error ? e.message : "")) return []; // comments turned off on the channel
       throw e;
@@ -217,9 +218,17 @@ export const youtube: Adapter = {
         id: t.snippet.topLevelComment.id, postId: vid, author: c.authorDisplayName, authorAvatar: c.authorProfileImageUrl ?? null,
         authorUrl: c.authorChannelUrl ?? null, text: c.textOriginal ?? c.textDisplay, at: new Date(c.publishedAt).toISOString(),
         likes: c.likeCount ?? 0, replies: t.snippet.totalReplyCount ?? 0,
+        answered: (t.replies?.comments ?? []).some((r) => r.snippet.authorChannelId?.value === s.channelId),
+        mine: c.authorChannelId?.value === s.channelId,
         url: vid ? `https://www.youtube.com/watch?v=${vid}&lc=${t.snippet.topLevelComment.id}` : "https://studio.youtube.com/",
       };
     });
+  },
+
+  async reply(_handle, secret, commentId, text) {
+    const s = parseSecret(secret);
+    const token = await accessToken(s.refreshToken);
+    await google(`${API}/comments?part=snippet`, { token, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snippet: { parentId: commentId, textOriginal: text } }) });
   },
 
   async profile(_handle, secret) {

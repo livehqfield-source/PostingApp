@@ -154,11 +154,12 @@ app.delete("/api/brands/:id", async (c) => {
 
 /* ---------------- Social accounts ---------------- */
 app.get("/api/accounts", async (c) => {
-  const rows = await all<{ profile: string | null; comments: string | null; comments_seen_at: string | null }>(
-    "SELECT id, brand_id, platform, handle, status, last_error, demo, created_at, profile, comments, comments_seen_at FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c));
-  return c.json(rows.map(({ comments, comments_seen_at, ...r }) => {
+  const rows = await all<{ profile: string | null; comments: string | null; comments_seen_at: string | null; comments_done: string | null }>(
+    "SELECT id, brand_id, platform, handle, status, last_error, demo, created_at, profile, comments, comments_seen_at, comments_done FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c));
+  return c.json(rows.map(({ comments, comments_seen_at, comments_done, ...r }) => {
     const list: RemoteComment[] = comments ? JSON.parse(comments) : [];
-    return { ...r, profile: r.profile ? JSON.parse(r.profile) : null, has_comments: comments !== null, new_comments: list.filter((x) => !comments_seen_at || x.at > comments_seen_at).length };
+    return { ...r, profile: r.profile ? JSON.parse(r.profile) : null, has_comments: comments !== null,
+      new_comments: list.filter((x) => !comments_seen_at || x.at > comments_seen_at).length, unreplied: unreplied(list, comments_done).length };
   }));
 });
 app.post("/api/accounts", async (c) => {
@@ -216,20 +217,74 @@ app.post("/api/sync-all", async (c) => {
   return c.json({ channels, scheduled, published, errors, next: next?.scheduled_at ?? null });
 });
 
+/** Comments still waiting for the channel's reply: not answered by the channel, not its own, not marked done. */
+function unreplied(list: RemoteComment[], doneJson: string | null | undefined) {
+  const done = new Set<string>(doneJson ? JSON.parse(doneJson) : []);
+  return list.filter((x) => !x.answered && !x.mine && !done.has(x.id));
+}
+async function videoTitles(brandId: string) {
+  const titles = new Map<string, string>();
+  for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE brand_id=? AND media IS NOT NULL", brandId)) {
+    try { const y = JSON.parse(r.media)?.youtube; if (y?.videoId) titles.set(y.videoId, y.title ?? ""); } catch { /* ignore */ }
+  }
+  return titles;
+}
+const inboxOf = (a: AccountRow) => {
+  try { if (a.platform === "yt" && a.secret_enc) return `https://studio.youtube.com/channel/${parseSecret(decrypt(a.secret_enc)).channelId}/comments/inbox`; } catch { /* ignore */ }
+  return null;
+};
+
+/* The Comments page: every channel's comments that still need a reply, channel by channel. */
+app.get("/api/comments", async (c) => {
+  const brand = c.req.query("brand");
+  const accts = await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND comments IS NOT NULL" + (brand ? " AND brand_id=?" : "") + " ORDER BY created_at", ...(brand ? [ws(c), brand] : [ws(c)]));
+  const out = [];
+  for (const a of accts) {
+    const titles = await videoTitles(a.brand_id);
+    const list = unreplied(JSON.parse(a.comments!), a.comments_done);
+    const profile = a.profile ? JSON.parse(a.profile) : {};
+    out.push({
+      accountId: a.id, brandId: a.brand_id, platform: a.platform, channel: profile.title || a.handle, avatar: profile.avatar ?? null,
+      inbox: inboxOf(a), canReply: !!platform(a.platform)?.adapter?.reply && !a.demo,
+      comments: list.map((x) => ({ ...x, postTitle: x.postId ? titles.get(x.postId) ?? null : null })),
+    });
+  }
+  return c.json(out);
+});
+async function accountOf(c: Context, id: string) {
+  const a = await get<AccountRow>("SELECT * FROM accounts WHERE id=? AND workspace_id=?", id, ws(c));
+  if (!a) throw new HttpError(404, "Account not found.");
+  return a;
+}
+async function markDone(a: AccountRow, commentId: string) {
+  const done: string[] = a.comments_done ? JSON.parse(a.comments_done) : [];
+  if (!done.includes(commentId)) done.push(commentId);
+  await run("UPDATE accounts SET comments_done=? WHERE id=?", JSON.stringify(done.slice(-1000)), a.id);
+}
+app.post("/api/accounts/:id/comments/:cid/reply", async (c) => {
+  const a = await accountOf(c, c.req.param("id"));
+  const { text } = z.object({ text: z.string().trim().min(1, "Write a reply first.").max(10000) }).parse(await c.req.json());
+  const adapter = platform(a.platform)?.adapter;
+  if (!adapter?.reply || !a.secret_enc || a.demo) throw new HttpError(400, "Replying isn't available for this account.");
+  await adapter.reply(a.handle, decrypt(a.secret_enc), c.req.param("cid"), text);
+  await markDone(a, c.req.param("cid"));
+  await logActivity(ws(c), `Replied to a comment on ${a.handle}`);
+  return c.json({ ok: true });
+});
+app.post("/api/accounts/:id/comments/:cid/done", async (c) => {
+  await markDone(await accountOf(c, c.req.param("id")), c.req.param("cid"));
+  return c.json({ ok: true });
+});
+
 /* Comments people left on a channel's videos (kept fresh every 5 minutes by the scheduler). */
 app.get("/api/accounts/:id/comments", async (c) => {
   const a = await get<AccountRow>("SELECT * FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
   if (!a) throw new HttpError(404, "Account not found.");
   const list: RemoteComment[] = a.comments ? JSON.parse(a.comments) : [];
-  const titles = new Map<string, string>();
-  for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE brand_id=? AND media IS NOT NULL", a.brand_id)) {
-    try { const y = JSON.parse(r.media)?.youtube; if (y?.videoId) titles.set(y.videoId, y.title ?? ""); } catch { /* ignore */ }
-  }
-  let channelId: string | null = null;
-  try { if (a.platform === "yt" && a.secret_enc) channelId = parseSecret(decrypt(a.secret_enc)).channelId; } catch { /* ignore */ }
+  const titles = await videoTitles(a.brand_id);
   return c.json({
     channel: a.handle, seenAt: a.comments_seen_at, loaded: a.comments !== null,
-    inbox: channelId ? `https://studio.youtube.com/channel/${channelId}/comments/inbox` : null,
+    inbox: inboxOf(a),
     comments: list.map((x) => ({ ...x, postTitle: x.postId ? titles.get(x.postId) ?? null : null, isNew: !a.comments_seen_at || x.at > a.comments_seen_at })),
   });
 });

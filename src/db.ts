@@ -77,6 +77,8 @@ export const ready: Promise<void> = (async () => {
   // Latest comments on a channel (JSON) and when they were last looked at.
   try { await db.execute("ALTER TABLE accounts ADD COLUMN comments TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE accounts ADD COLUMN comments_seen_at TEXT"); } catch { /* already there */ }
+  // Comment ids marked done in LiveHQ (JSON array), so they leave the Comments page.
+  try { await db.execute("ALTER TABLE accounts ADD COLUMN comments_done TEXT"); } catch { /* already there */ }
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
 })();
 
@@ -126,7 +128,7 @@ export interface AccountRow {
   /** JSON shown on the account card, e.g. logo, subscribers, views */
   profile?: string | null;
   comments?: string | null;
-  comments_seen_at?: string | null; last_error: string | null; demo: number; created_at: string;
+  comments_seen_at?: string | null; comments_done?: string | null; last_error: string | null; demo: number; created_at: string;
 }
 export interface TargetRow {
   id: string; post_id: string; platform: string; account_id: string | null; status: string;

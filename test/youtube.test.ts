@@ -35,6 +35,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.includes("/youtube/v3/commentThreads?")) return commentsForbidden
     ? json({ error: { code: 403, message: "Request had insufficient authentication scopes.", errors: [{ reason: "insufficientPermissions" }] } }, 403)
     : json({ items: comments });
+  if (url.includes("/youtube/v3/comments?part=snippet") && method === "POST") return json({ id: "reply1" });
   if (url.includes("/youtube/v3/channels?part=contentDetails")) return json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
   if (url.includes("/youtube/v3/playlistItems?")) return json({ items: studio.map((v) => ({ contentDetails: { videoId: v.id } })) });
   if (url.includes("/youtube/v3/videos?part=snippet,status,statistics")) return json({ items: studio });
@@ -238,4 +239,33 @@ test("Add a YouTube channel creates the client from the channel, and never twice
   const accts = (await a("GET", "/api/accounts")).json;
   assert.equal(accts.length, 1);
   assert.equal(accts[0].brand_id, brands[0].id);
+});
+
+test("the Comments page lists every channel's comments still waiting for a reply, and replies go to YouTube", async () => {
+  commentsForbidden = false;
+  studio = [{ id: "v9", snippet: { title: "Big video", publishedAt: inDays(-3) }, status: { privacyStatus: "public" }, statistics: {} }];
+  const answered = comment("c8", "v9", "Already answered", inDays(-1));
+  (answered as any).replies = { comments: [{ snippet: { authorChannelId: { value: "UC1" } } }] };
+  const own = comment("c7", "v9", "Pinned by me", inDays(-1));
+  (own.snippet.topLevelComment.snippet as any).authorChannelId = { value: "UC1" };
+  comments = [comment("c9", "v9", "Love this!", inDays(-1)), comment("c10", "v9", "Part 2?", inDays(-1)), answered, own];
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Gi", email: "gi@example.com", password: "correct horse" });
+  const s = await a("GET", "/api/oauth/youtube/start?brand=new");
+  await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s.location).searchParams.get("state")}`);
+  let page = (await a("GET", "/api/comments")).json;
+  assert.equal(page.length, 1);
+  assert.equal(page[0].channel, "Studio Channel");
+  assert.equal(page[0].canReply, true);
+  assert.deepEqual(page[0].comments.map((c: any) => [c.text, c.postTitle]), [["Love this!", "Big video"], ["Part 2?", "Big video"]]);
+  assert.equal((await a("GET", "/api/accounts")).json[0].unreplied, 2);
+
+  const r = await a("POST", `/api/accounts/${page[0].accountId}/comments/c9/reply`, { text: "Thank you!" });
+  assert.equal(r.status, 200);
+  const sent = calls.filter((c) => c.method === "POST" && c.url.includes("/youtube/v3/comments?part=snippet")).at(-1)!;
+  assert.deepEqual(JSON.parse(sent.body!), { snippet: { parentId: "c9", textOriginal: "Thank you!" } });
+  await a("POST", `/api/accounts/${page[0].accountId}/comments/c10/done`, {});
+  page = (await a("GET", "/api/comments")).json;
+  assert.equal(page[0].comments.length, 0);
+  assert.equal((await a("POST", `/api/accounts/${page[0].accountId}/comments/c10/reply`, { text: " " })).status, 400);
 });

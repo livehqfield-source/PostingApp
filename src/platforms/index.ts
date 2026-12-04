@@ -7,6 +7,10 @@ export interface Metrics { likes: number; reposts: number; replies: number; quot
 export interface RemoteComment {
   id: string; postId: string | null; author: string; authorAvatar: string | null; authorUrl: string | null;
   text: string; at: string; likes: number; replies: number; url: string;
+  /** The channel itself has replied to this comment. */
+  answered?: boolean;
+  /** Written by the channel itself. */
+  mine?: boolean;
 }
 export interface RemotePost {
   externalId: string; title: string; description: string;
@@ -23,6 +27,8 @@ export interface Adapter {
   importPosts?(handle: string, secret: string): Promise<RemotePost[]>;
   /** Latest comments people left on this account's posts, newest first. */
   comments?(handle: string, secret: string): Promise<RemoteComment[]>;
+  /** Posts a reply to a comment as the connected account. */
+  reply?(handle: string, secret: string, commentId: string, text: string): Promise<void>;
   /** Details for the account card (logo, counts). Refreshed with the metrics. */
   profile?(handle: string, secret: string): Promise<Record<string, unknown>>;
   textLength?(text: string): number;
