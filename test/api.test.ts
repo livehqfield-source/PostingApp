@@ -14,8 +14,10 @@ function client() {
     const res = await app.fetch(new Request("http://localhost" + path, {
       method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body),
     }));
-    const set = res.headers.get("set-cookie");
-    if (set) cookie = set.split(";")[0];
+    for (const set of res.headers.getSetCookie()) { // keep every cookie, by name
+      const [kv] = set.split(";"), name = kv.split("=")[0];
+      cookie = [...cookie.split("; ").filter((c) => c && !c.startsWith(name + "=")), kv].join("; ");
+    }
     const text = await res.text();
     let json: any = null;
     try { json = JSON.parse(text); } catch { /* html */ }
