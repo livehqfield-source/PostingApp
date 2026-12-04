@@ -328,7 +328,7 @@ async function vConn() {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
     return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
     ${acc.map(a => `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
-    ${live.filter(p => p.connect === 'oauth').map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
+    ${live.filter(p => p.connect === 'oauth' && !acc.some(a => a.platform === p.id && !a.demo)).map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
       <p>${esc(p.note)}</p><div><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">Sign in with Google</a></div></div>`).join('')}
     ${live.filter(p => p.connect !== 'oauth').map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
       <input type="text" name="handle" placeholder="yourname.bsky.social" aria-label="${esc(p.name)} handle" autocomplete="off" required>
