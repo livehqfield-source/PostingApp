@@ -3,6 +3,9 @@
   const $ = (s) => document.querySelector(s);
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
 
+  // Backend Login only shows on devices where the owner has logged in before
+  if (/(^|;\s*)lhq_dev=1/.test(document.cookie)) document.querySelectorAll('[data-owner]').forEach((el) => { el.hidden = false; });
+
   // Client Login isn't ready yet
   const toast = $('#toast');
   const say = (msg) => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove('on'), 2800); };

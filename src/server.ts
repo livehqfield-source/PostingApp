@@ -61,6 +61,13 @@ async function startSession(c: Context, userId: string) {
   const token = newToken();
   await run("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?,?,?)", sha256(token), userId, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString());
   setCookie(c, "lhq", token, { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/", maxAge: SESSION_DAYS * 86400 });
+  // Remembers this device as the owner's, so the website shows the Backend Login button here only.
+  // It grants nothing by itself: getting in still needs the password.
+  setCookie(c, "lhq_dev", "1", { sameSite: "Lax", secure: PROD, path: "/", maxAge: 400 * 86400 });
+}
+async function sessionUser(c: Context) {
+  const t = getCookie(c, "lhq");
+  return t ? get<{ id: string }>("SELECT s.user_id AS id FROM sessions s WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
 }
 const Signup = z.object({ name: z.string().trim().min(1).max(80), email: z.string().trim().toLowerCase().email(), password: z.string().min(8, "Password must be at least 8 characters").max(200), workspace: z.string().trim().max(80).optional() });
 // Only the first account can sign up: after that the backend is private to its owner.
@@ -695,8 +702,18 @@ app.delete("/api/demo", async (c) => { await clearDemo(ws(c)); return c.json({ o
 app.all("/api/*", () => { throw new HttpError(404, "Not found."); });
 app.get("/review/:token", serveStatic({ path: "./public/review.html" }));
 // LiveHQ itself lives at /app; the agency website is the home page.
-app.get("/app", serveStatic({ path: "./public/app.html" }));
+// The backend only loads for someone logged in; everyone else gets the login page first.
+const appPage = serveStatic({ path: "./public/app.html" }), appJs = serveStatic({ path: "./public/app.js" });
+app.get("/app", async (c, next) => {
+  if (!(await sessionUser(c))) return c.redirect("/login" + (new URL(c.req.url).search ? "?next=" + encodeURIComponent("/app" + new URL(c.req.url).search) : ""));
+  c.header("Cache-Control", "no-store");
+  setCookie(c, "lhq_dev", "1", { sameSite: "Lax", secure: PROD, path: "/", maxAge: 400 * 86400 });
+  return appPage(c, next);
+});
+app.get("/app.js", async (c, next) => ((await sessionUser(c)) ? appJs(c, next) : c.text("Please log in.", 401)));
 app.get("/app/", (c) => c.redirect("/app"));
+app.get("/login", async (c, next) => ((await sessionUser(c)) ? c.redirect("/app") : serveStatic({ path: "./public/login.html" })(c, next)));
+app.get("/app.html", (c) => c.redirect("/app"));
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
 for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {
   app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));

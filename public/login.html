@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in · LiveHQ</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230b0c0d'/%3E%3Cpath d='M6 18 L11 12 L15 15 L20 8' stroke='%23e8251a' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+.authbox input{font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;width:100%;background:var(--bg)}
+.authbox button[disabled]{opacity:.6}
+</style>
+</head>
+<body>
+<div class="auth">
+  <form class="authbox" id="f" novalidate>
+    <div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>
+    <h1 id="h">Log in</h1>
+    <p class="sub" id="sub" style="margin:0">This area is private.</p>
+    <div id="namebox" hidden><label class="f" for="n">Your name</label><input type="text" id="n" autocomplete="name" maxlength="80"></div>
+    <label class="f" for="e">Email</label><input type="text" inputmode="email" id="e" autocomplete="email" required>
+    <label class="f" for="p">Password</label><input type="password" id="p" autocomplete="current-password" required>
+    <p class="note" id="pwnote" hidden>At least 8 characters.</p>
+    <p class="err" id="err" role="alert"></p>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn pri" type="submit" id="go">Log in</button></div>
+    <p class="note" style="margin-top:14px"><a href="/" style="color:inherit">Back to the website</a> · <a href="/privacy.html" style="color:inherit">Privacy policy</a> · <a href="/terms.html" style="color:inherit">Terms of Service</a></p>
+  </form>
+</div>
+<script>
+(async () => {
+  const $ = (s) => document.querySelector(s);
+  const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/app([?#].*)?$/.test(n) ? n : '/app'; })();
+  let signup = false;
+  try { signup = (await (await fetch('/api/auth/status')).json()).signupOpen; } catch { }
+  if (signup) { // nobody has an account yet: the first one becomes the owner
+    $('#h').textContent = 'Create the owner account'; $('#sub').textContent = 'Only this account will be able to log in.';
+    $('#namebox').hidden = false; $('#pwnote').hidden = false; $('#p').autocomplete = 'new-password'; $('#go').textContent = 'Create account';
+  }
+  (signup ? $('#n') : $('#e')).focus();
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); $('#err').textContent = '';
+    const body = { email: $('#e').value, password: $('#p').value };
+    if (signup) body.name = $('#n').value;
+    const b = $('#go'), label = b.textContent; b.disabled = true; b.textContent = signup ? 'Creating…' : 'Logging in…';
+    try {
+      const r = await fetch(signup ? '/api/auth/signup' : '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+      location.replace(next);
+    } catch (e) { $('#err').textContent = e.message; b.disabled = false; b.textContent = label; $('#p').select(); }
+  });
+})();
+</script>
+</body>
+</html>

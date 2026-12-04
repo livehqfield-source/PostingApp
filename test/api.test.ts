@@ -187,7 +187,17 @@ test("the website's pages load at clean addresses, and unknown ones say not foun
   const nf = await pub("GET", "/no-such-page");
   assert.equal(nf.status, 404);
   assert.match(nf.text, /This page doesn't exist/);
+  // The backend doesn't load without logging in
+  const res = await app.fetch(new Request("http://localhost/app"));
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/login");
+  assert.equal((await pub("GET", "/app.js")).status, 401);
+  assert.equal((await pub("GET", "/app.html")).status, 302);
+  assert.match((await pub("GET", "/login")).text, /This area is private/);
+  await pub("POST", "/api/auth/signup", { name: "Web", email: "web@example.com", password: "correct horse" });
   assert.match((await pub("GET", "/app")).text, /app\.js/);
+  assert.equal((await pub("GET", "/app.js")).status, 200);
+  assert.equal((await pub("GET", "/login")).status, 302);
 });
 
 test("only the owner gets in: sign-ups close once an account exists, and the password can be changed", async () => {

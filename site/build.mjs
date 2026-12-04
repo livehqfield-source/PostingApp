@@ -127,7 +127,7 @@ ${LOGOS}
     </nav>
     <div class="logins">
       <a class="btn cl" href="#" data-soon>Client Login</a>
-      <a class="btn pri" href="/app">Backend Login</a>
+      <a class="btn pri" href="/app" data-owner hidden>Backend Login</a>
     </div>
     <button class="menu" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -150,7 +150,7 @@ ${body}
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/privacy.html">Privacy</a>
       <a href="/terms.html">Terms</a>
-      <a href="/app">Backend Login</a>
+      <a href="/app" data-owner hidden>Backend Login</a>
     </nav>
   </div>
 </footer>

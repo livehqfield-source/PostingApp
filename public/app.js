@@ -51,30 +51,10 @@ const aiOn = () => ME && ME.workspace.aiEnabled;
 const connected = (brandId, pid) => ACCOUNTS.some(a => a.brand_id === brandId && a.platform === pid && a.status === 'ok' && !a.demo);
 
 /* ---------- Auth ---------- */
-let SIGNUP_OPEN = false;
-async function showAuth(mode) {
-  try { SIGNUP_OPEN = (await (await fetch('/api/auth/status')).json()).signupOpen; } catch { SIGNUP_OPEN = false; }
-  if (!SIGNUP_OPEN) mode = 'login';
-  $('#app').hidden = true; const el = $('#auth'); el.hidden = false; el.className = 'auth';
-  const su = mode === 'signup';
-  el.innerHTML = `<form class="authbox" id="authf"><div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>
-  <h1>${su ? 'Create your workspace' : 'Log in'}</h1><p class="sub" style="margin:0">${su ? 'Plan, approve and publish posts for every brand you manage.' : 'Welcome back.'}</p>
-  ${su ? `<label class="f" for="an">Your name</label><input type="text" id="an" autocomplete="name" required maxlength="80">` : ''}
-  <label class="f" for="ae">Email</label><input type="text" inputmode="email" id="ae" autocomplete="email" required>
-  <label class="f" for="ap">Password</label><input type="password" id="ap" autocomplete="${su ? 'new-password' : 'current-password'}" required minlength="${su ? 8 : 1}" style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;width:100%;background:var(--bg)">
-  ${su ? '<p class="note">At least 8 characters.</p>' : ''}
-  <p class="err" id="aerr" role="alert"></p>
-  <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn pri" type="submit">${su ? 'Create account' : 'Log in'}</button>
-  ${SIGNUP_OPEN ? `<button class="link" type="button" id="aswap">${su ? 'I already have an account' : 'Create an account'}</button>` : ''}</div><p class="note" style="margin-top:14px"><a href="/privacy.html" style="color:inherit">Privacy policy</a> · <a href="/terms.html" style="color:inherit">Terms of Service</a></p></form>`;
-  if ($('#aswap')) $('#aswap').onclick = () => showAuth(su ? 'login' : 'signup');
-  $('#authf').onsubmit = async e => {
-    e.preventDefault(); $('#aerr').textContent = '';
-    const body = { email: $('#ae').value, password: $('#ap').value };
-    if (su) body.name = $('#an').value;
-    try { await api('POST', su ? '/api/auth/signup' : '/api/auth/login', body); await boot(); }
-    catch (err) { $('#aerr').textContent = err.message; }
-  };
-  setTimeout(() => (su ? $('#an') : $('#ae')).focus(), 0);
+// Logged out (or the session ran out): go to the login page, then come back here.
+function showAuth() {
+  location.replace('/login?next=' + encodeURIComponent('/app' + location.search + location.hash));
+  return new Promise(() => {}); // stop here while the page changes
 }
 
 async function loadBase() {
@@ -674,7 +654,7 @@ const handlers = {
   async disconnect(el) { await api('DELETE', '/api/accounts/' + el.dataset.id); await reloadAll(); toast('Account disconnected'); },
   async demo() { await api('POST', '/api/demo', {}); ui.brand = 'all'; store.set('brand', 'all'); await reloadAll(); toast('Sample data loaded'); },
   async undemo() { await api('DELETE', '/api/demo'); await reloadAll(); toast('Sample data removed'); },
-  async logout() { await api('POST', '/api/auth/logout', {}); ME = null; showAuth('login'); },
+  async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   retry() { render(); },
 };
 document.addEventListener('click', async e => {
