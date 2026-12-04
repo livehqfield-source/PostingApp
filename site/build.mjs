@@ -114,8 +114,8 @@ function layout({ path, title, desc, body }) {
 <meta property="og:title" content="${full}">
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#111111">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%23111111'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%23FF4D2E'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0E0B14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230E0B14'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%233DDC84'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=${CSS_V}">
@@ -243,15 +243,15 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} plans, creates and runs
     <div class="cal">
       <div class="cal-h">This week's content <span>Mon – Sun</span></div>
       <div class="days">
-        ${[["Mon", [["#FF4D2E", "ig", "Reel"]]], ["Tue", [["#2563EB", "tt", "Trend"], ["#FF4D2E", "fb", "Offer"]]], ["Wed", [["#0F766E", "yt", "Video"]]],
-          ["Thu", [["#2563EB", "li", "Story"], ["#0F766E", "ig", "Tips"]]], ["Fri", [["#FF4D2E", "ig", "Carousel"], ["#0F766E", "tt", "Clip"]]],
-          ["Sat", [["#2563EB", "fb", "Event"]]], ["Sun", [["#FF4D2E", "th", "Recap"]]]]
+        ${[["Mon", [["#7C3AED", "ig", "Reel"]]], ["Tue", [["#16A34A", "tt", "Trend"], ["#7C3AED", "fb", "Offer"]]], ["Wed", [["#0E0B14", "yt", "Video"]]],
+          ["Thu", [["#16A34A", "li", "Story"], ["#0E0B14", "ig", "Tips"]]], ["Fri", [["#7C3AED", "ig", "Carousel"], ["#0E0B14", "tt", "Clip"]]],
+          ["Sat", [["#16A34A", "fb", "Event"]]], ["Sun", [["#7C3AED", "th", "Recap"]]]]
           .map(([d, ps]) => `<div class="d"><b>${d}</b>${ps.map(([c, k, t]) => `<div class="p" style="--c:${c}">${logo(k)}<span>${t}</span></div>`).join("")}</div>`).join("\n        ")}
       </div>
-      <div class="cal-f"><span><i style="background:#FF4D2E"></i>Restaurant</span><span><i style="background:#2563EB"></i>Gym</span><span><i style="background:#0F766E"></i>Salon</span></div>
+      <div class="cal-f"><span><i style="background:#7C3AED"></i>Restaurant</span><span><i style="background:#16A34A"></i>Gym</span><span><i style="background:#0E0B14"></i>Salon</span></div>
     </div>
     <div class="float f1"><span class="dot" style="background:#DCFCE7"><svg viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div><b>Post approved</b><span>Goes live Friday, 18:00</span></div></div>
-    <div class="float f2"><span class="dot" style="background:#FFE6E0"><svg viewBox="0 0 24 24" fill="none" stroke="#C2321A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.chat}</svg></span><div><b>New comment, replied</b><span>"Are you open on Sunday?"</span></div></div>
+    <div class="float f2"><span class="dot" style="background:#EFE7FD"><svg viewBox="0 0 24 24" fill="none" stroke="#6D28D9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.chat}</svg></span><div><b>New comment, replied</b><span>"Are you open on Sunday?"</span></div></div>
   </div>
 </div>
 
