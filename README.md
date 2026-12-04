@@ -77,7 +77,27 @@ Copy `.env.example` and set the values as environment variables:
 | `ANTHROPIC_API_KEY` | Optional. Turns on Claude for drafts and analytics explanations. |
 | `KEEP_ALIVE` | Set to `off` to stop the app from pinging itself. |
 
-## Deploy for free (Render + Turso + keep-alive)
+## Deploy on cPanel hosting (e.g. Afrihost)
+
+Hosting with cPanel's **Application Manager** can run LiveHQ. The start file is `app.js`.
+
+1. **Database:** create a free database on [turso.tech](https://turso.tech). Keep its URL and an auth token for step 4.
+2. **Address:** in cPanel, go to **Domains** and create a subdomain, for example `app.yourdomain.co.za`.
+3. **Code:** in cPanel, open **Git Version Control**, click **Create**, paste this repository's clone URL, and set the path to `livehq`.
+4. **App:** in **Application Manager**, click **Register Application** and fill in:
+   - Name: `LiveHQ`
+   - Domain: the subdomain from step 2
+   - Base URL: `/`
+   - Path: `livehq`
+   - Environment: `Production`
+   - Environment variables: `APP_SECRET` (a long random string), `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `PUBLIC_URL` (e.g. `https://app.yourdomain.co.za`) and `NODE_ENV=production`. `ANTHROPIC_API_KEY` is optional.
+5. Click **Ensure dependencies** to install packages, then open your subdomain.
+
+**Staying awake:** Application Manager stops an app after about 5 minutes without visitors. LiveHQ visits its own `PUBLIC_URL` every 4 minutes, so it stays running. To restart it if the server reboots, also turn on the GitHub backup described below.
+
+**Updating:** in **Git Version Control**, click **Manage**, then **Update from Remote**. Then restart the app in Application Manager.
+
+## Deploy for free on Render (alternative)
 
 **1. Create the database on Turso (free, no card needed)**
 1. Sign up at [turso.tech](https://turso.tech) and create a database, for example `livehq`.
@@ -124,6 +144,7 @@ Each ping also publishes any post that came due, so nothing is missed.
   - Repeated login attempts are rate-limited.
 
 ```
+app.js             start file for cPanel / Passenger hosting
 src/server.ts      API routes, auth, page serving
 src/db.ts          schema and query helpers
 src/scheduler.ts   publishing and metrics jobs
