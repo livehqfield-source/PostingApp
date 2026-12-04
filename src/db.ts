@@ -1,15 +1,19 @@
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type InValue } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 
-const DB_PATH = process.env.DATABASE_PATH ?? "data/livehq.db";
-if (DB_PATH !== ":memory:") mkdirSync(dirname(DB_PATH), { recursive: true });
+// Production: a Turso database (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN), which keeps data
+// even on hosts without permanent disks. Locally: a SQLite file in data/.
+const REMOTE = process.env.TURSO_DATABASE_URL;
+const LOCAL = process.env.DATABASE_PATH ?? "data/livehq.db";
+if (!REMOTE && LOCAL !== ":memory:") mkdirSync(dirname(LOCAL), { recursive: true });
 
-export const db = new DatabaseSync(DB_PATH);
-db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+export const db = createClient(REMOTE
+  ? { url: REMOTE, authToken: process.env.TURSO_AUTH_TOKEN }
+  : { url: LOCAL === ":memory:" ? ":memory:" : "file:" + LOCAL });
 
-db.exec(`
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS workspaces (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, ai_enabled INTEGER NOT NULL DEFAULT 1,
   timezone TEXT NOT NULL DEFAULT 'UTC', created_at TEXT NOT NULL
@@ -57,35 +61,43 @@ CREATE TABLE IF NOT EXISTS follower_snapshots (
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day TEXT NOT NULL, followers INTEGER NOT NULL,
   PRIMARY KEY (account_id, day)
 );
-`);
+`;
+
+/** Resolves once the schema exists. Every query waits for it. */
+export const ready: Promise<void> = (async () => {
+  if (!REMOTE && LOCAL !== ":memory:") await db.execute("PRAGMA journal_mode = WAL");
+  await db.execute("PRAGMA foreign_keys = ON");
+  await db.executeMultiple(SCHEMA);
+})();
 
 export const now = () => new Date().toISOString();
 export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
 
 type Param = string | number | null;
-export function all<T>(sql: string, ...params: Param[]): T[] {
-  return db.prepare(sql).all(...params) as T[];
+export type Stmt = [string, ...Param[]];
+const toObj = <T>(rs: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] =>
+  rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])) as T);
+
+export async function all<T>(sql: string, ...params: Param[]): Promise<T[]> {
+  await ready;
+  return toObj<T>(await db.execute({ sql, args: params as InValue[] }));
 }
-export function get<T>(sql: string, ...params: Param[]): T | undefined {
-  return db.prepare(sql).get(...params) as T | undefined;
+export async function get<T>(sql: string, ...params: Param[]): Promise<T | undefined> {
+  return (await all<T>(sql, ...params))[0];
 }
-export function run(sql: string, ...params: Param[]) {
-  return db.prepare(sql).run(...params);
+export async function run(sql: string, ...params: Param[]): Promise<{ changes: number }> {
+  await ready;
+  const rs = await db.execute({ sql, args: params as InValue[] });
+  return { changes: rs.rowsAffected };
 }
-export function tx<T>(fn: () => T): T {
-  db.exec("BEGIN");
-  try {
-    const r = fn();
-    db.exec("COMMIT");
-    return r;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+/** Runs the statements as one all-or-nothing transaction (and one network round trip on Turso). */
+export async function tx(stmts: Stmt[]): Promise<void> {
+  await ready;
+  await db.batch(stmts.map(([sql, ...args]) => ({ sql, args: args as InValue[] })), "write");
 }
 
 export function logActivity(workspaceId: string, message: string) {
-  run("INSERT INTO activity (workspace_id, at, message) VALUES (?, ?, ?)", workspaceId, now(), message);
+  return run("INSERT INTO activity (workspace_id, at, message) VALUES (?, ?, ?)", workspaceId, now(), message);
 }
 
 export interface PostRow {

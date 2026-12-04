@@ -7,8 +7,8 @@ interface Row {
 }
 const DEFAULT_BEST = ["12:30", "18:30", "07:45", "18:00", "11:15", "10:00", "19:30"];
 
-function rows(ws: string, brand: string | null, from: string, to: string): Row[] {
-  return all<Row>(
+async function rows(ws: string, brand: string | null, from: string, to: string): Promise<Row[]> {
+  return await all<Row>(
     `SELECT p.id AS post_id, p.text, p.brand_id, p.published_at, t.platform, t.likes, t.reposts, t.replies, t.quotes, t.url
      FROM post_targets t JOIN posts p ON p.id = t.post_id
      WHERE p.workspace_id = ? AND t.status = 'published' AND p.published_at >= ? AND p.published_at < ?
@@ -18,21 +18,21 @@ function rows(ws: string, brand: string | null, from: string, to: string): Row[]
 const eng = (r: Row) => r.likes + r.reposts + r.replies + r.quotes;
 const localDate = (iso: string, off: number) => new Date(Date.parse(iso) - off * 60000);
 
-function followers(ws: string, brand: string | null, day: string): number {
-  const r = all<{ f: number }>(
+async function followers(ws: string, brand: string | null, day: string): Promise<number> {
+  const r = await all<{ f: number }>(
     `SELECT COALESCE(SUM(f),0) AS f FROM (
        SELECT (SELECT followers FROM follower_snapshots s WHERE s.account_id = a.id AND s.day <= ? ORDER BY day DESC LIMIT 1) AS f
        FROM accounts a WHERE a.workspace_id = ? ${brand ? "AND a.brand_id = ?" : ""})`,
     ...(brand ? [day, ws, brand] : [day, ws]));
-  return r[0]?.f ?? 0;
+  return Number(r[0]?.f ?? 0);
 }
 
 /** tzOffset is the browser's getTimezoneOffset(): minutes to add to local time to get UTC. */
-export function analytics(ws: string, brand: string | null, days: number, tzOffset: number) {
+export async function analytics(ws: string, brand: string | null, days: number, tzOffset: number) {
   const end = Date.now(), start = end - days * 864e5, prevStart = start - days * 864e5;
   const iso = (t: number) => new Date(t).toISOString();
-  const cur = rows(ws, brand, iso(start), iso(end));
-  const prev = rows(ws, brand, iso(prevStart), iso(start));
+  const cur = await rows(ws, brand, iso(start), iso(end));
+  const prev = await rows(ws, brand, iso(prevStart), iso(start));
 
   const series: { day: string; engagement: number; posts: number }[] = [];
   const idx = new Map<string, number>();
@@ -68,7 +68,7 @@ export function analytics(ws: string, brand: string | null, days: number, tzOffs
   const top = [...perPost.values()].sort((a, b) => b.engagement - a.engagement).slice(0, 5);
 
   const day = (t: number) => iso(t).slice(0, 10);
-  const fNow = followers(ws, brand, day(end)), fStart = followers(ws, brand, day(start));
+  const fNow = await followers(ws, brand, day(end)), fStart = await followers(ws, brand, day(start));
   const curEng = sum(cur), prevEng = sum(prev), curPosts = postsCount(cur), prevPosts = postsCount(prev);
   const change = (a: number, b: number) => (b === 0 ? (a > 0 ? null : 0) : +((a / b - 1) * 100).toFixed(0));
 
@@ -89,13 +89,13 @@ export function analytics(ws: string, brand: string | null, days: number, tzOffs
     },
     series, platforms, top,
     weekend: { weekendAvg: weN ? +(we / weN).toFixed(1) : null, weekdayAvg: wdN ? +(wd / wdN).toFixed(1) : null },
-    bestTimes: bestTimes(ws, brand, tzOffset),
+    bestTimes: await bestTimes(ws, brand, tzOffset),
   };
 }
 
 /** Best local posting time per weekday (Mon..Sun) from the last 90 days; sensible defaults where there's no history. */
-export function bestTimes(ws: string, brand: string | null, tzOffset: number): { time: string; fromData: boolean }[] {
-  const rs = rows(ws, brand, new Date(Date.now() - 90 * 864e5).toISOString(), new Date().toISOString());
+export async function bestTimes(ws: string, brand: string | null, tzOffset: number): Promise<{ time: string; fromData: boolean }[]> {
+  const rs = await rows(ws, brand, new Date(Date.now() - 90 * 864e5).toISOString(), new Date().toISOString());
   const buckets = new Map<string, { total: number; n: number }>();
   for (const r of rs) {
     const d = localDate(r.published_at, tzOffset);
@@ -113,7 +113,7 @@ export function bestTimes(ws: string, brand: string | null, tzOffset: number): {
   });
 }
 
-type A = ReturnType<typeof analytics>;
+type A = Awaited<ReturnType<typeof analytics>>;
 /** Plain-language insights without AI, computed from the numbers. */
 export function basicInsights(a: A): { headline: string; insights: { title: string; detail: string; action: string }[] } {
   const k = a.kpis, out: { title: string; detail: string; action: string }[] = [];

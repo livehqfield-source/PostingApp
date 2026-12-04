@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 // otherwise a random one is generated once and kept in data/secret.key.
 function loadSecret(): string {
   if (process.env.APP_SECRET) return process.env.APP_SECRET;
+  // Hosts with temporary disks would lose a generated key on every restart, making saved
+  // platform passwords unreadable, so production must set APP_SECRET explicitly.
+  if (process.env.NODE_ENV === "production") throw new Error("Set the APP_SECRET environment variable (a long random string) before starting LiveHQ in production.");
   const path = "data/secret.key";
   if (existsSync(path)) return readFileSync(path, "utf8").trim();
   mkdirSync("data", { recursive: true });

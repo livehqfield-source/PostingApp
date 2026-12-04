@@ -133,3 +133,26 @@ test("connecting a platform that needs approval is refused with a reason", async
   assert.equal(r.status, 400);
   assert.match(r.json.error, /Meta/);
 });
+
+test("ping endpoint works without logging in, for keep-alive", async () => {
+  const res = await app.fetch(new Request("http://localhost/api/ping"));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+});
+
+test("keep-alive pings the public address, never localhost", async () => {
+  const { keepAliveUrl } = await import("../src/keepalive.ts");
+  const saved = { ...process.env };
+  try {
+    delete process.env.KEEP_ALIVE_URL; delete process.env.RENDER_EXTERNAL_URL; delete process.env.PUBLIC_URL;
+    assert.equal(keepAliveUrl(), null);
+    process.env.PUBLIC_URL = "http://localhost:3000";
+    assert.equal(keepAliveUrl(), null);
+    process.env.RENDER_EXTERNAL_URL = "https://livehq.onrender.com/";
+    assert.equal(keepAliveUrl(), "https://livehq.onrender.com/api/ping");
+    process.env.KEEP_ALIVE = "off";
+    assert.equal(keepAliveUrl(), null);
+  } finally {
+    process.env = saved;
+  }
+});

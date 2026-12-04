@@ -1,4 +1,4 @@
-import { newId, now, run, tx } from "./db.js";
+import { all, newId, now, tx, type Stmt } from "./db.js";
 
 // Sample data so a new workspace can be explored before connecting real accounts.
 // Everything is flagged demo=1, never publishes, and is removed in one click.
@@ -14,8 +14,10 @@ const PAST = [
   ["Form check Friday: the hip hinge, explained in one post.", 1],
 ] as const;
 
-export function seedDemo(ws: string) {
-  tx(() => {
+export async function seedDemo(ws: string) {
+  const q: Stmt[] = [];
+  const run = (sql: string, ...a: (string | number | null)[]) => q.push([sql, ...a]);
+  {
     const t = now();
     const brands = [
       { id: newId("br"), name: "Harbor Coffee Co. (sample)", color: "#b5651d", handle: "harborcoffee.sample", base: 140 },
@@ -66,9 +68,27 @@ export function seedDemo(ws: string) {
         newId("po"), ws, brands[bi].id, text, JSON.stringify(plats), up(days, h, 30), status, note, t, t);
     }
     run("INSERT INTO activity (workspace_id, at, message) VALUES (?,?,?)", ws, t, "Sample data added");
-  });
+  }
+  await tx(q);
 }
 
 export function clearDemo(ws: string) {
-  run("DELETE FROM brands WHERE workspace_id=? AND demo=1", ws);
+  return deleteBrands("workspace_id=? AND demo=1", ws);
+}
+
+/** Deletes brands and everything that belongs to them, without relying on foreign-key cascades. */
+export async function deleteBrands(where: string, ...params: string[]) {
+  const ids = (await all<{ id: string }>(`SELECT id FROM brands WHERE ${where}`, ...params)).map((b) => b.id);
+  const q: Stmt[] = [];
+  for (const id of ids) {
+    q.push(
+      ["DELETE FROM post_targets WHERE post_id IN (SELECT id FROM posts WHERE brand_id=?)", id],
+      ["DELETE FROM reviews WHERE post_id IN (SELECT id FROM posts WHERE brand_id=?)", id],
+      ["DELETE FROM posts WHERE brand_id=?", id],
+      ["DELETE FROM follower_snapshots WHERE account_id IN (SELECT id FROM accounts WHERE brand_id=?)", id],
+      ["DELETE FROM accounts WHERE brand_id=?", id],
+      ["DELETE FROM brands WHERE id=?", id],
+    );
+  }
+  if (q.length) await tx(q);
 }

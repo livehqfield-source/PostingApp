@@ -35,7 +35,7 @@ To add a platform once approved, write an adapter in `src/platforms/`. Use `blue
 
 ## Run it
 
-You need Node 22.13 or newer.
+You need Node 20 or newer.
 
 ```bash
 npm install
@@ -70,23 +70,47 @@ Copy `.env.example` and set the values as environment variables:
 | Variable | Purpose |
 |---|---|
 | `PORT` | Port to listen on (default 3000) |
-| `PUBLIC_URL` | Your public address, used in client review links, e.g. `https://app.livehq.app` |
-| `APP_SECRET` | Long random string that encrypts stored platform passwords. If you don't set one, the app generates `data/secret.key`. **Back it up.** |
-| `DATABASE_PATH` | SQLite file (default `data/livehq.db`) |
+| `PUBLIC_URL` | Your public address, used in client review links. On Render it's detected automatically. |
+| `APP_SECRET` | Long random string that encrypts stored platform passwords. **Required in production**, and must never change once set. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Your Turso database. Without them, data is stored in a local file at `DATABASE_PATH` (default `data/livehq.db`). |
 | `NODE_ENV` | Set to `production` to mark login cookies Secure. This requires HTTPS. |
 | `ANTHROPIC_API_KEY` | Optional. Turns on Claude for drafts and analytics explanations. |
-| `LIVEHQ_MODEL` | Optional Claude model ID (default `claude-opus-5-5`) |
+| `KEEP_ALIVE` | Set to `off` to stop the app from pinging itself. |
 
-## Deploy
+## Deploy for free (Render + Turso + keep-alive)
 
-The included `Dockerfile` runs on any host that supports Docker, such as Render, Railway, Fly.io or a VPS. Mount a persistent volume at `/app/data`, because that's where the database and secret key live. Set `PUBLIC_URL`, `APP_SECRET` and `NODE_ENV=production`, and serve it over HTTPS.
+**1. Create the database on Turso (free, no card needed)**
+1. Sign up at [turso.tech](https://turso.tech) and create a database, for example `livehq`.
+2. Copy its **database URL** (starts with `libsql://`) and create an **auth token** for it. Keep both for step 2.
 
-Run a single instance: the scheduler runs inside the web process.
+**2. Deploy the app on Render (free plan)**
+1. Sign up at [render.com](https://render.com) with your GitHub account.
+2. Click **New**, then **Blueprint**, and pick this repository. Render reads `render.yaml`. It sets up the free web service and generates `APP_SECRET` for you.
+3. When asked, paste `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` from step 1. You can leave `ANTHROPIC_API_KEY` empty, since AI is optional.
+4. Click **Apply**. After the build finishes, your app is live at an address like `https://livehq.onrender.com`.
+
+**3. Keep it awake**
+
+Render's free plan puts an app to sleep after about 15 minutes with no visitors, which would stop scheduled posts. LiveHQ handles this in two ways:
+- **Built in:** while it's running, the app visits its own address (`/api/ping`) every 10 minutes, so it never goes idle. There's nothing to set up; it uses the address Render provides.
+- **Backup:** the GitHub workflow in `.github/workflows/keep-alive.yml` visits the app every 10 minutes too, and wakes it if it ever falls asleep. To turn it on:
+  1. In this GitHub repository, go to **Settings**, then **Secrets and variables**, then **Actions**, then **Variables**, then **New repository variable**.
+  2. Set the name to `LIVEHQ_URL` and the value to your Render address.
+
+  GitHub pauses scheduled workflows in repositories with no activity for 60 days. If that happens, re-enable it from the **Actions** tab.
+
+Each ping also publishes any post that came due, so nothing is missed.
+
+**Limits to know**
+- Render's free plan includes 750 hours a month, which is enough for one app running all month.
+- Render describes the free plan as being for trying things out. Once you have paying customers, move to a paid plan (about $7 a month) and switch the keep-alive off with `KEEP_ALIVE=off`.
+
+**Other hosts:** the `Dockerfile` works on any Docker host. Set `APP_SECRET`, plus either the Turso variables or a persistent volume at `/app/data`.
 
 ## How it's built
 
 - **Server:** Node with TypeScript ([Hono](https://hono.dev)).
-- **Database:** SQLite through Node's built-in `node:sqlite`.
+- **Database:** SQLite through the official `@libsql/client`: Turso in production, a local file in development.
 - **Front end:** plain HTML, CSS and JavaScript in `public/`.
 - **Libraries:**
   - Bluesky uses the official `@atproto/api`.
@@ -103,6 +127,7 @@ Run a single instance: the scheduler runs inside the web process.
 src/server.ts      API routes, auth, page serving
 src/db.ts          schema and query helpers
 src/scheduler.ts   publishing and metrics jobs
+src/keepalive.ts   pings the app every 10 minutes on free hosting
 src/analytics.ts   metrics, best times, plain-language findings
 src/ai.ts          optional Claude drafts and insights, plus the built-in writer
 src/platforms/     platform adapters (Bluesky live)
