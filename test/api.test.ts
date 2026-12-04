@@ -174,3 +174,17 @@ test("website enquiries land in the owner's Leads", async () => {
   assert.equal((await owner("PATCH", `/api/leads/${mine[0].id}`, { status: "won" })).status, 200);
   assert.equal(((await owner("GET", "/api/leads")).json as any[]).find((l) => l.id === mine[0].id).status, "won");
 });
+
+test("the website's pages load at clean addresses, and unknown ones say not found", async () => {
+  const pub = client();
+  for (const p of ["/", "/services", "/how-we-work", "/client-portal", "/packages", "/faq", "/contact"]) {
+    const r = await pub("GET", p);
+    assert.equal(r.status, 200, p);
+    assert.match(r.text, /Backend Login/, p);
+  }
+  assert.equal((await pub("GET", "/services.html")).status, 301);
+  const nf = await pub("GET", "/no-such-page");
+  assert.equal(nf.status, 404);
+  assert.match(nf.text, /This page doesn't exist/);
+  assert.match((await pub("GET", "/app")).text, /app\.js/);
+});

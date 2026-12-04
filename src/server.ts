@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
+import { readFile } from "node:fs/promises";
 import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
@@ -675,8 +676,14 @@ app.get("/review/:token", serveStatic({ path: "./public/review.html" }));
 // LiveHQ itself lives at /app; the agency website is the home page.
 app.get("/app", serveStatic({ path: "./public/app.html" }));
 app.get("/app/", (c) => c.redirect("/app"));
+// The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
+for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {
+  app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
+  app.get(`/${page}/`, (c) => c.redirect(`/${page}`, 301));
+  app.get(`/${page}.html`, (c) => c.redirect(`/${page}`, 301));
+}
 app.use("/*", serveStatic({ root: "./public" }));
-app.get("*", serveStatic({ path: "./public/index.html" }));
+app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 404));
 
 if (process.env.LIVEHQ_NO_LISTEN !== "1") {
   const port = Number(process.env.PORT ?? 3000);

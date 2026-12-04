@@ -1,0 +1,494 @@
+// Builds the agency website's pages into public/. Run with: npm run site
+// Every page shares the header, footer, logos, public/site.css and public/site.js.
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const NAME = "BeStudio";
+const LOGOS = readFileSync(here("./logos.html"), "utf8");
+
+const NAV = [
+  ["/services", "Services"],
+  ["/how-we-work", "How we work"],
+  ["/client-portal", "Client portal"],
+  ["/packages", "Packages"],
+  ["/faq", "FAQ"],
+  ["/contact", "Contact"],
+];
+
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const logo = (id, cls = "lg") => `<svg class="${cls}" aria-hidden="true"><use href="#l-${id}"/></svg>`;
+const ticks = (items) => items.map((t) => `<li>${TICK}${t}</li>`).join("");
+
+const ICON = {
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  cam: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/>',
+  ads: '<path d="M3 11l15-6v14L3 13z"/><path d="M7 13v5a2 2 0 004 0v-4"/>',
+  chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  yt: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
+  bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+// The services. `value` must match the Contact form's checkboxes.
+const SERVICES = [
+  { id: "management", value: "Social media management", label: "Management", icon: "cal", title: "Social media management",
+    short: "Your pages active, on brand and posting at the right times.",
+    long: "We take your pages off your hands. Every month you get a content calendar built around your business, and we post it at the times your customers are online.",
+    gets: ["Monthly content calendar", "Captions and hashtags written for you", "Scheduling and posting", "Profile and bio set-up", "Highlights and pinned posts kept current", "Posting at the best times"],
+    for: "Businesses that know they should be posting but never find the time." },
+  { id: "content", value: "Content creation", label: "Content", icon: "cam", title: "Content creation",
+    short: "Content made for each platform and for your audience.",
+    long: "Good posts start with good content. We create photos, graphics and short videos that look like your brand and are made for the platform they go on.",
+    gets: ["Branded graphics and carousels", "Reels, TikToks and Shorts", "Product and behind-the-scenes photos", "Video editing with captions", "Templates in your colours", "Your own photos and videos polished"],
+    for: "Businesses whose pages look tired, or who have nothing to post." },
+  { id: "ads", value: "Paid ads", label: "Ads", icon: "ads", title: "Paid ads",
+    short: "Ads that reach the right people, with every rand accounted for.",
+    long: "We plan, build and run ads on Facebook, Instagram and TikTok. You set the budget; we find the right people, test what works and show you exactly what you got for it.",
+    gets: ["Facebook and Instagram ads", "TikTok ads", "Audience targeting", "Ad design and copy", "Testing and weekly tweaks", "Clear results in your report"],
+    for: "Businesses that want more enquiries, bookings or sales, quickly." },
+  { id: "community", value: "Community management", label: "Replies", icon: "chat", title: "Community management",
+    short: "No customer question goes unanswered.",
+    long: "Every comment is a customer talking to you. We reply in your voice, pass on anything that needs you, and handle complaints calmly before they grow.",
+    gets: ["Replies to comments in your voice", "Messages answered or passed on", "Negative comments handled carefully", "Spam hidden", "Questions you get often, answered fast", "Leads passed straight to you"],
+    for: "Businesses whose comments and messages pile up unanswered." },
+  { id: "strategy", value: "Strategy", label: "Strategy", icon: "chart", title: "Strategy and reporting",
+    short: "A plan built around your goals, measured every month.",
+    long: "Before we post anything, we learn your business, your customers and your competitors. Then we measure what works every month and adjust the plan.",
+    gets: ["Audience and competitor research", "Which platforms to focus on", "Content themes and tone of voice", "Monthly report in plain language", "What's working and what's next", "Strategy check-ins"],
+    for: "Businesses that post but don't see results." },
+  { id: "youtube", value: "YouTube", label: "YouTube", icon: "yt", title: "YouTube channel growth",
+    short: "Your channel run like a show, week after week.",
+    long: "YouTube rewards channels that show up consistently. We handle uploads, titles, thumbnails and comments so every video has the best chance of being found.",
+    gets: ["Uploads and scheduling", "Titles and descriptions that get found", "Thumbnails", "Shorts cut from long videos", "Comments tracked and answered", "Channel growth in your report"],
+    for: "Creators and businesses with a channel, or planning one." },
+];
+
+const NETS = [["ig", "Instagram"], ["fb", "Facebook"], ["tt", "TikTok"], ["yt", "YouTube"], ["li", "LinkedIn"], ["th", "Threads"]];
+
+const FAQ = [
+  ["Getting started", [
+    ["How do we get started?", "Fill in the form on our Contact page to book a free strategy call. We'll look at your pages, talk through your goals and send you a clear quote."],
+    ["Is the strategy call really free?", "Yes. There's no cost and no obligation. If we're not the right fit, we'll tell you."],
+    ["What do you need from me?", "Access to your social media pages, your logo and brand colours if you have them, and about 30 minutes for the strategy call. We'll guide you through giving us access safely."],
+    ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it."],
+  ]],
+  ["Content and posting", [
+    ["Do I have to approve every post?", "You can. Every post waits on your client portal until you approve it or ask for changes. If you'd rather not check each one, tell us and we'll post on schedule."],
+    ["Do you create the content, or do I send it?", "Both work. We can create photos, graphics and videos for you, use what you send us, or mix the two."],
+    ["Will the posts sound like my business?", "Yes. We agree your tone of voice in the strategy call, and you can ask for changes on any post before it goes out."],
+    ["Who replies to comments?", "If replies are part of your package, we do, in your voice and from your own account. Anything that needs you, like a complaint or a big order, we pass straight on."],
+  ]],
+  ["Ads and results", [
+    ["Do you run paid ads?", "Yes, on Facebook, Instagram and TikTok. You set the budget; we handle targeting, design, testing and reporting."],
+    ["Is the ad budget included in the package?", "No. Your ad budget is paid directly to the platform, so every rand of it goes to your ads. Our fee covers running them."],
+    ["How do I know it's working?", "You get a monthly report in plain language: what we posted, how your pages grew, what worked and what we'll do next. Your client portal also shows your numbers any time."],
+  ]],
+  ["Working together", [
+    ["Can I see what you're doing?", "Yes. Your client portal shows your content calendar, what's waiting for your approval, new comments and how your pages are growing."],
+    ["Do I keep my pages and content?", "Always. Your pages, followers and the content we make for you stay yours."],
+    ["How do I get a price?", "Every business is different, so we quote per business. Fill in the Contact form, or click Get a quote on any package, and we'll send a clear monthly price."],
+  ]],
+];
+
+// ---------- shared layout ----------
+function layout({ path, title, desc, body }) {
+  const nav = NAV.map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
+  const full = title ? `${title} · ${NAME}` : `${NAME} · Social media marketing agency`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${full}</title>
+<meta name="description" content="${desc}">
+<meta property="og:title" content="${full}">
+<meta property="og:description" content="${desc}">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%23111111'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%23FF4D2E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<!-- Built by site/build.mjs: edit that file, then run npm run site. -->
+${LOGOS}
+<header id="top">
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="${NAME} home"><i aria-hidden="true"></i>${NAME}</a>
+    <nav class="main" aria-label="Main">
+      ${nav}
+    </nav>
+    <div class="logins">
+      <a class="btn cl" href="#" data-soon>Client Login</a>
+      <a class="btn pri" href="/app">Backend Login</a>
+    </div>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <nav class="drawer" id="drawer" aria-label="Menu">
+    <a href="/"${path === "/" ? ' aria-current="page"' : ""}>Home</a>
+    ${nav}
+    <a href="#" data-soon>Client Login</a>
+  </nav>
+</header>
+
+<main>
+${body}
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="/" style="font-size:18px"><i aria-hidden="true" style="width:24px;height:24px"></i>${NAME}</a>
+    <span>© <span id="yr">2026</span> ${NAME}</span>
+    <nav aria-label="Footer">
+      ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/app">Backend Login</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/site.js" defer></script>
+</body>
+</html>
+`;
+}
+
+const phero = (kicker, h1, p, extra = "") => `<div class="wrap"><div class="phero">
+  <span class="kicker">${kicker}</span>
+  <h1>${h1}</h1>
+  <p>${p}</p>${extra}
+</div></div>`;
+
+const band = (h, p, href = "/contact", cta = "Book a free strategy call") => `<section style="padding-top:24px">
+  <div class="wrap"><div class="band reveal">
+    <div><h2>${h}</h2><p>${p}</p></div>
+    <a class="btn" href="${href}">${cta} ${ARROW}</a>
+  </div></div>
+</section>`;
+
+const netChips = `<div class="wrap">
+  <div class="nets" aria-label="Platforms we manage">
+    <span class="lab">We run your channels on</span>
+    ${NETS.map(([k, n]) => `<span class="chip">${logo(k)}${n}</span>`).join("\n    ")}
+  </div>
+</div>`;
+
+const STEPS = [
+  { t: "Free strategy call", when: "Week 1", s: "We learn about your business, your customers and your goals, and look at your pages.",
+    p: "A 30-minute call, on video or in person. We look at your pages together and talk about what you want social media to do for you: more bookings, more sales, or a stronger name.",
+    l: ["A look at your current pages", "Your goals and your customers", "Which platforms make sense", "A clear quote afterwards"] },
+  { t: "Your content plan", when: "Week 1–2", s: "We build a month of posts and videos on your content calendar.",
+    p: "We set up your client portal, agree your look and tone of voice, and create your first month of content.",
+    l: ["Your client portal, set up", "Your look and tone of voice", "A month of posts on the calendar", "Content shoot, if your package has one"] },
+  { t: "You approve", when: "Every month", s: "Approve each post with one click, or ask for changes. Nothing goes out without your OK.",
+    p: "Every post waits in your client portal. Approve it, or tell us what to change. If you'd rather not check each one, we'll post on schedule.",
+    l: ["Approve with one click", "Ask for changes on any post", "See the whole month at a glance", "Or let us post on schedule"] },
+  { t: "We post and report", when: "Every month", s: "We publish, reply to your audience and send you a monthly report.",
+    p: "We post at the right times, reply to comments and messages, and keep an eye on what's working. At the end of the month you get a report in plain language.",
+    l: ["Posting at the best times", "Replies to comments and messages", "Monthly report in plain language", "The plan improved every month"] },
+];
+
+const PACKS = [
+  { n: "Starter", for: "For businesses that need a steady, professional presence.", l: ["Up to 2 platforms", "Monthly content calendar", "Graphics and captions", "Monthly report"] },
+  { n: "Growth", hot: true, for: "For businesses ready to grow their following and sales.", l: ["Up to 4 platforms", "Reels, TikToks and short videos", "Comment and message replies", "Ads setup and management", "Monthly strategy check-in"] },
+  { n: "Full service", for: "For brands that want a complete social media team.", l: ["Every platform you need", "Content shoots and YouTube videos", "Full community management", "Ads across all platforms", "Weekly check-ins"] },
+];
+const packCards = PACKS.map((p) => `<div class="pack${p.hot ? " hot" : ""} reveal">
+        <h3>${p.n}</h3>
+        <p class="for">${p.for}</p>
+        <ul>${ticks(p.l)}</ul>
+        <a class="btn${p.hot ? " pri" : ""}" href="/contact?package=${encodeURIComponent(p.n)}">Get a quote</a>
+      </div>`).join("\n      ");
+
+const portalMock = `<div class="appr" aria-label="Example of a post waiting for approval">
+        <div class="top">${logo("ig")}Instagram · Friday 18:00 · waiting for you</div>
+        <div class="img">Your photo or video here</div>
+        <p class="cap">Weekend special: two-for-one on all mains, Friday to Sunday. Book your table via the link in bio.</p>
+        <div class="act"><span class="yes">Approve</span><span class="no">Request changes</span></div>
+      </div>`;
+
+// ---------- pages ----------
+const pages = {};
+
+pages["index.html"] = layout({ path: "/", desc: `${NAME} plans, creates and runs social media for businesses: content, posting, ads, replies and a clear monthly report. Book a free strategy call.`, body: `
+<div class="wrap hero">
+  <div>
+    <span class="kicker">Social media marketing agency</span>
+    <h1>Social media that <em>grows</em> your business.</h1>
+    <p class="lead">We plan, create and run your social media: content, posting, ads, replies and a clear monthly report. You approve, we do the rest, so you can get back to running your business.</p>
+    <div class="ctas">
+      <a class="btn acc" href="/contact">Book a free strategy call ${ARROW}</a>
+      <a class="btn" href="/services">See what we do</a>
+    </div>
+    <div class="ticks">
+      <span>${TICK}You approve every post</span>
+      <span>${TICK}Monthly report in plain language</span>
+      <span>${TICK}Your own client portal</span>
+    </div>
+  </div>
+  <div class="stage" aria-label="Example of a content calendar we run for clients">
+    <div class="cal">
+      <div class="cal-h">This week's content <span>Mon – Sun</span></div>
+      <div class="days">
+        ${[["Mon", [["#FF4D2E", "ig", "Reel"]]], ["Tue", [["#2563EB", "tt", "Trend"], ["#FF4D2E", "fb", "Offer"]]], ["Wed", [["#0F766E", "yt", "Video"]]],
+          ["Thu", [["#2563EB", "li", "Story"], ["#0F766E", "ig", "Tips"]]], ["Fri", [["#FF4D2E", "ig", "Carousel"], ["#0F766E", "tt", "Clip"]]],
+          ["Sat", [["#2563EB", "fb", "Event"]]], ["Sun", [["#FF4D2E", "th", "Recap"]]]]
+          .map(([d, ps]) => `<div class="d"><b>${d}</b>${ps.map(([c, k, t]) => `<div class="p" style="--c:${c}">${logo(k)}<span>${t}</span></div>`).join("")}</div>`).join("\n        ")}
+      </div>
+      <div class="cal-f"><span><i style="background:#FF4D2E"></i>Restaurant</span><span><i style="background:#2563EB"></i>Gym</span><span><i style="background:#0F766E"></i>Salon</span></div>
+    </div>
+    <div class="float f1"><span class="dot" style="background:#DCFCE7"><svg viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div><b>Post approved</b><span>Goes live Friday, 18:00</span></div></div>
+    <div class="float f2"><span class="dot" style="background:#FFE6E0"><svg viewBox="0 0 24 24" fill="none" stroke="#C2321A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.chat}</svg></span><div><b>New comment, replied</b><span>"Are you open on Sunday?"</span></div></div>
+  </div>
+</div>
+
+${netChips}
+
+<section>
+  <div class="wrap">
+    <div class="sec-h reveal">
+      <span class="kicker">Services</span>
+      <h2>Everything your socials need, from one team</h2>
+      <p>Pick what you need, or let us handle it all. Every service comes with your client portal and a monthly report.</p>
+    </div>
+    <div class="grid3">
+      ${SERVICES.map((s) => `<a class="svc reveal" href="/services#${s.id}" style="text-decoration:none">
+        <div class="ico">${icon(s.icon)}</div>
+        <h3>${s.title}</h3>
+        <p>${s.short}</p>
+        <span class="more">Learn more</span>
+      </a>`).join("\n      ")}
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal">
+      <span class="kicker">How we work</span>
+      <h2>Simple, clear and on schedule</h2>
+    </div>
+    <div class="steps">
+      ${STEPS.map((s) => `<div class="step reveal"><h3>${s.t}</h3><p>${s.s}</p></div>`).join("\n      ")}
+    </div>
+    <a class="more reveal" href="/how-we-work" style="margin-top:28px">See how we work in detail</a>
+  </div>
+</section>
+
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="dark reveal">
+      <div>
+        <span class="kicker">Client portal</span>
+        <h2>See everything we do for you, any time</h2>
+        <p>No more chasing emails or WhatsApp threads. Your posts, approvals and results live in one place.</p>
+        <ul>
+          <li>Your full content calendar across every platform</li>
+          <li>Approve or comment on posts before they go live</li>
+          <li>Followers, likes and views as they grow</li>
+        </ul>
+        <a class="btn" href="/client-portal">Tour the client portal</a>
+      </div>
+      ${portalMock}
+    </div>
+  </div>
+</section>
+
+${band("Let's grow your socials.", "Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.")}
+` });
+
+pages["services.html"] = layout({ path: "/services", title: "Services", desc: "Social media management, content creation, paid ads, community management, strategy and YouTube growth.", body: `
+${phero("Services", "Everything your socials need, from one team", "Pick one service or let us handle it all. Every service comes with your own client portal and a monthly report in plain language.",
+  `<div class="jump">${SERVICES.map((s) => `<a href="#${s.id}">${s.title}</a>`).join("")}</div>`)}
+<section style="padding-top:16px">
+  <div class="wrap">
+    ${SERVICES.map((s) => `<div class="detail reveal" id="${s.id}">
+      <div>
+        <div class="ico">${icon(s.icon)}</div>
+        <h2>${s.title}</h2>
+        <p class="sub">${s.long}</p>
+      </div>
+      <div>
+        <h3>What you get</h3>
+        <ul>${ticks(s.gets)}</ul>
+        <p class="for"><b>Made for:</b> ${s.for}</p>
+        <a class="more" href="/contact?service=${encodeURIComponent(s.value)}">Ask about ${s.title.toLowerCase()}</a>
+      </div>
+    </div>`).join("\n    ")}
+  </div>
+</section>
+${netChips}
+${band("Not sure what you need?", "That's what the free strategy call is for. We'll look at your pages and recommend what will make the biggest difference.")}
+` });
+
+pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work", desc: `How ${NAME} works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
+${phero("How we work", "Simple, clear and on schedule", "From the first call to your monthly report, you always know what we're doing and why. Nothing goes out without your OK.")}
+<section style="padding-top:16px">
+  <div class="wrap timeline">
+    ${STEPS.map((s, i) => `<div class="tl reveal">
+      <div class="n">0${i + 1}</div>
+      <div><h2>${s.t}</h2><span class="when">${s.when}</span></div>
+      <div><p>${s.p}</p><ul>${s.l.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+    </div>`).join("\n    ")}
+  </div>
+</section>
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal"><span class="kicker">What you can expect</span><h2>Our promises to you</h2></div>
+    <div class="grid3">
+      <div class="svc reveal"><div class="ico">${icon("check")}</div><h3>Nothing posts without your OK</h3><p>Unless you tell us otherwise, every post waits for your approval.</p></div>
+      <div class="svc reveal"><div class="ico">${icon("chat")}</div><h3>Replies within one working day</h3><p>Questions, changes or worries: you'll hear back from us within one working day.</p></div>
+      <div class="svc reveal"><div class="ico">${icon("lock")}</div><h3>Your pages stay yours</h3><p>Your accounts, followers and content always belong to you.</p></div>
+    </div>
+  </div>
+</section>
+${band("Ready for step one?", "Book your free strategy call. It takes 30 minutes and there's no obligation.")}
+` });
+
+pages["client-portal.html"] = layout({ path: "/client-portal", title: "Client portal", desc: "Your content calendar, approvals, comments and results in one place.", body: `
+${phero("Client portal", "See everything we do for you, any time", "No more chasing emails or WhatsApp threads. Every client gets their own portal with their posts, approvals and results in one place.",
+  `<div class="ctas"><a class="btn pri" href="#" data-soon>Client Login</a><a class="btn" href="/contact">Become a client</a></div>`)}
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="dark reveal">
+      <div>
+        <span class="kicker">Approvals</span>
+        <h2>Approve posts with one click</h2>
+        <p>Every post waits in your portal with its picture or video, caption and posting time. Approve it, or tell us what to change.</p>
+        <ul>
+          <li>See exactly what will go out, and when</li>
+          <li>Ask for changes right on the post</li>
+          <li>Get a message when something needs you</li>
+        </ul>
+      </div>
+      ${portalMock}
+    </div>
+  </div>
+</section>
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal"><span class="kicker">What's inside</span><h2>Your social media, all in one place</h2></div>
+    <div class="feat">
+      <div class="svc reveal"><div class="ico">${icon("cal")}</div><h3>Content calendar</h3><p>Every post for every platform on one calendar, so you can see the whole month at a glance.</p></div>
+      <div class="svc reveal"><div class="ico">${icon("check")}</div><h3>Approvals</h3><p>Posts waiting for you, in one list. Approve or ask for changes in seconds, from your phone or computer.</p></div>
+      <div class="svc reveal"><div class="ico">${icon("chat")}</div><h3>Comments</h3><p>New comments from all your pages in one place, with the replies we've sent for you.</p></div>
+      <div class="svc reveal"><div class="ico">${icon("chart")}</div><h3>Results</h3><p>Followers, likes and views as they grow, plus your monthly reports to look back on.</p></div>
+    </div>
+  </div>
+</section>
+${netChips}
+${band("Want your own portal?", "Every client gets one from day one. Book a free strategy call to get started.")}
+` });
+
+const YES = '<span class="y" aria-label="Included">✓</span>', NO = '<span class="n" aria-label="Not included">–</span>';
+const CMP = [
+  ["Platforms", "Up to 2", "Up to 4", "All you need"],
+  ["Content calendar and posting", 1, 1, 1],
+  ["Graphics and captions", 1, 1, 1],
+  ["Client portal and approvals", 1, 1, 1],
+  ["Monthly report", 1, 1, 1],
+  ["Reels, TikToks and short videos", 0, 1, 1],
+  ["Comment and message replies", 0, 1, 1],
+  ["Paid ads management", 0, 1, 1],
+  ["Content shoots", 0, 0, 1],
+  ["YouTube videos", 0, 0, 1],
+  ["Check-ins", "–", "Monthly", "Weekly"],
+];
+pages["packages.html"] = layout({ path: "/packages", title: "Packages", desc: "Starter, Growth and Full service social media packages. Get a clear monthly quote.", body: `
+${phero("Packages", "Start small or hand it all over", "Every business is different, so every quote is too. Pick the package closest to what you need and we'll send a clear monthly price.")}
+<section style="padding-top:28px">
+  <div class="wrap">
+    <div class="packs">
+      ${packCards}
+    </div>
+  </div>
+</section>
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal"><span class="kicker">Compare</span><h2>What's in each package</h2></div>
+    <div class="tablewrap reveal">
+      <table class="cmp">
+        <thead><tr><th scope="col">Included</th>${PACKS.map((p) => `<th scope="col">${p.n}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${CMP.map(([k, ...v]) => `<tr><td>${k}</td>${v.map((x) => `<td>${x === 1 ? YES : x === 0 ? NO : x}</td>`).join("")}</tr>`).join("\n          ")}
+        </tbody>
+      </table>
+    </div>
+    <p class="reveal" style="color:var(--mute);margin-top:18px">Ad budgets are paid directly to the platforms and aren't part of the package. Need something in between? Ask us: packages can be adjusted.</p>
+  </div>
+</section>
+${band("Get your quote", "Tell us about your business and we'll send a clear monthly price, usually within one working day.", "/contact", "Get a quote")}
+` });
+
+pages["faq.html"] = layout({ path: "/faq", title: "FAQ", desc: `Answers to common questions about working with ${NAME}.`, body: `
+${phero("FAQ", "Questions people ask us", "Can't find your answer? Ask us on the Contact page and we'll reply within one working day.")}
+<section style="padding-top:8px">
+  <div class="wrap">
+    ${FAQ.map(([g, qs]) => `<div class="faqgrp reveal">
+      <h2>${g}</h2>
+      <div class="faq">
+        ${qs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("\n        ")}
+      </div>
+    </div>`).join("\n    ")}
+  </div>
+</section>
+${band("Still have a question?", "Send it to us and we'll get back to you within one working day.", "/contact", "Ask us")}
+` });
+
+pages["contact.html"] = layout({ path: "/contact", title: "Contact", desc: `Book a free social media strategy call with ${NAME}.`, body: `
+<section style="padding-top:64px">
+  <div class="wrap contact">
+    <div class="intro">
+      <span class="kicker">Contact</span>
+      <h1 style="font-size:clamp(40px,5vw,62px)">Let's grow your socials.</h1>
+      <p>Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.</p>
+      <div class="promise">
+        <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>We reply within one working day</div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>No obligation, no spam</div>
+      </div>
+      <h2 style="font-size:22px;margin-top:40px">What happens next</h2>
+      <ol class="nextsteps">
+        <li>We read your message and look at your pages.</li>
+        <li>We contact you to book a 30-minute strategy call.</li>
+        <li>After the call, you get a clear monthly quote.</li>
+      </ol>
+    </div>
+    <form class="lead" id="leadForm" novalidate>
+      <div class="fld"><label for="f-name">Your name *</label><input id="f-name" name="name" autocomplete="name" required maxlength="100"></div>
+      <div class="fld"><label for="f-biz">Business name</label><input id="f-biz" name="business" autocomplete="organization" maxlength="120"></div>
+      <div class="fld"><label for="f-email">Email *</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+      <div class="fld"><label for="f-phone">Phone or WhatsApp</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
+      <fieldset class="fld full"><legend>What do you need help with?</legend>
+        <div class="opts">
+          ${SERVICES.map((s) => `<label><input type="checkbox" name="services" value="${s.value}">${s.label}</label>`).join("\n          ")}
+        </div>
+      </fieldset>
+      <div class="fld full"><label for="f-msg">Tell us about your business</label><textarea id="f-msg" name="message" maxlength="3000" placeholder="What you sell, who your customers are, and your social media pages if you have them."></textarea></div>
+      <div class="hp" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+      <p class="fmsg" id="fmsg" role="status" aria-live="polite"></p>
+      <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Book my free strategy call</button></div>
+    </form>
+  </div>
+</section>
+` });
+
+pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `
+<div class="wrap nf">
+  <span class="kicker">404</span>
+  <h1>This page doesn't exist.</h1>
+  <p>The link may be old, or the address mistyped. These might help:</p>
+  <div class="ctas"><a class="btn pri" href="/">Go to the home page</a><a class="btn" href="/contact">Contact us</a></div>
+</div>
+` });
+
+for (const [file, html] of Object.entries(pages)) writeFileSync(here(`../public/${file}`), html);
+console.log("Built", Object.keys(pages).join(", "));
