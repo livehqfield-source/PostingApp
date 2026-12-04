@@ -143,7 +143,7 @@ function grid() {
 function welcome() {
   return `<div class="welcome"><h2>Start with your first brand</h2><p class="sub" style="margin-bottom:16px">A brand is a business or client you post for. Each one gets its own accounts, calendar and approvals. Add as many as you like.</p>
   <form class="row" id="firstbrand"><input type="text" id="fbn" placeholder="e.g. Harbor Coffee Co." aria-label="Brand name" maxlength="80" style="flex:1;min-width:14em"><button class="btn pri" type="submit">Add brand</button></form>
-  ${ME && ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? `<p class="note" style="margin-top:14px">Or <a href="/api/oauth/youtube/start?brand=new" style="color:inherit;font-weight:600">add a YouTube channel</a> and LiveHQ creates the client for you.</p>` : ''}
+  ${ME && ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? `<p class="note" style="margin-top:14px">Or <a href="/api/oauth/youtube/start?brand=new" style="color:inherit;font-weight:600">add a YouTube channel</a> and HQ Live creates the client for you.</p>` : ''}
   <p class="note" style="margin-top:16px">Want to look around first? <button class="link" data-act="demo">Load sample data</button> with two sample brands, a month of posts and analytics. You can remove it any time in Settings.</p></div>`;
 }
 async function vCal() {
@@ -218,7 +218,7 @@ function importedDrawer(d) {
   <p class="note" style="margin-top:0">${esc(B(d.brandId).name)} · ${d.status === 'scheduled' ? 'Goes public' : 'Published'} ${esc(fmtWhen(d.scheduledAt))}</p>
   ${t && t.status === 'published' ? `<p class="note">${t.likes} likes · ${t.replies} comments</p>` : ''}
   <div class="row" style="margin-top:14px">${vid ? `<a class="btn pri" href="https://youtu.be/${esc(vid)}" target="_blank" rel="noopener">Watch</a><a class="btn" href="https://studio.youtube.com/video/${esc(vid)}/edit" target="_blank" rel="noopener">Edit in YouTube Studio</a>` : ''}</div>
-  <p class="note">This video was scheduled or published in YouTube Studio. Change it there and LiveHQ picks up the changes within 15 minutes.</p>
+  <p class="note">This video was scheduled or published in YouTube Studio. Change it there and HQ Live picks up the changes within 15 minutes.</p>
   ${d.text.includes('\n\n') ? `<div class="prev"><div class="pbody">${esc(d.text.slice(d.text.indexOf('\n\n') + 2))}</div></div>` : ''}`;
 }
 /** A post made directly on Facebook, Instagram, Threads or TikTok: read-only here. */
@@ -231,7 +231,7 @@ function remoteDrawer(d) {
   ${t && t.status === 'published' ? `<p class="note">${t.likes} likes · ${t.replies} comments${t.reposts ? ` · ${t.reposts} shares` : ''}</p>` : ''}
   <div class="prev"><div class="pbody">${esc(d.text)}</div></div>
   <div class="row" style="margin-top:14px">${r.url ? `<a class="btn pri" href="${esc(r.url)}" target="_blank" rel="noopener">Open on ${esc(name)}</a>` : ''}</div>
-  <p class="note">This was posted directly on ${esc(name)}. Change it there and LiveHQ picks up the changes.</p>`;
+  <p class="note">This was posted directly on ${esc(name)}. Change it there and HQ Live picks up the changes.</p>`;
 }
 function drawer() {
   if (ui.d && ui.d.source) return importedDrawer(ui.d);
@@ -308,7 +308,7 @@ async function saveD(status) {
   if (ui.video && d.platforms.includes('yt')) { await uploadVideo(saved.id, ui.video, d.youtubeTitle); ui.video = null; saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved); }
   return saved;
 }
-/* Sends the video to YouTube in 8 MB pieces through LiveHQ, retrying a piece up to 3 times. */
+/* Sends the video to YouTube in 8 MB pieces through HQ Live, retrying a piece up to 3 times. */
 async function uploadVideo(postId, file, title) {
   await api('POST', `/api/posts/${postId}/youtube/upload`, { size: file.size, type: file.type || 'video/mp4', ...(title ? { title } : {}) });
   const CH = 8 * 1024 * 1024; let off = 0, tries = 0;

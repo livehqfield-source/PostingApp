@@ -2,10 +2,10 @@
 /* VOICE work: a shipped social scheduler, calm, dense, fast
    IDEA a broadcast control room: one board of everything going out, red alarms where a human is needed
    PICTURE the live week board (drag to reschedule); analytics as a solid climbing reach mass
-   COLOUR white canvas, steel #d5dbe0 sidebar, black ink, alarm red #e8251a for approvals and AI picks; night #16191c
+   COLOUR HQ Live brand: white canvas, lilac #EFE7FD sidebar, black ink, purple #7C3AED for approvals and AI picks, green #3DDC84 highlights; night #0E0B14
    TYPE Inter Tight 600/700 + Inter
    LAYOUT steel sidebar + full board on laptop; on phone the sidebar is a top strip and days stack as rows */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--side:light-dark(#d5dbe0,#16191c);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5860,#9aa3ab);--line:light-dark(#dde2e6,#2a3035);--card:light-dark(#f3f5f6,#1a1e22);--red:#e8251a;--redbg:light-dark(#fde9e7,#3a1614);--redink:light-dark(#b8170e,#ff8a80)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0E0B14);--side:light-dark(#EFE7FD,#16121d);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5860,#9aa3ab);--line:light-dark(#dde2e6,#2a3035);--card:light-dark(#f3f5f6,#1a1e22);--red:#7C3AED;--redbg:light-dark(#EFE7FD,#2a1a4a);--redink:light-dark(#6D28D9,#c4a5ff);--grn:#3DDC84}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
