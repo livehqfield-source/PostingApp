@@ -383,7 +383,7 @@ export const tiktokProvider: Provider = {
   authUrl(state, redirectUri) {
     return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
       client_key: env("TIKTOK_CLIENT_KEY"), redirect_uri: redirectUri, response_type: "code", state,
-      scope: "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload",
+      scope: "user.info.basic,user.info.profile,user.info.stats,video.list",
     });
   },
   async finish(code, redirectUri) {

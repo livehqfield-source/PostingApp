@@ -57,8 +57,8 @@ export const GUIDES: Record<string, Guide> = {
     steps: [
       "Go to developers.tiktok.com and log in. Open Manage apps, then Connect an app. Name it LiveHQ.",
       "Fill in the app details: an icon, a category, a short description. For the Terms of Service link use {SITE}/terms.html and for the Privacy Policy link {SITE}/privacy.html (no full stop at the end). Platforms: tick Web only. If TikTok asks you to verify the URLs, pick URL prefix, enter {SITE}/ and send Claude the name and text of the file TikTok gives you.",
-      "Under Products, add Login Kit and Content Posting API. In Login Kit, add this as the Web Redirect URI: {REDIRECT}",
-      "Under Scopes, tick: user.info.basic, user.info.profile, user.info.stats, video.list, video.upload.",
+      "Under Products, add Login Kit. In Login Kit, add this as the Web Redirect URI: {REDIRECT}",
+      "Under Scopes, tick: user.info.basic, user.info.profile, user.info.stats, video.list.",
       "At the top, switch to Sandbox and add Target users: your TikTok account and each client's. Sandbox works straight away, before TikTok reviews the app. (Later you can Submit for review.)",
       "Copy the Client key and Client secret (the Sandbox ones while you're in Sandbox).",
       RENDER(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]),
