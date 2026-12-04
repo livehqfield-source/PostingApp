@@ -441,30 +441,23 @@ async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
   const one = ui.brand !== 'all' && BRANDS.some(b => b.id === ui.brand) ? B(ui.brand) : null, ytLive = live.some(p => p.id === 'yt');
-  if (one) return `<div class="head"><div><h1>${esc(one.name)}'s connections</h1><p class="sub">Everything connected for ${esc(one.name)}. Add more of their accounts below.</p></div>
-  <div class="row">${ytLive ? `<a class="btn pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(one.id)}">+ Add a YouTube channel to ${esc(one.name)}</a>` : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}</div></div>
-  ${brandConn(one, live, true)}
-  <section class="sec"><h2>More networks for ${esc(one.name)}</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Coming soon</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
-  <p class="note">You can already plan posts for these networks. Once LiveHQ is approved for a network, you'll connect it here.</p></section>`;
-  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div><div class="row">${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a YouTube channel</a>' : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}</div></div>
-  ${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<p class="note" style="margin:-6px 0 14px">Add each client\'s channel: pick it on Google\'s screen and LiveHQ creates the client, connects it and brings in its videos. If your channels share one Google login, Google lists them so you can choose.</p>' : ''}
-  ${BRANDS.length ? BRANDS.map(b => brandConn(b, live)).join('') : welcome()}
-  <section class="sec"><h2>Coming next</h2><div class="conn">${wait.map(p => `<div class="cc"><div class="h">${badge(p.id)}${esc(p.name)}<span class="tag">Needs approval</span></div><p>${esc(p.note)}</p></div>`).join('')}</div>
-  <p class="note">You can already plan and approve posts for these networks. They're skipped at publish time until connected.</p></section>`;
+  const sync = hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : '';
+  if (one) return `<div class="head"><div><h1>${esc(one.name)}'s connections</h1><p class="sub">Everything connected for ${esc(one.name)}. Add more of their accounts below.</p></div><div class="row">${sync}</div></div>
+  ${brandConn(one, live, wait)}`;
+  return `<div class="head"><div><h1>All clients' connections</h1><p class="sub">${BRANDS.length} client${BRANDS.length === 1 ? '' : 's'} · each client's accounts, and what you can add for them</p></div>
+  <div class="row">${ytLive ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a new client from YouTube</a>' : ''}${sync}</div></div>
+  ${BRANDS.length ? BRANDS.map(b => brandConn(b, live, wait)).join('') : welcome()}`;
 }
-/** One client's connected accounts, plus cards to connect the networks that work today. */
-function brandConn(b, live, only) {
-    const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
-    return `<section class="sec">${only ? '' : `<h2 class="row">${sw(b.color)}<button class="link bh" data-act="brand" data-id="${esc(b.id)}" title="Show only ${esc(b.name)}">${esc(b.name)}</button></h2>`}<div class="conn">
-    ${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
-    ${live.filter(p => p.connect === 'oauth' && !acc.some(a => a.platform === p.id && !a.demo)).map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
-      <p>${esc(p.note)}</p><div><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">Sign in with Google</a></div></div>`).join('')}
-    ${live.filter(p => p.connect !== 'oauth').map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
-      <input type="text" name="handle" placeholder="yourname.bsky.social" aria-label="${esc(p.name)} handle" autocomplete="off" required>
-      <input type="password" name="secret" placeholder="App password" aria-label="App password" autocomplete="off" required style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;background:var(--bg)">
-      <p>Create an app password in Bluesky under Settings, Privacy and security, App passwords. Never use your main password. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:inherit">Open Bluesky settings</a></p>
-      <div><button class="btn pri sm" type="submit">Connect</button></div></form>`).join('')}
-    ${!acc.length && !live.length ? '<p class="note">Nothing connected yet.</p>' : ''}</div></section>`;
+/** One client's box: what's connected, a button to add another channel, and the networks still to come. */
+function brandConn(b, live, wait) {
+  const acc = ACCOUNTS.filter(a => a.brand_id === b.id), ytLive = live.some(p => p.id === 'yt');
+  const hasYt = acc.some(a => a.platform === 'yt' && !a.demo);
+  return `<section class="cpg cbox" style="--cc:${esc(b.color)}">
+  <div class="cph">${sw(b.color)}<div><h2><button class="link bh" data-act="brand" data-id="${esc(b.id)}" title="Show only ${esc(b.name)}">${esc(b.name)}</button></h2><span>${acc.length ? `${acc.length} account${acc.length === 1 ? '' : 's'} connected` : 'Nothing connected yet'}</span></div>
+    ${ytLive ? `<a class="btn sm${hasYt ? '' : ' pri'}" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">${badge('yt')} ${hasYt ? 'Add another channel' : 'Connect YouTube'}</a>` : ''}</div>
+  ${acc.length ? `<div class="conn">${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}</div>` : ''}
+  ${wait.length ? `<div class="more-net"><span>Coming soon for ${esc(b.name)}:</span>${wait.map(p => `<span class="mn" title="${esc(p.note)}">${badge(p.id)}${esc(p.name)}</span>`).join('')}</div>` : ''}
+  </section>`;
 }
 
 /* ---------- Settings ---------- */
