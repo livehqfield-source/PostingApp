@@ -23,7 +23,7 @@ export async function publishPost(post: PostRow): Promise<string> {
     else if (acct.demo || !acct.secret_enc) error = "This is a sample account and can't publish.";
     else {
       try {
-        const r = await info.adapter.publish(acct.handle, decrypt(acct.secret_enc), post.text);
+        const r = await info.adapter.publish(acct.handle, decrypt(acct.secret_enc), post.text, post);
         status = "published"; externalId = r.externalId; url = r.url;
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);

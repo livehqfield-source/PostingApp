@@ -19,13 +19,22 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 
 ## Platforms
 
+### YouTube setup
+1. In [Google Cloud](https://console.cloud.google.com), create a project and enable **YouTube Data API v3**.
+2. Set up the OAuth consent screen (External), then **Publish** the app. In testing mode Google signs you out every 7 days.
+3. Create an **OAuth client ID** of type **Web application**, with the authorized redirect URI `https://<your address>/api/oauth/youtube/callback`.
+4. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the app's environment.
+5. In LiveHQ, go to **Connections** and click **Sign in with Google** under each brand, once per channel.
+
+Videos upload as private when you save a post, and go public when the post publishes, so approvals still apply. Google keeps videos from new API projects private until the project passes the [YouTube API audit](https://support.google.com/youtube/contact/yt_api_form). Until then, make each video public in YouTube Studio.
+
 | Platform | Status |
 |---|---|
 | Bluesky | Live: connect and publish |
 | Instagram, Facebook, Threads | Needs Meta business verification and app review |
 | TikTok | Needs the Content Posting API audit |
 | LinkedIn | Needs LinkedIn developer app approval |
-| YouTube | Needs a Google Cloud project and OAuth verification |
+| YouTube | Live once Google keys are added: sign in with Google, upload videos, publish on schedule |
 | X | Needs a paid X API plan |
 | Pinterest | Needs Pinterest API access approval |
 

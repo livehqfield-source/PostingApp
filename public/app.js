@@ -82,6 +82,11 @@ async function boot() {
   try { await loadBase(); } catch { return; }
   $('#auth').hidden = true; $('#app').hidden = false;
   route();
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('connected') || qs.has('error')) {
+    toast(qs.has('connected') ? 'Connected ' + qs.get('connected') : qs.get('error'));
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
 }
 
 /* ---------- Shell ---------- */
@@ -139,14 +144,15 @@ async function vCal() {
 }
 
 /* ---------- Post editor ---------- */
-function openD(p) { ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
-function closeD() { ui.d = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
+function openD(p) { ui.video = null; ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
+function closeD() { ui.d = null; ui.video = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
 function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['bs'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
 function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
 function syncD() {
   const d = ui.d; if (!d || !$('#dtext')) return;
   d.text = $('#dtext').value; d.date = $('#ddate').value || d.date; d.time = $('#dtime').value || d.time;
   if ($('#dbrand')) d.brandId = $('#dbrand').value;
+  if ($('#dyt')) d.youtubeTitle = $('#dyt').value;
 }
 function countLine(d) {
   const n = [...d.text].length, over = d.platforms.filter(k => PL[k] && n > PL[k].limit), lim = d.platforms.length ? Math.min(...d.platforms.map(k => PL[k]?.limit || 1e5)) : 0;
@@ -165,6 +171,7 @@ function drawer() {
   ${!lock && missing.length ? `<p class="note">Not connected for ${esc(br.name)}: ${missing.map(k => esc(PL[k].name)).join(', ')}. These will be skipped when it publishes. <a href="#connections" data-act="close" style="color:inherit">Connections</a></p>` : ''}
   <label class="f" for="dtext">Post</label><textarea id="dtext" rows="7"${lock ? ' readonly' : ''} maxlength="63206">${esc(d.text)}</textarea>
   <div class="${cl.cls}" id="dcnt">${esc(cl.txt)}</div>
+  ${d.platforms.includes('yt') ? ytBlock(d, lock) : ''}
   <div class="g2"><div><label class="f" for="ddate">Date</label><input type="date" id="ddate" value="${d.date}"${lock ? ' disabled' : ''} style="width:100%"></div><div><label class="f" for="dtime">Time</label><input type="time" id="dtime" value="${d.time}"${lock ? ' disabled' : ''} style="width:100%"></div></div>
   <div class="row" style="margin-top:18px">${lock ? `<button class="btn" data-act="ddup">Duplicate as new</button>` : `
     <button class="btn pri" data-act="dsave" data-s="scheduled">${d.status === 'failed' ? 'Reschedule' : 'Schedule'}</button>
@@ -177,13 +184,38 @@ function drawer() {
   <div class="prev"><div class="ph"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(fmtD(parseYmd(d.date)))}, ${fmtT(d.time)}</div></div></div>
   <div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
 }
-const bodyOf = (d, status) => ({ brandId: d.brandId, text: d.text, platforms: d.platforms, scheduledAt: new Date(d.date + 'T' + d.time).toISOString(), status });
+function ytBlock(d, lock) {
+  const v = d.youtube || {}, file = ui.video;
+  const state = file ? `Ready to upload: ${esc(file.name)} (${(file.size / 1048576).toFixed(1)} MB). It uploads when you save.`
+    : v.videoId ? `Video uploaded to YouTube as private. It goes public when this post publishes.`
+    : v.uploading ? 'An earlier upload didn\'t finish. Choose the video again.' : 'No video yet. YouTube needs a video.';
+  return `<div class="ytb"><label class="f" for="dyt">YouTube title</label><input type="text" id="dyt" maxlength="100" value="${esc(d.youtubeTitle ?? v.title ?? '')}" placeholder="Uses the first line of the post if empty"${lock ? ' disabled' : ''} style="width:100%">
+  ${lock ? '' : `<label class="f" for="dvid">YouTube video</label><input type="file" id="dvid" accept="video/*">`}
+  <p class="note" id="dvidn">${state}</p></div>`;
+}
+const bodyOf = (d, status) => ({ brandId: d.brandId, text: d.text, platforms: d.platforms, scheduledAt: new Date(d.date + 'T' + d.time).toISOString(), status, ...(d.platforms.includes('yt') && d.youtubeTitle !== undefined ? { youtubeTitle: d.youtubeTitle } : {}) });
 async function saveD(status) {
   syncD(); const d = ui.d;
   if (!d.brandId) throw new Error('Add a brand first.');
-  const saved = d.id ? await api('PATCH', '/api/posts/' + d.id, bodyOf(d, status)) : await api('POST', '/api/posts', bodyOf(d, status));
+  let saved = d.id ? await api('PATCH', '/api/posts/' + d.id, bodyOf(d, status)) : await api('POST', '/api/posts', bodyOf(d, status));
   ui.d = fromPost(saved);
+  if (ui.video && d.platforms.includes('yt')) { await uploadVideo(saved.id, ui.video, d.youtubeTitle); ui.video = null; saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved); }
   return saved;
+}
+/* Sends the video to YouTube in 8 MB pieces through LiveHQ, retrying a piece up to 3 times. */
+async function uploadVideo(postId, file, title) {
+  await api('POST', `/api/posts/${postId}/youtube/upload`, { size: file.size, type: file.type || 'video/mp4', ...(title ? { title } : {}) });
+  const CH = 8 * 1024 * 1024; let off = 0, tries = 0;
+  while (off < file.size) {
+    toast(`Uploading video to YouTube… ${Math.floor(off / file.size * 100)}%`);
+    try {
+      const r = await fetch(`/api/posts/${postId}/youtube/chunk`, { method: 'PUT', credentials: 'same-origin', headers: { 'x-livehq-upload': '1', 'x-offset': String(off), 'content-type': 'application/octet-stream' }, body: file.slice(off, off + CH) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Upload failed (' + r.status + ')');
+      if (j.videoId) { toast('Video uploaded to YouTube (private until the post publishes)'); return j.videoId; }
+      off = j.received; tries = 0;
+    } catch (e) { if (++tries >= 3) throw new Error('Video upload stopped: ' + e.message); await new Promise(r => setTimeout(r, 2000 * tries)); }
+  }
 }
 
 /* ---------- AI composer ---------- */
@@ -291,12 +323,14 @@ async function vAppr() {
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
-  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">Bluesky works today. The other networks need their own API approval before LiveHQ can post there.</p></div></div>
+  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div></div>
   ${BRANDS.length ? BRANDS.map(b => {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
     return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
-    ${acc.map(a => `<div class="cc"><div class="h">${badge(a.platform)}@${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
-    ${live.map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
+    ${acc.map(a => `<div class="cc"><div class="h">${badge(a.platform)}${a.platform === 'bs' ? '@' : ''}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}
+    ${live.filter(p => p.connect === 'oauth').map(p => `<div class="cc"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
+      <p>${esc(p.note)}</p><div><a class="btn pri sm" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">Sign in with Google</a></div></div>`).join('')}
+    ${live.filter(p => p.connect !== 'oauth').map(p => `<form class="cc" data-connect="${esc(b.id)}" data-p="${esc(p.id)}"><div class="h">${badge(p.id)}Connect ${esc(p.name)}</div>
       <input type="text" name="handle" placeholder="yourname.bsky.social" aria-label="${esc(p.name)} handle" autocomplete="off" required>
       <input type="password" name="secret" placeholder="App password" aria-label="App password" autocomplete="off" required style="font-size:16px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;background:var(--bg)">
       <p>Create an app password in Bluesky under Settings, Privacy and security, App passwords. Never use your main password. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:inherit">Open Bluesky settings</a></p>
@@ -360,7 +394,7 @@ const handlers = {
   async dsend() { const s = await saveD(ui.d.status === 'changes' ? 'changes' : 'draft'); const r = await api('POST', `/api/posts/${s.id}/request-approval`, {}); ui.links[s.id] = r.url; ui.d.status = 'approval'; drawer(); render(); refreshApprovalCount(); toast('Approval link ready. Copy it and send it to your client.'); },
   async dapprove() { const s = await saveD(ui.d.status); await api('POST', `/api/posts/${s.id}/approve`, {}); closeD(); render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async dpub() { const s = await saveD(ui.d.status === 'draft' ? 'scheduled' : ui.d.status); toast('Publishing…'); const r = await api('POST', `/api/posts/${s.id}/publish-now`, {}); ui.d = fromPost(r); drawer(); render(); toast(r.status === 'published' ? 'Published' : r.status === 'partial' ? 'Published to some platforms. See the details.' : 'Couldn\'t publish. See the details.'); },
-  ddup() { syncD(); const d = ui.d, date = d.date < ymd(new Date()) ? ymd(add(new Date(), 1)) : d.date; openD({ ...d, id: null, status: 'draft', note: '', targets: [], demo: false, date }); toast('Copy ready to edit'); },
+  ddup() { syncD(); const d = ui.d, date = d.date < ymd(new Date()) ? ymd(add(new Date(), 1)) : d.date; openD({ ...d, id: null, status: 'draft', note: '', targets: [], demo: false, youtube: null, date }); toast('Copy ready to edit'); },
   async ddel() {
     const d = ui.d; await api('DELETE', '/api/posts/' + d.id); closeD(); render();
     toast('Post deleted', async () => { try { await api('POST', '/api/posts', bodyOf(d, d.status === 'scheduled' ? 'scheduled' : 'draft')); render(); } catch (e) { fail(e); } });
@@ -413,6 +447,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'tone') ui.c.tone = t.value;
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
+  if (t.id === 'dvid' && ui.d) { ui.video = t.files[0] || null; const n = $('#dvidn'); if (n && ui.video) n.textContent = `Ready to upload: ${ui.video.name} (${(ui.video.size / 1048576).toFixed(1)} MB). It uploads when you save.`; }
   if (t.id === 'aitog') { try { await api('PATCH', '/api/settings', { aiEnabled: t.checked }); ME.workspace.aiEnabled = t.checked; side(); toast(t.checked ? 'AI features on' : 'AI features off. Everything else works the same.'); } catch (err) { t.checked = !t.checked; fail(err); } }
 });
 document.addEventListener('submit', async e => {

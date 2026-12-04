@@ -187,3 +187,5 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .linkbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .linkbox .url{min-width:0}
 [hidden]{display:none!important}
+.ytb{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.ytb input[type=file]{font-size:14px;max-width:100%}

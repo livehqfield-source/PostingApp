@@ -68,6 +68,8 @@ export const ready: Promise<void> = (async () => {
   if (!REMOTE && LOCAL !== ":memory:") await db.execute("PRAGMA journal_mode = WAL");
   await db.execute("PRAGMA foreign_keys = ON");
   await db.executeMultiple(SCHEMA);
+  // Columns added after the first release.
+  try { await db.execute("ALTER TABLE posts ADD COLUMN media TEXT"); } catch { /* already there */ }
 })();
 
 export const now = () => new Date().toISOString();
@@ -104,6 +106,8 @@ export interface PostRow {
   id: string; workspace_id: string; brand_id: string; text: string; platforms: string;
   scheduled_at: string; status: string; note: string; demo: number; published_at: string | null;
   created_at: string; updated_at: string;
+  /** JSON, e.g. {"youtube":{"videoId":"…","title":"…"}} */
+  media: string | null;
 }
 export interface AccountRow {
   id: string; workspace_id: string; brand_id: string; platform: string; handle: string;

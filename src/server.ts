@@ -5,7 +5,9 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
-import { PLATFORMS, PLATFORM_IDS, platform } from "./platforms/index.js";
+import { PLATFORM_IDS, platform, platformList } from "./platforms/index.js";
+import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
+import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { publishPost, startScheduler, tick } from "./scheduler.js";
@@ -37,7 +39,8 @@ app.use("*", async (c, next) => {
 
 // CSRF guard: state-changing API calls must be JSON, which a cross-site form can't send.
 app.use("/api/*", async (c, next) => {
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && !(c.req.header("content-type") ?? "").includes("application/json"))
+  // Video pieces aren't JSON; they carry a custom header instead, which a cross-site form can't set either.
+  if (c.req.method !== "GET" && c.req.method !== "HEAD" && !(c.req.header("content-type") ?? "").includes("application/json") && c.req.header("x-livehq-upload") !== "1")
     throw new HttpError(400, "Send JSON.");
   await next();
 });
@@ -110,7 +113,7 @@ app.get("/api/me", async (c) => {
     user: { name: u.name, email: u.email },
     workspace: { name: w.name, aiEnabled: !!w.ai_enabled },
     ai: { claude: claudeConfigured() },
-    platforms: PLATFORMS.map(({ adapter, ...p }) => p),
+    platforms: platformList().map(({ adapter, ...p }) => p),
   });
 });
 app.patch("/api/settings", async (c) => {
@@ -156,6 +159,7 @@ app.post("/api/accounts", async (c) => {
   await brandOf(c, b.brandId);
   const info = platform(b.platform)!;
   if (!info.adapter) throw new HttpError(400, `${info.name} can't be connected yet. ${info.note}`);
+  if (info.connect === "oauth") throw new HttpError(400, `Connect ${info.name} with the Sign in button on the Connections page.`);
   let handle: string;
   try { ({ handle } = await info.adapter.connect(b.handle, b.secret)); }
   catch { throw new HttpError(400, `${info.name} didn't accept those details. Check the handle and use an app password, not your main password.`); }
@@ -171,11 +175,46 @@ app.delete("/api/accounts/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+/* ---------------- YouTube sign-in ---------------- */
+const siteUrl = (c: Context) => BASE_URL || new URL(c.req.url).origin;
+const ytRedirect = (c: Context) => siteUrl(c) + "/api/oauth/youtube/callback";
+app.get("/api/oauth/youtube/start", async (c) => {
+  if (!youtubeConfigured()) return c.redirect("/?error=" + encodeURIComponent("YouTube isn't switched on yet: add the Google keys first.") + "#connections");
+  const b = await brandOf(c, c.req.query("brand") ?? "");
+  const state = newToken();
+  setCookie(c, "lhq_yt", state + "." + b.id, { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/api/oauth/", maxAge: 600 });
+  return c.redirect(authUrl(state, ytRedirect(c)));
+});
+app.get("/api/oauth/youtube/callback", async (c) => {
+  const back = (q: string) => c.redirect("/?" + q + "#connections");
+  const [state, brandId] = (getCookie(c, "lhq_yt") ?? "").split(".");
+  deleteCookie(c, "lhq_yt", { path: "/api/oauth/" });
+  if (c.req.query("error")) return back("error=" + encodeURIComponent("YouTube wasn't connected: you cancelled on Google's page."));
+  if (!state || state !== c.req.query("state") || !brandId) return back("error=" + encodeURIComponent("That sign-in link expired. Try connecting YouTube again."));
+  try {
+    const b = await brandOf(c, brandId);
+    const ch = await finishAuth(c.req.query("code") ?? "", ytRedirect(c));
+    const secret = encrypt(JSON.stringify({ refreshToken: ch.refreshToken, channelId: ch.channelId }));
+    const existing = await all<{ id: string; secret_enc: string | null }>("SELECT id, secret_enc FROM accounts WHERE brand_id=? AND platform='yt' AND demo=0", b.id);
+    const same = existing.find((a) => { try { return a.secret_enc && parseSecret(decrypt(a.secret_enc)).channelId === ch.channelId; } catch { return false; } });
+    if (same) await run("UPDATE accounts SET handle=?, secret_enc=?, status='ok', last_error=NULL WHERE id=?", ch.title, secret, same.id);
+    else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, created_at) VALUES (?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, now());
+    await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
+    return back("connected=" + encodeURIComponent("YouTube: " + ch.title));
+  } catch (e) {
+    return back("error=" + encodeURIComponent(e instanceof Error ? e.message : "YouTube connection failed."));
+  }
+});
+
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
+interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number } }
+const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets };
+  const media = mediaOf(p);
+  const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId } : null;
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
@@ -186,6 +225,7 @@ const PostBody = z.object({
   brandId: z.string(), text: z.string().trim().min(1, "Write something first").max(63206),
   platforms: z.array(z.enum(PLATFORM_IDS as [string, ...string[]])).min(1, "Pick at least one platform"),
   scheduledAt: z.string().datetime({ offset: true }), status: z.enum(STATUSES).default("scheduled"),
+  youtubeTitle: z.string().trim().max(100).optional(),
 });
 const shorten = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
 
@@ -199,8 +239,9 @@ app.post("/api/posts", async (c) => {
   const b = PostBody.parse(await c.req.json());
   await brandOf(c, b.brandId);
   const id = newId("po"), t = now();
-  await run("INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    id, ws(c), b.brandId, b.text, JSON.stringify(b.platforms), new Date(b.scheduledAt).toISOString(), b.status, t, t);
+  await run("INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, media, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    id, ws(c), b.brandId, b.text, JSON.stringify(b.platforms), new Date(b.scheduledAt).toISOString(), b.status,
+    b.youtubeTitle !== undefined ? JSON.stringify({ youtube: { title: b.youtubeTitle } }) : null, t, t);
   return c.json(await postJson(await postOf(c, id)));
 });
 app.patch("/api/posts/:id", async (c) => {
@@ -208,6 +249,10 @@ app.patch("/api/posts/:id", async (c) => {
   if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out. Duplicate it to post again.");
   const b = PostBody.partial().parse(await c.req.json());
   if (b.brandId) await brandOf(c, b.brandId);
+  if (b.youtubeTitle !== undefined) {
+    const m = mediaOf(p); m.youtube = { ...m.youtube, title: b.youtubeTitle };
+    await run("UPDATE posts SET media=? WHERE id=?", JSON.stringify(m), p.id);
+  }
   await run("UPDATE posts SET brand_id=?, text=?, platforms=?, scheduled_at=?, status=?, note=CASE WHEN ?='changes' THEN note ELSE '' END, updated_at=? WHERE id=?",
     b.brandId ?? p.brand_id, b.text ?? p.text, b.platforms ? JSON.stringify(b.platforms) : p.platforms,
     b.scheduledAt ? new Date(b.scheduledAt).toISOString() : p.scheduled_at, b.status ?? (p.status === "failed" ? "scheduled" : p.status), b.status ?? p.status, now(), p.id);
@@ -225,6 +270,46 @@ app.post("/api/posts/:id/publish-now", async (c) => {
   await run("UPDATE posts SET status='scheduled' WHERE id=?", p.id);
   await publishPost({ ...p, status: "scheduled" });
   return c.json(await postJson(await postOf(c, p.id)));
+});
+
+/* ---------------- YouTube video upload ---------------- */
+// The browser sends the video in pieces; each piece is passed straight on to YouTube.
+// The video is uploaded as private and only made public when the post publishes.
+async function ytAccountFor(p: PostRow) {
+  const a = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='yt' AND status='ok' AND demo=0 ORDER BY created_at LIMIT 1", p.brand_id);
+  if (!a?.secret_enc) throw new HttpError(400, "Connect a YouTube channel for this brand first (Connections page).");
+  return a;
+}
+app.post("/api/posts/:id/youtube/upload", async (c) => {
+  const p = await postOf(c, c.req.param("id"));
+  if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out.");
+  const b = z.object({ size: z.number().int().positive().max(256 * 1024 ** 3), type: z.string().max(100).default("video/*"), title: z.string().max(100).optional() }).parse(await c.req.json());
+  const a = await ytAccountFor(p);
+  const m = mediaOf(p);
+  const title = videoTitle(b.title ?? m.youtube?.title, p.text);
+  let uploadUrl: string;
+  try { uploadUrl = await startUpload(parseSecret(decrypt(a.secret_enc!)), { title, description: p.text, size: b.size, type: b.type }); }
+  catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "YouTube didn't accept the upload."); }
+  m.youtube = { title, uploadUrl, size: b.size };
+  await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+  return c.json({ ok: true });
+});
+app.put("/api/posts/:id/youtube/chunk", async (c) => {
+  const p = await postOf(c, c.req.param("id"));
+  const m = mediaOf(p);
+  if (!m.youtube?.uploadUrl || !m.youtube.size) throw new HttpError(409, "Start the upload again.");
+  const offset = Number(c.req.header("x-offset"));
+  if (!Number.isInteger(offset) || offset < 0) throw new HttpError(400, "Bad upload position.");
+  const bytes = await c.req.arrayBuffer();
+  let r: { received: number; videoId?: string };
+  try { r = await sendChunk(m.youtube.uploadUrl, bytes, offset, m.youtube.size); }
+  catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "YouTube upload failed."); }
+  if (r.videoId) {
+    m.youtube = { title: m.youtube.title, videoId: r.videoId };
+    await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+    await logActivity(ws(c), `Uploaded a video to YouTube for "${shorten(p.text)}" (private until it publishes)`);
+  }
+  return c.json(r);
 });
 
 /* ---------------- Approvals ---------------- */
