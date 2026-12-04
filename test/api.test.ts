@@ -229,3 +229,34 @@ test("only the owner gets in: sign-ups close once an account exists, and the pas
   assert.equal((await other("POST", "/api/auth/login", { email: "pat@example.com", password: "first password" })).status, 401);
   assert.equal((await other("POST", "/api/auth/login", { email: "pat@example.com", password: "second password" })).status, 200);
 });
+
+test("each website enquiry is emailed to the owner when alerts are switched on", async () => {
+  const owner = client(), pub = client();
+  await owner("POST", "/api/auth/login", { email: "ana@example.com", password: "correct horse" });
+  assert.equal((await owner("GET", "/api/leads/alerts")).json.on, false);
+  const sent: any[] = [], realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (String(url) === "https://api.resend.com/emails") { sent.push({ auth: init.headers.authorization, ...JSON.parse(init.body) }); return new Response(JSON.stringify({ id: "em_1" }), { status: 200 }); }
+    return realFetch(url, init);
+  }) as typeof fetch;
+  process.env.RESEND_API_KEY = "re_test";
+  try {
+    const al = (await owner("GET", "/api/leads/alerts")).json;
+    assert.equal(al.on, true);
+    assert.equal(al.to, "ana@example.com");
+    assert.equal((await pub("POST", "/api/leads", { name: "Zoe <b>", business: "Zoe's Bakery", email: "zoe@example.com", phone: "067 000 0000", services: ["Website design"], message: "Need a site" })).status, 200);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].to, ["ana@example.com"]);
+    assert.equal(sent[0].reply_to, "zoe@example.com");
+    assert.equal(sent[0].auth, "Bearer re_test");
+    assert.match(sent[0].subject, /New enquiry: Zoe <b> \(Zoe's Bakery\)/);
+    assert.match(sent[0].html, /Zoe &lt;b&gt;/);
+    assert.match(sent[0].html, /wa\.me\/27670000000/);
+    process.env.LEADS_EMAIL = "alerts@example.com";
+    const t = await owner("POST", "/api/leads/alerts/test", {});
+    assert.equal(t.status, 200);
+    assert.deepEqual(sent[1].to, ["alerts@example.com"]);
+  } finally { globalThis.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.LEADS_EMAIL; }
+  assert.equal((await owner("POST", "/api/leads/alerts/test", {})).status, 400);
+});

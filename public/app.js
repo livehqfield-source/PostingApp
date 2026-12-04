@@ -380,10 +380,13 @@ async function vAna() {
 /* ---------- Leads: enquiries from the website ---------- */
 const LEAD_ST = { new: 'New', contacted: 'Contacted', won: 'Won', lost: 'Lost' };
 async function vLeads() {
-  const ls = await api('GET', '/api/leads');
+  const [ls, al] = await Promise.all([api('GET', '/api/leads'), api('GET', '/api/leads/alerts')]);
   leadCount = ls.filter(l => l.status === 'new').length;
   const wa = p => { const d = (p || '').replace(/[^0-9]/g, '').replace(/^0/, '27'); return d.length >= 9 ? 'https://wa.me/' + d : null; };
   return `<div class="head"><div><h1>${leadCount ? `${leadCount} new enquir${leadCount === 1 ? 'y' : 'ies'}` : 'Leads'}</h1><p class="sub">People who filled in the form on your website. Newest first.</p></div><div class="row"><a class="btn" href="/" target="_blank" rel="noopener">Open the website</a></div></div>
+  <div class="alertbar ${al.on ? 'on' : ''}">${al.on
+    ? `<span><b>Email alerts are on.</b> Each new enquiry is emailed to ${esc(al.to || 'you')}.</span><button class="btn sm" data-act="alerttest">Send a test email</button>`
+    : `<span><b>Email alerts are off.</b> Add RESEND_API_KEY in Render to get an email for every new enquiry.</span>`}</div>
   ${ls.length ? `<div class="leads">${ls.map(l => `<article class="lead${l.status === 'new' ? ' new' : ''}">
     <div class="lh"><div><h3>${esc(l.name)}${l.business ? ` <span>· ${esc(l.business)}</span>` : ''}</h3><p class="note" style="margin:2px 0 0">${esc(ago(l.created_at))}${l.services ? ' · ' + esc(l.services) : ''}</p></div>
       <label class="sr" for="ls-${esc(l.id)}">Status</label><select id="ls-${esc(l.id)}" class="lst" data-id="${esc(l.id)}">${Object.entries(LEAD_ST).map(([k, v]) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -654,6 +657,12 @@ const handlers = {
   async disconnect(el) { await api('DELETE', '/api/accounts/' + el.dataset.id); await reloadAll(); toast('Account disconnected'); },
   async demo() { await api('POST', '/api/demo', {}); ui.brand = 'all'; store.set('brand', 'all'); await reloadAll(); toast('Sample data loaded'); },
   async undemo() { await api('DELETE', '/api/demo'); await reloadAll(); toast('Sample data removed'); },
+  async alerttest(el) {
+    el.disabled = true; el.textContent = 'Sending…';
+    try { const r = await api('POST', '/api/leads/alerts/test', {}); toast('Test email sent to ' + r.to + '. Check your inbox (and spam).'); }
+    catch (err) { fail(err); }
+    finally { el.disabled = false; el.textContent = 'Send a test email'; }
+  },
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   retry() { render(); },
 };

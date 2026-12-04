@@ -158,7 +158,8 @@ ${LOGOS}
       ${nav}
     </nav>
     <div class="logins">
-      <a class="btn cl" href="#" data-soon>Client Login</a>
+      <a class="soc" href="${FACEBOOK}" target="_blank" rel="noopener" aria-label="HQ Live on Facebook">${logo("fb", "")}</a>
+      <a class="btn acc cl" href="/contact">Get a quote</a>
       <a class="btn pri" href="/app" data-owner hidden>Backend Login</a>
     </div>
     <button class="menu" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -166,7 +167,7 @@ ${LOGOS}
   <nav class="drawer" id="drawer" aria-label="Menu">
     <a href="/"${path === "/" ? ' aria-current="page"' : ""}>Home</a>
     ${nav}
-    <a href="#" data-soon>Client Login</a>
+    <a href="${FACEBOOK}" target="_blank" rel="noopener">Facebook</a>
   </nav>
 </header>
 
@@ -413,7 +414,7 @@ ${band("Ready for step one?", "Book your free strategy call. It takes 30 minutes
 
 pages["client-portal.html"] = layout({ path: "/client-portal", title: "Client portal", desc: "Your content calendar, approvals, comments and results in one place.", body: `
 ${phero("Client portal", "See everything we do for you, any time", "No more chasing emails or WhatsApp threads. Every client gets their own portal with their posts, approvals and results in one place.",
-  `<div class="ctas"><a class="btn pri" href="#" data-soon>Client Login</a><a class="btn" href="/contact">Become a client</a></div>`)}
+  `<div class="ctas"><a class="btn pri" href="/contact">Become a client</a></div>`)}
 <section style="padding-top:24px">
   <div class="wrap">
     <div class="dark reveal">

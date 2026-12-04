@@ -282,3 +282,5 @@ button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}butt
 .lh{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.lh h3{margin:0;font-size:17px}.lh h3 span{font-weight:500;color:var(--mute)}
 .lm{white-space:pre-wrap;margin:10px 0 12px;font-size:15px}.lst{min-height:38px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);font:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.alertbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;background:var(--bg);font-size:14px}
+.alertbar.on{border-color:#86efac;background:#f0fdf4}

@@ -9,6 +9,7 @@ import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./secur
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, type Found } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
+import { alertsOn, alertsTo, leadEmail, sendMail } from "./notify.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
@@ -151,7 +152,20 @@ app.post("/api/leads", async (c) => {
   await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
     newId("ld"), owner.id, b.name, b.business, b.email, b.phone, b.services.join(", "), b.message, now());
   await logActivity(owner.id, `New website enquiry from ${b.name}${b.business ? " (" + b.business + ")" : ""}`);
+  if (alertsOn()) { // email the owner; a failed email never loses the enquiry, it's already saved
+    const m = leadEmail(b, siteUrl(c));
+    ownerEmail(owner.id).then((to) => sendMail(alertsTo(to), m.subject, m.html, m.text, b.email)).catch((e) => console.error("Lead alert email failed:", e.message));
+  }
   return c.json({ ok: true });
+});
+const ownerEmail = async (workspaceId: string) => (await get<{ email: string }>("SELECT email FROM users WHERE workspace_id=? ORDER BY created_at LIMIT 1", workspaceId))?.email;
+app.get("/api/leads/alerts", async (c) => c.json({ on: alertsOn(), to: alertsTo(await ownerEmail(ws(c))) }));
+app.post("/api/leads/alerts/test", async (c) => {
+  throttle("alerttest:" + ws(c));
+  const m = leadEmail({ name: "Test enquiry", business: "HQ Live", email: c.get("user").email, phone: "", services: ["Website design"], message: "This is a test. New enquiries from your website will arrive like this." }, siteUrl(c));
+  try { await sendMail(alertsTo(await ownerEmail(ws(c))), "Test: " + m.subject, m.html, m.text); }
+  catch (e) { throw new HttpError(400, (e as Error).message); }
+  return c.json({ ok: true, to: alertsTo(await ownerEmail(ws(c))) });
 });
 app.get("/api/leads", async (c) => c.json(await all("SELECT id, name, business, email, phone, services, message, status, created_at FROM leads WHERE workspace_id=? ORDER BY created_at DESC LIMIT 500", ws(c))));
 app.patch("/api/leads/:id", async (c) => {

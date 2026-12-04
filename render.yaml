@@ -47,3 +47,8 @@ services:
         sync: false
       - key: LINKEDIN_CLIENT_SECRET
         sync: false
+      # Email alerts for website enquiries (resend.com)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: LEADS_EMAIL
+        sync: false
