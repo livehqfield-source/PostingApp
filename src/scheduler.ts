@@ -54,15 +54,18 @@ export async function importFromNetwork(a: AccountRow): Promise<{ total: number;
   const items = await adapter.importPosts(a.handle, decrypt(a.secret_enc));
   const ours = new Set<string>();
   for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE workspace_id=? AND source IS NULL AND media IS NOT NULL", a.workspace_id)) {
-    try { const id = JSON.parse(r.media)?.youtube?.videoId; if (id) ours.add(id); } catch { /* ignore */ }
+    try { const m = JSON.parse(r.media); if (m?.youtube?.videoId) ours.add(m.youtube.videoId); } catch { /* ignore */ }
   }
+  for (const r of await all<{ external_id: string }>("SELECT t.external_id FROM post_targets t JOIN posts p ON p.id=t.post_id WHERE p.workspace_id=? AND p.source IS NULL AND t.platform=? AND t.external_id IS NOT NULL", a.workspace_id, a.platform)) ours.add(r.external_id);
   const existing = new Map((await all<{ id: string; external_id: string }>(
     "SELECT id, external_id FROM posts WHERE workspace_id=? AND source=?", a.workspace_id, a.platform)).map((r) => [r.external_id, r.id]));
   const t = now(), stmts: Stmt[] = [];
   for (const v of items) {
     if (ours.has(v.externalId)) continue;
     const text = (v.title + (v.description ? "\n\n" + v.description : "")).slice(0, 63206);
-    const media = JSON.stringify({ youtube: { videoId: v.externalId, title: v.title, thumbnail: v.thumbnail } });
+    const media = JSON.stringify(a.platform === "yt"
+      ? { youtube: { videoId: v.externalId, title: v.title, thumbnail: v.thumbnail } }
+      : { remote: { id: v.externalId, title: v.title, thumbnail: v.thumbnail, url: v.url } });
     const pub = v.state === "published";
     let id = existing.get(v.externalId);
     if (id) {

@@ -272,3 +272,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .net{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none;background:var(--bg)}
 .net .nt{display:flex;flex-direction:column;flex:1;min-width:0}.net .b{flex:none;width:26px;height:26px}.net small{color:var(--mute);font-size:12.5px}
 a.net:hover{border-color:var(--ink)}.net i{font-style:normal;font-size:20px;color:var(--mute)}.net.off{opacity:.65}
+button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}button.mn,a.mn{width:auto;cursor:pointer;text-decoration:none}a.mn:hover,button.mn:hover{border-color:var(--ink)}
+.net.setup small{color:var(--mute)}button.net:hover{border-color:var(--ink)}label.net{cursor:pointer}label.net input{width:18px;height:18px;flex:none}.pav{border-radius:50%;object-fit:cover;flex:none}
+.steps{margin:14px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5}
+.copy{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.copy code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:color-mix(in srgb,var(--ink) 6%,transparent);padding:6px 8px;border-radius:6px}

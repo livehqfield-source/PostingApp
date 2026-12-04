@@ -1,5 +1,6 @@
 import { bluesky } from "./bluesky.js";
 import { youtube } from "./youtube.js";
+import { facebook, instagram, threads, tiktok, linkedin, providerFor, providerReady } from "./social.js";
 import type { PostRow } from "../db.js";
 
 export interface PublishResult { externalId: string; url: string }
@@ -43,25 +44,29 @@ export interface PlatformInfo {
   /** password = handle + app password form; oauth = "Sign in with …" button */
   connect?: "password" | "oauth";
   note: string;
+  /** Which sign-in this network uses (its setup guide): google, meta, instagram, threads, tiktok, linkedin. */
+  setup?: string;
   adapter?: Adapter;
 }
 
 export const PLATFORMS: PlatformInfo[] = [
   { id: "bs", name: "Bluesky", short: "BS", color: "#1185fe", limit: 300, availability: "live", hidden: true, connect: "password", note: "Connect with an app password from Bluesky settings.", adapter: bluesky },
-  { id: "ig", name: "Instagram", short: "IG", color: "#d62976", limit: 2200, availability: "approval", note: "Needs Meta business verification and app review." },
-  { id: "fb", name: "Facebook", short: "f", color: "#1877f2", limit: 63206, availability: "approval", note: "Needs Meta business verification and app review." },
-  { id: "th", name: "Threads", short: "@", color: "#333333", limit: 500, availability: "approval", note: "Needs Meta app review for the Threads API." },
-  { id: "tt", name: "TikTok", short: "TT", color: "#111111", limit: 2200, availability: "approval", note: "Needs TikTok's Content Posting API audit." },
-  { id: "li", name: "LinkedIn", short: "in", color: "#0a66c2", limit: 3000, availability: "approval", note: "Needs LinkedIn developer app approval." },
-  { id: "yt", name: "YouTube", short: "YT", color: "#e00000", limit: 5000, availability: "approval", connect: "oauth", note: "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to switch on YouTube.", adapter: youtube },
-  { id: "x", name: "X", short: "X", color: "#000000", limit: 280, availability: "approval", note: "Needs a paid X API plan." },
-  { id: "pi", name: "Pinterest", short: "P", color: "#e60023", limit: 500, availability: "approval", note: "Needs Pinterest API access approval." },
+  { id: "ig", name: "Instagram", short: "IG", color: "#d62976", limit: 2200, availability: "approval", connect: "oauth", setup: "instagram", note: "Business or creator accounts. Sign in with Instagram.", adapter: instagram },
+  { id: "fb", name: "Facebook", short: "f", color: "#1877f2", limit: 63206, availability: "approval", connect: "oauth", setup: "meta", note: "Facebook Pages you manage. Sign in with Facebook and pick the Page.", adapter: facebook },
+  { id: "th", name: "Threads", short: "@", color: "#333333", limit: 500, availability: "approval", connect: "oauth", setup: "threads", note: "Sign in with Threads.", adapter: threads },
+  { id: "tt", name: "TikTok", short: "TT", color: "#111111", limit: 2200, availability: "approval", connect: "oauth", setup: "tiktok", note: "Sign in with TikTok. Videos and stats come in; posting waits for TikTok's audit.", adapter: tiktok },
+  { id: "li", name: "LinkedIn", short: "in", color: "#0a66c2", limit: 3000, availability: "approval", connect: "oauth", setup: "linkedin", note: "Personal profiles. Company pages need LinkedIn's approval.", adapter: linkedin },
+  { id: "yt", name: "YouTube", short: "YT", color: "#e00000", limit: 5000, availability: "approval", connect: "oauth", setup: "google", note: "Sign in with Google and pick the channel. Repeat for each channel.", adapter: youtube },
+  { id: "x", name: "X", short: "X", color: "#000000", limit: 280, availability: "approval", setup: "x", note: "X charges for its API (from about $200 a month)." },
+  { id: "pi", name: "Pinterest", short: "P", color: "#e60023", limit: 500, availability: "approval", setup: "pinterest", note: "Pinterest has to approve LiveHQ first." },
 ];
 export const PLATFORM_IDS = PLATFORMS.map((p) => p.id);
 export const platform = (id: string) => PLATFORMS.find((p) => p.id === id);
 
-/** Platforms as the app shows them: YouTube is live once Google keys are configured. */
+/** Platforms as the app shows them: a network is live once its app keys are in the host's settings. */
 export function platformList(): PlatformInfo[] {
-  const ytOn = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-  return PLATFORMS.filter((p) => !p.hidden).map((p) => p.id === "yt" && ytOn ? { ...p, availability: "live" as const, note: "Sign in with Google and pick the channel. Repeat for each channel." } : p);
+  return PLATFORMS.filter((p) => !p.hidden).map((p) => {
+    const on = p.id === "yt" ? Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) : (() => { const pr = providerFor(p.id); return pr ? providerReady(pr) : false; })();
+    return on ? { ...p, availability: "live" as const } : p;
+  });
 }

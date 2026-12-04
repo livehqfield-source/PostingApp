@@ -79,6 +79,10 @@ export const ready: Promise<void> = (async () => {
   try { await db.execute("ALTER TABLE accounts ADD COLUMN comments_seen_at TEXT"); } catch { /* already there */ }
   // Comment ids marked done in LiveHQ (JSON array), so they leave the Comments page.
   try { await db.execute("ALTER TABLE accounts ADD COLUMN comments_done TEXT"); } catch { /* already there */ }
+  // The network's own id for a connected account (Page id, user id), so it's never connected twice.
+  try { await db.execute("ALTER TABLE accounts ADD COLUMN external_id TEXT"); } catch { /* already there */ }
+  // A sign-in that found several accounts (e.g. Facebook Pages) waits here while you pick.
+  await db.execute("CREATE TABLE IF NOT EXISTS oauth_pending (token_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, brand_id TEXT NOT NULL, platform TEXT NOT NULL, data_enc TEXT NOT NULL, expires_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
 })();
 
@@ -128,7 +132,7 @@ export interface AccountRow {
   /** JSON shown on the account card, e.g. logo, subscribers, views */
   profile?: string | null;
   comments?: string | null;
-  comments_seen_at?: string | null; comments_done?: string | null; last_error: string | null; demo: number; created_at: string;
+  comments_seen_at?: string | null; comments_done?: string | null; external_id?: string | null; last_error: string | null; demo: number; created_at: string;
 }
 export interface TargetRow {
   id: string; post_id: string; platform: string; account_id: string | null; status: string;

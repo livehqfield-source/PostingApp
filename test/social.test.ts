@@ -1,0 +1,205 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+process.env.DATABASE_PATH = ":memory:";
+process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.PUBLIC_URL = "https://livehq.test";
+process.env.META_APP_ID = "meta-id"; process.env.META_APP_SECRET = "meta-secret";
+process.env.INSTAGRAM_APP_ID = "ig-id"; process.env.INSTAGRAM_APP_SECRET = "ig-secret";
+process.env.THREADS_APP_ID = "th-id"; process.env.THREADS_APP_SECRET = "th-secret";
+process.env.TIKTOK_CLIENT_KEY = "tt-key"; process.env.TIKTOK_CLIENT_SECRET = "tt-secret";
+// LinkedIn keys are added in its own test, to check the setup guide first.
+
+// Pretend networks: record calls, answer like the real APIs.
+const calls: { method: string; url: string; headers: Headers; body: string }[] = [];
+const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
+const json = (o: unknown, status = 200, h: Record<string, string> = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...h } });
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (!/facebook\.com|instagram\.com|threads\.net|tiktok(apis)?\.com|linkedin\.com/.test(url)) return realFetch(input, init);
+  const method = init?.method ?? "GET", body = typeof init?.body === "string" ? init.body : "";
+  calls.push({ method, url, headers: new Headers(init?.headers), body });
+  const u = new URL(url), path = u.pathname;
+  // Facebook
+  if (path.endsWith("/oauth/access_token") && u.host === "graph.facebook.com") return json({ access_token: u.searchParams.get("grant_type") ? "fb-long" : "fb-short" });
+  if (path.endsWith("/me/accounts")) return json({ data: [
+    { id: "p1", name: "Midnight Archives", access_token: "page1", username: "midnight", link: "https://facebook.com/midnight", picture: { data: { url: "https://pic/p1" } }, followers_count: 950, fan_count: 900 },
+    { id: "p2", name: "Other Client", access_token: "page2", followers_count: 10 } ] });
+  if (path.endsWith("/p1/posts") && u.searchParams.get("fields")!.startsWith("id,permalink_url,comments")) return json({ data: [{ id: "p1_10", permalink_url: "https://fb/p1_10", comments: { data: [
+    { id: "c1", message: "Love this page", created_time: ago(1), from: { id: "u1", name: "Sam" }, like_count: 1 },
+    { id: "c2", message: "Answered already", created_time: ago(2), from: { id: "u2", name: "Lee" }, comments: { data: [{ from: { id: "p1" } }] } } ] } }] });
+  if (path.endsWith("/p1/posts")) return json({ data: [{ id: "p1_10", message: "Episode 4 is live!\nWatch now", created_time: ago(5), permalink_url: "https://fb/p1_10", likes: { summary: { total_count: 12 } }, comments: { summary: { total_count: 2 } }, shares: { count: 3 } }] });
+  if (path.endsWith("/p1/scheduled_posts")) return json({ data: [{ id: "p1_11", message: "Coming Friday", scheduled_publish_time: Math.floor(Date.now() / 1000) + 3 * 86400 }] });
+  if (path.endsWith("/p1/feed") && method === "POST") return json({ id: "p1_99" });
+  if (path.endsWith("/c1/comments") && method === "POST") return json({ id: "r1" });
+  if (path.endsWith("/p1")) return json({ id: "p1", name: "Midnight Archives", username: "midnight", followers_count: 951, fan_count: 900 });
+  // Instagram
+  if (u.host === "api.instagram.com" && path === "/oauth/access_token") return json({ data: [{ access_token: "ig-short", user_id: "17841", permissions: "x" }] });
+  if (u.host === "graph.instagram.com" && path === "/access_token") return json({ access_token: "ig-long", expires_in: 5184000 });
+  if (u.host === "graph.instagram.com" && path.endsWith("/me")) return json({ user_id: "17841", username: "midnight.archives", name: "Midnight Archives", followers_count: 4200, media_count: 80, profile_picture_url: "https://pic/ig" });
+  if (u.host === "graph.instagram.com" && path.endsWith("/me/media")) return json({ data: [{ id: "m1", caption: "Behind the scenes", media_type: "IMAGE", media_url: "https://img/m1", permalink: "https://instagram.com/p/m1", timestamp: ago(30), like_count: 40, comments_count: 2 }] });
+  if (u.host === "graph.instagram.com" && path.endsWith("/m1/comments")) return json({ data: [
+    { id: "ic1", text: "So good", username: "fan1", timestamp: ago(3), like_count: 0 },
+    { id: "ic2", text: "Thanks all", username: "midnight.archives", timestamp: ago(2) } ] });
+  // Threads
+  if (u.host === "graph.threads.net" && path === "/oauth/access_token") return json({ access_token: "th-short", user_id: "t1" });
+  if (u.host === "graph.threads.net" && path === "/access_token") return json({ access_token: "th-long", expires_in: 5184000 });
+  if (u.host === "graph.threads.net" && path.endsWith("/me/threads_insights")) return json({ data: [{ name: "followers_count", total_value: { value: 300 } }] });
+  if (u.host === "graph.threads.net" && path.endsWith("/me/threads") && method === "POST") return json({ id: "container1" });
+  if (u.host === "graph.threads.net" && path.endsWith("/me/threads_publish")) return json({ id: "thread1" });
+  if (u.host === "graph.threads.net" && path.endsWith("/me/threads")) return json({ data: [] });
+  if (u.host === "graph.threads.net" && path.endsWith("/me")) return json({ id: "t1", username: "midnight", name: "Midnight Archives" });
+  if (u.host === "graph.threads.net" && path.endsWith("/thread1")) return json({ permalink: "https://threads.net/@midnight/post/1" });
+  // TikTok
+  if (path === "/v2/oauth/token/") return json({ access_token: "tt-at", refresh_token: "tt-rt", open_id: "open1", expires_in: 86400 });
+  if (path === "/v2/user/info/") return json({ data: { user: { open_id: "open1", display_name: "Midnight", username: "midnight", follower_count: 12000, likes_count: 99000, video_count: 45 } }, error: { code: "ok" } });
+  if (path === "/v2/video/list/") return json({ data: { videos: [{ id: "v1", title: "Clip one", create_time: Math.floor(Date.now() / 1000) - 7200, share_url: "https://tiktok.com/v1", like_count: 500, comment_count: 20, share_count: 7 }] }, error: { code: "ok" } });
+  // LinkedIn
+  if (path === "/oauth/v2/accessToken") return json({ access_token: "li-at", expires_in: 5184000 });
+  if (path === "/v2/userinfo") return json({ sub: "abc", name: "Dee Writer", picture: "https://pic/li" });
+  if (path === "/rest/posts") return new Response(null, { status: 201, headers: { "x-restli-id": "urn:li:share:123" } });
+  return json({ error: { message: "unexpected " + url } }, 500);
+}) as typeof fetch;
+
+const { app } = await import("../src/server.ts");
+
+function client() {
+  const jar = new Map<string, string>();
+  return async (method: string, path: string, body?: unknown) => {
+    const res = await app.fetch(new Request("https://livehq.test" + path, {
+      method, redirect: "manual",
+      headers: { "content-type": "application/json", cookie: [...jar].map(([k, v]) => k + "=" + v).join("; ") },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }));
+    for (const sc of res.headers.getSetCookie()) { const [kv] = sc.split(";"); const i = kv.indexOf("="); const v = kv.slice(i + 1); if (v) jar.set(kv.slice(0, i), v); else jar.delete(kv.slice(0, i)); }
+    const text = await res.text();
+    let j: any = null; try { j = JSON.parse(text); } catch { /* not json */ }
+    return { status: res.status, json: j, location: res.headers.get("location") ?? "" };
+  };
+}
+async function signIn(a: ReturnType<typeof client>, pid: string, brand: string) {
+  const s = await a("GET", `/api/oauth/start/${pid}?brand=${brand}`);
+  assert.equal(s.status, 302);
+  const to = new URL(s.location);
+  const cbPath = new URL(to.searchParams.get("redirect_uri")!).pathname;
+  return { to, cb: await a("GET", `${cbPath}?code=c&state=${to.searchParams.get("state")}`) };
+}
+const range = "/api/posts?from=" + encodeURIComponent(new Date(Date.now() - 30 * 864e5).toISOString()) + "&to=" + encodeURIComponent(new Date(Date.now() + 30 * 864e5).toISOString());
+
+test("Facebook: sign in, pick the client's Page, see its posts, comments and publish", async () => {
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Mo", email: "mo@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Midnight Archives Live" })).json.id;
+  const fb = (await a("GET", "/api/me")).json.platforms.find((p: any) => p.id === "fb");
+  assert.equal(fb.availability, "live");
+
+  const { to, cb } = await signIn(a, "fb", brand);
+  assert.equal(to.host, "www.facebook.com");
+  assert.match(to.searchParams.get("scope")!, /pages_manage_posts/);
+  assert.equal(to.searchParams.get("redirect_uri"), "https://livehq.test/api/oauth/cb/meta");
+  // Two Pages: LiveHQ asks which is this client's
+  const token = new URL(cb.location, "https://x").searchParams.get("pick")!;
+  assert.ok(token);
+  const pend = (await a("GET", "/api/oauth/pending/" + token)).json;
+  assert.deepEqual(pend.options.map((o: any) => o.title), ["Midnight Archives", "Other Client"]);
+  assert.equal(pend.brand, "Midnight Archives Live");
+  assert.deepEqual((await a("POST", "/api/oauth/pending/" + token, { ids: ["p1"] })).json.connected, ["Midnight Archives"]);
+  assert.equal((await a("GET", "/api/oauth/pending/" + token)).status, 404); // used up
+
+  const accts = (await a("GET", "/api/accounts")).json;
+  assert.equal(accts.length, 1);
+  assert.equal(accts[0].platform, "fb");
+  assert.equal(accts[0].profile.followers, 950);
+  assert.equal(accts[0].unreplied, 1); // "Answered already" has the Page's reply
+
+  const posts = (await a("GET", range)).json;
+  assert.deepEqual(posts.map((p: any) => [p.source, p.status, p.remote.title]).sort(), [["fb", "published", "Episode 4 is live!"], ["fb", "scheduled", "Coming Friday"]]);
+  assert.equal(posts.find((p: any) => p.status === "published").targets[0].reposts, 3);
+
+  const page = (await a("GET", "/api/comments")).json;
+  assert.deepEqual(page[0].comments.map((c: any) => c.text), ["Love this page"]);
+  assert.equal(page[0].canReply, true);
+  assert.equal((await a("POST", `/api/accounts/${accts[0].id}/comments/c1/reply`, { text: "Thanks Sam!" })).status, 200);
+  assert.match(calls.at(-1)!.body, /message=Thanks\+Sam%21/);
+
+  // Publish a LiveHQ post to the Page
+  const p = (await a("POST", "/api/posts", { brandId: brand, text: "Hello Facebook", platforms: ["fb"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  const r = (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
+  assert.equal(r.status, "published");
+  assert.equal(r.targets[0].url, "https://www.facebook.com/p1_99");
+  // Its own post isn't imported a second time
+  await a("POST", `/api/accounts/${accts[0].id}/sync`, {});
+
+  // Connecting the same Page again doesn't duplicate it
+  const again = await signIn(a, "fb", brand);
+  const t2 = new URL(again.cb.location, "https://x").searchParams.get("pick")!;
+  assert.equal((await a("GET", "/api/oauth/pending/" + t2)).json.options[0].connectedTo, "Midnight Archives Live");
+  await a("POST", "/api/oauth/pending/" + t2, { ids: ["p1"] });
+  assert.equal((await a("GET", "/api/accounts")).json.length, 1);
+});
+
+test("Instagram, Threads and TikTok: one sign-in each connects the account to the client", async () => {
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Ny", email: "ny@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Midnight" })).json.id;
+
+  const ig = await signIn(a, "ig", brand);
+  assert.equal(ig.to.host, "www.instagram.com");
+  assert.match(ig.cb.location, /connected=Instagram/);
+  const th = await signIn(a, "th", brand);
+  assert.equal(th.to.host, "threads.net");
+  assert.match(th.cb.location, /connected=Threads/);
+  const tt = await signIn(a, "tt", brand);
+  assert.equal(tt.to.host, "www.tiktok.com");
+  assert.match(tt.cb.location, /connected=TikTok/);
+
+  const accts = (await a("GET", "/api/accounts")).json;
+  const by = (p: string) => accts.find((x: any) => x.platform === p);
+  assert.equal(by("ig").profile.followers, 4200);
+  assert.equal(by("th").profile.followers, 300);
+  assert.deepEqual(by("tt").profile.stats.map((s: any) => s.label), ["Followers", "Likes", "Videos"]);
+  assert.equal(by("ig").unreplied, 1); // fan1's comment; the account's own comment doesn't count
+
+  const posts = (await a("GET", range)).json;
+  assert.deepEqual(posts.map((p: any) => p.source).sort(), ["ig", "tt"]);
+
+  // Instagram needs a photo; Threads posts text
+  const p = (await a("POST", "/api/posts", { brandId: brand, text: "Text only", platforms: ["ig", "th"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  const r = (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
+  assert.equal(r.status, "partial");
+  assert.match(r.targets.find((t: any) => t.platform === "ig").error, /photo or video/);
+  assert.equal(r.targets.find((t: any) => t.platform === "th").url, "https://threads.net/@midnight/post/1");
+});
+
+test("LinkedIn: the setup guide shows the address to paste, then sign-in and posting work", async () => {
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Li", email: "li@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Dee" })).json.id;
+  let g = (await a("GET", "/api/setup/li")).json;
+  assert.equal(g.ready, false);
+  assert.equal(g.redirect, "https://livehq.test/api/oauth/cb/linkedin");
+  assert.ok(g.steps.some((s: string) => s.includes("https://livehq.test/api/oauth/cb/linkedin")));
+  assert.match(g.steps.at(-1), /LINKEDIN_CLIENT_ID/);
+  assert.match((await a("GET", `/api/oauth/start/li?brand=${brand}`)).location, /error=.*switched/);
+
+  process.env.LINKEDIN_CLIENT_ID = "li-id"; process.env.LINKEDIN_CLIENT_SECRET = "li-secret";
+  g = (await a("GET", "/api/setup/li")).json;
+  assert.equal(g.ready, true);
+  const { to, cb } = await signIn(a, "li", brand);
+  assert.equal(to.host, "www.linkedin.com");
+  assert.match(cb.location, /connected=LinkedIn/);
+
+  const p = (await a("POST", "/api/posts", { brandId: brand, text: "New role (finally) #hiring", platforms: ["li"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  const r = (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
+  assert.equal(r.status, "published");
+  assert.equal(r.targets[0].url, "https://www.linkedin.com/feed/update/urn:li:share:123/");
+  const sent = calls.findLast((c) => c.url.endsWith("/rest/posts"))!;
+  assert.equal(JSON.parse(sent.body).commentary, "New role \\(finally\\) \\#hiring");
+  assert.equal(JSON.parse(sent.body).author, "urn:li:person:abc");
+  assert.match(sent.headers.get("linkedin-version")!, /^\d{6}$/);
+
+  // X has a guide but no sign-in
+  const x = (await a("GET", "/api/setup/x")).json;
+  assert.equal(x.noSignIn, true);
+});

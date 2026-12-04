@@ -77,7 +77,7 @@ test("posts, approvals by link, and publishing results", async () => {
   const pub = (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
   assert.equal(pub.status, "failed");
   assert.match(pub.targets.find((t: any) => t.platform === "bs").error, /No Bluesky account/);
-  assert.match(pub.targets.find((t: any) => t.platform === "ig").error, /isn't available yet/);
+  assert.match(pub.targets.find((t: any) => t.platform === "ig").error, /No Instagram account connected/);
   // A failed post can be fixed and rescheduled.
   const edited = (await a("PATCH", `/api/posts/${p.id}`, { platforms: ["bs"], scheduledAt: inDays(2) })).json;
   assert.equal(edited.status, "scheduled");
@@ -125,13 +125,13 @@ test("sample data powers analytics and can be removed", async () => {
   assert.equal((await a("GET", "/api/analytics?days=30")).json.kpis.posts.value, 0);
 });
 
-test("connecting a platform that needs approval is refused with a reason", async () => {
+test("networks that use sign-in are refused on the password form, with a reason", async () => {
   const a = client();
   await a("POST", "/api/auth/signup", { name: "Fi", email: "fi@example.com", password: "correct horse" });
   const brandId = (await a("POST", "/api/brands", { name: "B" })).json.id;
   const r = await a("POST", "/api/accounts", { brandId, platform: "ig", handle: "x", secret: "y" });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /Meta/);
+  assert.match(r.json.error, /Sign in/);
 });
 
 test("ping endpoint works without logging in, for keep-alive", async () => {

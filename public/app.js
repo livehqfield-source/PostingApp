@@ -87,6 +87,11 @@ async function boot() {
   route();
   const qs = new URLSearchParams(location.search);
   if (qs.has('connected')) { ui.brand = qs.get('only') && BRANDS.some(b => b.id === qs.get('brand')) ? qs.get('brand') : 'all'; store.set('brand', ui.brand); render(); }
+  if (qs.has('pick')) {
+    ui.brand = qs.get('brand') && BRANDS.some(b => b.id === qs.get('brand')) ? qs.get('brand') : 'all'; store.set('brand', ui.brand); render();
+    openPick(qs.get('pick')).catch(fail);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
   if (qs.has('connected') || qs.has('error')) {
     toast(qs.has('connected') ? 'Connected ' + qs.get('connected') : qs.get('error'));
     history.replaceState(null, '', location.pathname + location.hash);
@@ -114,13 +119,13 @@ function card(p) {
   return `<div class="pc cc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
   <span class="pt"><span class="t">${fmtT(hm(d))}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span>
   <span class="tx">${esc(p.text)}</span>
-  <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? '<span class="tag">From YouTube</span>' : ''}</span></div>`;
+  <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? `<span class="tag">From ${esc(PL[p.source]?.name || 'network')}</span>` : ''}</span></div>`;
 }
 /* Month view: whole weeks covering the month; each day lists its posts compactly. */
 function monthRange() { const a = mon(ui.ms), last = new Date(ui.ms.getFullYear(), ui.ms.getMonth() + 1, 0); const weeks = Math.ceil((Math.round((last - a) / 864e5) + 1) / 7); return [a, add(a, weeks * 7), weeks]; }
 function mcard(p) {
   const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
-  const title = p.youtube && p.youtube.title ? p.youtube.title : p.text.split('\n')[0];
+  const title = (p.youtube && p.youtube.title) || (p.remote && p.remote.title) || p.text.split('\n')[0];
   return `<div class="pc mini cc ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(B(p.brandId).name)} · ${esc(SL[p.status] || p.status)}: ${esc(title)}">
   ${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? '<i class="rd" aria-label="Needs attention"></i>' : ''}<span class="mt">${fmtT(hm(d))}</span>${p.platforms.slice(0, 2).map(badge).join('')}<span class="mx">${esc(title)}</span></div>`;
 }
@@ -179,7 +184,7 @@ function clientChips(ps) {
   const n = id => ps.filter(p => p.brandId === id).length;
   return `<div class="cchips" role="group" aria-label="Clients">${[{ id: 'all', name: 'All clients', color: '' }, ...BRANDS].map(b => `<button class="chip" data-act="brand" data-id="${esc(b.id)}" aria-pressed="${ui.brand === b.id}">${b.color ? sw(b.color) : ''}${esc(b.name)} <span class="cn">${b.id === 'all' ? ps.length : n(b.id)}</span></button>`).join('')}</div>`;
 }
-const hasChannels = () => ACCOUNTS.some(a => a.platform === 'yt' && !a.demo);
+const hasChannels = () => ACCOUNTS.some(a => !a.demo);
 function calTools(kind) {
   return `<div class="seg" role="group" aria-label="Calendar view"><button class="btn${ui.cal === 'month' ? ' on' : ''}" data-act="calmode" data-m="month" aria-pressed="${ui.cal === 'month'}">Month</button><button class="btn${ui.cal === 'week' ? ' on' : ''}" data-act="calmode" data-m="week" aria-pressed="${ui.cal === 'week'}">Week</button></div>
   <button class="btn" data-act="prev" aria-label="Previous ${kind}">‹</button><button class="btn" data-act="today">Today</button><button class="btn" data-act="next" aria-label="Next ${kind}">›</button>
@@ -218,6 +223,7 @@ function countLine(d) {
   return { cls: over.length ? 'cnt bad' : 'cnt', txt: n + ' / ' + (lim || '–') + (over.length ? ' · too long for ' + over.map(k => PL[k].name).join(', ') : '') };
 }
 function importedDrawer(d) {
+  if (!d.youtube && d.remote) return remoteDrawer(d);
   const v = d.youtube || {}, t = (d.targets || [])[0], vid = v.videoId;
   $('#drawer').innerHTML = `<div class="dtop"><h2>YouTube video</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="row" style="margin-top:8px">${pill(d.status)}<span class="tag">From YouTube Studio</span></div>
@@ -228,6 +234,18 @@ function importedDrawer(d) {
   <div class="row" style="margin-top:14px">${vid ? `<a class="btn pri" href="https://youtu.be/${esc(vid)}" target="_blank" rel="noopener">Watch</a><a class="btn" href="https://studio.youtube.com/video/${esc(vid)}/edit" target="_blank" rel="noopener">Edit in YouTube Studio</a>` : ''}</div>
   <p class="note">This video was scheduled or published in YouTube Studio. Change it there and LiveHQ picks up the changes within 15 minutes.</p>
   ${d.text.includes('\n\n') ? `<div class="prev"><div class="pbody">${esc(d.text.slice(d.text.indexOf('\n\n') + 2))}</div></div>` : ''}`;
+}
+/** A post made directly on Facebook, Instagram, Threads or TikTok: read-only here. */
+function remoteDrawer(d) {
+  const r = d.remote, t = (d.targets || [])[0], name = PL[d.source]?.name || 'the network';
+  $('#drawer').innerHTML = `<div class="dtop"><h2>${esc(name)} post</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="row" style="margin-top:8px">${pill(d.status)}<span class="tag">From ${esc(name)}</span></div>
+  ${r.thumbnail ? `<img class="ythumb" src="${esc(r.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}
+  <p class="note">${esc(B(d.brandId).name)} · ${d.status === 'scheduled' ? 'Goes out' : 'Published'} ${esc(fmtWhen(d.scheduledAt))}</p>
+  ${t && t.status === 'published' ? `<p class="note">${t.likes} likes · ${t.replies} comments${t.reposts ? ` · ${t.reposts} shares` : ''}</p>` : ''}
+  <div class="prev"><div class="pbody">${esc(d.text)}</div></div>
+  <div class="row" style="margin-top:14px">${r.url ? `<a class="btn pri" href="${esc(r.url)}" target="_blank" rel="noopener">Open on ${esc(name)}</a>` : ''}</div>
+  <p class="note">This was posted directly on ${esc(name)}. Change it there and LiveHQ picks up the changes.</p>`;
 }
 function drawer() {
   if (ui.d && ui.d.source) return importedDrawer(ui.d);
@@ -421,7 +439,7 @@ async function vComments() {
       ${c.authorAvatar ? `<img src="${esc(c.authorAvatar)}" alt="" width="34" height="34" referrerpolicy="no-referrer">` : '<span class="av0"></span>'}
       <div style="flex:1;min-width:0"><div class="ch"><b>${esc(c.author)}</b><span>${esc(ago(c.at))}</span></div>
       <p>${esc(c.text)}</p>
-      <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 70))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open on YouTube</a></div>
+      <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 70))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open on ${esc(PL[ch.platform]?.name || 'the network')}</a></div>
       <form class="rep" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}">${ch.canReply ? `<textarea name="text" rows="1" maxlength="10000" placeholder="Reply as ${esc(ch.channel)}" aria-label="Reply to ${esc(c.author)}"></textarea><button class="btn sm pri" type="submit">Reply</button>` : ''}<button class="btn sm" type="button" data-act="cdone" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}" title="Hide it here without replying">Mark done</button></form></div></div>`).join('')
       : '<div class="empty" style="padding:18px">Nothing waiting. Nice work.</div>'}</section>`).join('');
 }
@@ -437,6 +455,17 @@ function ytCard(a) {
     <p>Connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
     <div class="row"><button class="btn sm${a.new_comments ? ' pri' : ''}" data-act="comments" data-id="${esc(a.id)}">💬 Comments${a.new_comments ? ` <span class="nc">${a.new_comments} new</span>` : ''}</button><button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync videos</button><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><a class="btn sm${a.last_error ? ' pri' : ''}" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}" title="Sign in with Google again, e.g. to grant new permissions">Reconnect</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
 }
+/** Card for a connected Facebook Page, Instagram, Threads, TikTok or LinkedIn account. */
+function profCard(a) {
+  const p = a.profile, name = PL[a.platform]?.name || a.platform, st = p.stats || [];
+  const ago = p.updatedAt ? Math.max(0, Math.round((Date.now() - new Date(p.updatedAt)) / 60000)) : null;
+  return `<div class="cc ytc"><div class="yh">${p.avatar ? `<img class="yav" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer" width="48" height="48">` : badge(a.platform)}
+    <div class="yn"><b>${esc(p.title || a.handle)}</b><span>${badge(a.platform)}${esc(p.handle || name)}</span></div></div>
+    ${st.length ? `<div class="yst">${st.map(x => `<div><b>${kf(x.value)}</b><span>${esc(x.label)}</span></div>`).join('')}</div>` : ''}
+    ${a.last_error ? `<div class="warn" style="margin-top:10px">${esc(a.last_error)}</div>` : ''}
+    <p>${esc(name)} · connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
+    <div class="row">${a.has_comments ? `<a class="btn sm" href="#comments">💬 Comments${a.unreplied ? ` <span class="nc">${a.unreplied}</span>` : ''}</a>` : ''}<button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync</button>${p.url ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open ${esc(name)}</a>` : ''}<a class="btn sm${a.last_error ? ' pri' : ''}" href="${esc(signInUrl(a.platform, a.brand_id))}">Reconnect</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
+}
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
@@ -448,15 +477,35 @@ async function vConn() {
   <div class="row">${ytLive ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a new client from YouTube</a>' : ''}${sync}</div></div>
   ${BRANDS.length ? BRANDS.map(b => brandConn(b, live, wait)).join('') : welcome()}`;
 }
-/** The "add a channel" picker: every network, ready ones first. */
+/** The "add a channel" picker: every network. Ready ones sign in; the others open their setup guide. */
+const signInUrl = (pid, brandId) => `/api/oauth/start/${encodeURIComponent(pid)}?brand=${encodeURIComponent(brandId)}`;
+function netAction(p, b, cls) {
+  return p.availability === 'live'
+    ? `<a class="${cls}" href="${esc(signInUrl(p.id, b.id))}">`
+    : `<button type="button" class="${cls}" data-act="setup" data-p="${esc(p.id)}" data-b="${esc(b.id)}">`;
+}
 function addNetHtml(b) {
   const ps = [...ME.platforms].sort((x, y) => (x.availability === 'live' ? 0 : 1) - (y.availability === 'live' ? 0 : 1));
   return `<div class="dtop"><h2>Add a channel to ${esc(b.name)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <p class="note" style="margin-top:4px">Pick the network. You sign in on that network's own page and choose ${esc(b.name)}'s account.</p>
-  <div class="nets">${ps.map(p => p.availability === 'live' && p.connect === 'oauth'
-    ? `<a class="net" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">${badge(p.id)}<span class="nt"><b>${esc(p.name)}</b><small>Ready · sign in with Google and pick the channel</small></span><i>›</i></a>`
-    : `<div class="net off" title="${esc(p.note)}">${badge(p.id)}<span class="nt"><b>${esc(p.name)}</b><small>Coming soon · LiveHQ is waiting for ${esc(p.name)}'s approval</small></span></div>`).join('')}</div>
-  <p class="note" style="margin-top:14px">You can already plan posts for networks marked Coming soon. They'll connect here once approved.</p>`;
+  <div class="nets">${ps.map(p => `${netAction(p, b, 'net' + (p.availability === 'live' ? '' : ' setup'))}${badge(p.id)}<span class="nt"><b>${esc(p.name)}</b><small>${p.availability === 'live' ? `Sign in with ${p.id === 'yt' ? 'Google' : esc(p.name)}` : p.setup === 'x' || p.setup === 'pinterest' ? esc(p.note) : 'Set up once (about 15 minutes), then sign in'}</small></span><i>›</i>${p.availability === 'live' ? '</a>' : '</button>'}`).join('')}</div>`;
+}
+async function openSetup(pid, brandId) {
+  const g = await api('GET', '/api/setup/' + encodeURIComponent(pid)), b = B(brandId);
+  openPanel(`<div class="dtop"><h2>${esc(g.title)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  ${g.ready ? `<p class="note" style="margin-top:4px">${esc(g.name)} is switched on.</p><a class="btn pri" href="${esc(signInUrl(pid, brandId))}">Sign in with ${esc(g.name)}</a>`
+    : g.noSignIn ? '' : `<p class="note" style="margin-top:4px">${esc(g.name)} needs a free developer app, made once for all your clients. It takes about ${g.minutes} minutes. Then ${esc(g.name)} turns into a Sign in button for every client.</p>`}
+  ${g.redirect && !g.ready ? `<div class="copy"><label class="f">The address to paste when the steps ask for it</label><div class="row"><code id="redir">${esc(g.redirect)}</code><button class="btn sm" data-act="copy" data-t="${esc(g.redirect)}">Copy</button></div></div>` : ''}
+  ${g.ready ? '' : `<ol class="steps">${g.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+  ${g.after ? `<p class="note">${esc(g.after)}</p>` : ''}
+  <div class="row" style="margin-top:12px"><a class="btn${g.noSignIn ? '' : ' pri'}" href="${esc(g.console)}" target="_blank" rel="noopener">Open ${esc(g.name)}'s developer site</a>${g.noSignIn ? '' : `<button class="btn" data-act="addnet" data-id="${esc(b.id)}">Back</button>`}</div>`}`);
+}
+async function openPick(token) {
+  const r = await api('GET', '/api/oauth/pending/' + encodeURIComponent(token)), name = PL[r.platform]?.name || 'account';
+  openPanel(`<div class="dtop"><h2>Which ${esc(name)} ${r.platform === 'fb' ? 'Page' : 'account'} is ${esc(r.brand)}'s?</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="note" style="margin-top:4px">You manage several. Tick the ones that belong to ${esc(r.brand)}.</p>
+  <form id="pickf" data-token="${esc(token)}"><div class="nets">${r.options.map(o => `<label class="net"><input type="checkbox" name="id" value="${esc(o.id)}"${r.options.length === 1 ? ' checked' : ''}>${o.avatar ? `<img src="${esc(o.avatar)}" alt="" width="32" height="32" referrerpolicy="no-referrer" class="pav">` : badge(r.platform)}<span class="nt"><b>${esc(o.title)}</b><small>${o.connectedTo ? `Connected to ${esc(o.connectedTo)}` : esc(o.handle || '')}</small></span></label>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">Connect to ${esc(r.brand)}</button></div></form>`);
 }
 /** One client's box: what's connected, a button to add another channel, and the networks still to come. */
 function brandConn(b, live, wait) {
@@ -464,8 +513,8 @@ function brandConn(b, live, wait) {
   return `<section class="cpg cbox" style="--cc:${esc(b.color)}">
   <div class="cph">${sw(b.color)}<div><h2><button class="link bh" data-act="brand" data-id="${esc(b.id)}" title="Show only ${esc(b.name)}">${esc(b.name)}</button></h2><span>${acc.length ? `${acc.length} account${acc.length === 1 ? '' : 's'} connected` : 'Nothing connected yet'}</span></div>
     <button class="btn sm${acc.length ? '' : ' pri'}" data-act="addnet" data-id="${esc(b.id)}">+ ${acc.length ? 'Add another channel' : 'Connect a channel'}</button></div>
-  ${acc.length ? `<div class="conn">${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}</div>` : ''}
-  ${wait.length ? `<div class="more-net"><span>Coming soon for ${esc(b.name)}:</span>${wait.map(p => `<span class="mn" title="${esc(p.note)}">${badge(p.id)}${esc(p.name)}</span>`).join('')}</div>` : ''}
+  ${acc.length ? `<div class="conn">${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : a.profile && a.profile.title ? profCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}</div>` : ''}
+  ${(() => { const todo = ME.platforms.filter(p => !acc.some(a => a.platform === p.id && !a.demo)); return todo.length ? `<div class="more-net"><span>Add for ${esc(b.name)}:</span>${todo.map(p => `${netAction(p, b, 'mn')}${badge(p.id)}${esc(p.name)}${p.availability === 'live' ? '</a>' : '</button>'}`).join('')}</div>` : ''; })()}
   </section>`;
 }
 
@@ -585,8 +634,10 @@ const handlers = {
   async approve(el) { await api('POST', `/api/posts/${el.dataset.id}/approve`, {}); ui.ap = null; render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
-  async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(r.warning ? `Videos synced (${r.found}). ${r.warning}` : `Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
+  async sync(el) { const ac = ACCOUNTS.find(x => x.id === el.dataset.id), nm = PL[ac?.platform]?.name || 'the network', what = ac?.platform === 'yt' || ac?.platform === 'tt' ? 'video' : 'post'; toast(`Syncing from ${nm}…`); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(r.warning ? `Synced (${r.found}). ${r.warning}` : `Synced: ${r.found} recent ${what}${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
   addnet(el) { openPanel(addNetHtml(B(el.dataset.id))); },
+  async setup(el) { await openSetup(el.dataset.p, el.dataset.b); },
+  async copy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Copied'); } catch { const r = document.createRange(); r.selectNodeContents($('#redir')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Selected: press Ctrl+C to copy'); } },
   async cdone(el) {
     await api('POST', `/api/accounts/${encodeURIComponent(el.dataset.acct)}/comments/${encodeURIComponent(el.dataset.cid)}/done`, {});
     ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Marked done');
@@ -636,6 +687,11 @@ document.addEventListener('submit', async e => {
       const inp = f.id === 'addb' ? $('#nb') : $('#fbn'), name = inp.value.trim(); if (!name) return;
       const r = await api('POST', '/api/brands', { name }); inp.value = ''; ui.brand = r.id; store.set('brand', r.id); ui.c.brandId = r.id;
       await reloadAll(); toast(name + ' added. Still $29/month.');
+    } else if (f.id === 'pickf') {
+      const ids = [...f.querySelectorAll('input[name=id]:checked')].map(i => i.value);
+      if (!ids.length) return toast('Tick at least one.');
+      const r = await api('POST', '/api/oauth/pending/' + encodeURIComponent(f.dataset.token), { ids });
+      closeD(); await reloadAll(); toast('Connected ' + r.connected.join(', '));
     } else if (f.classList.contains('rep')) {
       const btn = f.querySelector('button[type=submit]'), text = f.text.value.trim(); if (!text) return;
       btn.disabled = true; btn.textContent = 'Sending…';

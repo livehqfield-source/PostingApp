@@ -6,6 +6,8 @@ import { z } from "zod";
 import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
+import { PROVIDERS, providerById, providerFor, providerReady, type Found } from "./platforms/social.js";
+import { GUIDES } from "./platforms/setup.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
@@ -352,15 +354,103 @@ app.get("/api/oauth/youtube/callback", async (c) => {
   }
 });
 
+/* ---------------- Sign in to the other networks ---------------- */
+const oaRedirect = (c: Context, provider: string) => siteUrl(c) + "/api/oauth/cb/" + provider;
+
+/** The setup guide for a network: what to create on its developer site, and the address to paste there. */
+app.get("/api/setup/:pid", async (c) => {
+  const info = platform(c.req.param("pid"));
+  if (!info?.setup || !GUIDES[info.setup]) throw new HttpError(404, "No guide for that network.");
+  const g = GUIDES[info.setup], pr = providerFor(info.id);
+  const redirect = info.id === "yt" ? ytRedirect(c) : pr ? oaRedirect(c, pr.id) : null;
+  const fill = (t: string) => t.replaceAll("{REDIRECT}", redirect ?? "").replaceAll("{SITE}", siteUrl(c));
+  const ready = info.id === "yt" ? youtubeConfigured() : pr ? providerReady(pr) : false;
+  return c.json({ platform: info.id, name: info.name, ready, redirect, ...g, steps: g.steps.map(fill), after: g.after ? fill(g.after) : null });
+});
+
+app.get("/api/oauth/start/:pid", async (c) => {
+  const pid = c.req.param("pid"), brand = await brandOf(c, c.req.query("brand") ?? "");
+  if (pid === "yt") return c.redirect("/api/oauth/youtube/start?brand=" + encodeURIComponent(brand.id));
+  const info = platform(pid), pr = providerFor(pid);
+  if (!info || !pr) return c.redirect("/?error=" + encodeURIComponent("That network can't be connected yet.") + "#connections");
+  if (!providerReady(pr)) return c.redirect("/?error=" + encodeURIComponent(`${info.name} isn't switched on yet. Follow its setup guide first.`) + "#connections");
+  const state = newToken();
+  setCookie(c, "lhq_oa", [state, pid, brand.id].join("."), { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/api/oauth/", maxAge: 900 });
+  return c.redirect(pr.authUrl(state, oaRedirect(c, pr.id)));
+});
+
+/** Saves one account a sign-in found, on this client. Connecting it again just refreshes it. */
+async function connectFound(c: Context<Env>, brandId: string, f: Found) {
+  const there = await get<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND platform=? AND external_id=?", ws(c), f.platform, f.externalId);
+  const secret = encrypt(JSON.stringify(f.secret)), profile = JSON.stringify(f.profile);
+  let id = there?.id;
+  if (id) await run("UPDATE accounts SET brand_id=?, handle=?, secret_enc=?, profile=?, status='ok', last_error=NULL WHERE id=?", brandId, f.title, secret, profile, id);
+  else {
+    id = newId("ac");
+    await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, external_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)", id, ws(c), brandId, f.platform, f.title, secret, profile, f.externalId, now());
+  }
+  const b = await brandOf(c, brandId);
+  await logActivity(ws(c), `Connected ${platform(f.platform)?.name} ${f.title} to ${b.name}`);
+  const acct = await get<AccountRow>("SELECT * FROM accounts WHERE id=?", id);
+  if (acct) await refreshChannels([acct]).catch(() => {});
+}
+
+app.get("/api/oauth/cb/:provider", async (c) => {
+  const back = (q: string) => c.redirect("/?" + q + "#connections");
+  const pr = providerById(c.req.param("provider"));
+  const [state, pid, brandId] = (getCookie(c, "lhq_oa") ?? "").split(".");
+  deleteCookie(c, "lhq_oa", { path: "/api/oauth/" });
+  const name = platform(pid ?? "")?.name ?? pr?.name ?? "The network";
+  if (c.req.query("error")) return back("error=" + encodeURIComponent(`${name} wasn't connected: ${c.req.query("error_description") || "you cancelled on its page."}`));
+  if (!pr || !state || state !== c.req.query("state") || !pid || !brandId || !pr.platforms.includes(pid)) return back("error=" + encodeURIComponent("That sign-in link expired. Try connecting again."));
+  try {
+    await brandOf(c, brandId);
+    const found = (await pr.finish(c.req.query("code") ?? "", oaRedirect(c, pr.id), pid)).filter((f) => f.platform === pid);
+    if (!found.length) throw new Error(`${name}: no account was found to connect.`);
+    if (found.length === 1) {
+      await connectFound(c, brandId, found[0]);
+      return back("connected=" + encodeURIComponent(`${name}: ${found[0].title}`) + "&brand=" + encodeURIComponent(brandId) + "&only=1");
+    }
+    // Several (e.g. Facebook Pages): let you pick which belong to this client.
+    const token = newToken();
+    await run("DELETE FROM oauth_pending WHERE expires_at < ?", now());
+    await run("INSERT INTO oauth_pending (token_hash, workspace_id, brand_id, platform, data_enc, expires_at) VALUES (?,?,?,?,?,?)",
+      sha256(token), ws(c), brandId, pid, encrypt(JSON.stringify(found)), new Date(Date.now() + 15 * 60_000).toISOString());
+    return back("pick=" + encodeURIComponent(token) + "&brand=" + encodeURIComponent(brandId) + "&only=1");
+  } catch (e) {
+    return back("error=" + encodeURIComponent(e instanceof Error ? e.message : `${name} connection failed.`));
+  }
+});
+
+const pendingOf = async (c: Context<Env>, token: string) => {
+  const p = await get<{ brand_id: string; platform: string; data_enc: string }>("SELECT brand_id, platform, data_enc FROM oauth_pending WHERE token_hash=? AND workspace_id=? AND expires_at > ?", sha256(token), ws(c), now());
+  if (!p) throw new HttpError(404, "That sign-in expired. Connect again.");
+  return { ...p, found: JSON.parse(decrypt(p.data_enc)) as Found[] };
+};
+app.get("/api/oauth/pending/:token", async (c) => {
+  const p = await pendingOf(c, c.req.param("token"));
+  const taken = new Map((await all<{ external_id: string; name: string }>("SELECT a.external_id, b.name FROM accounts a JOIN brands b ON b.id=a.brand_id WHERE a.workspace_id=? AND a.platform=?", ws(c), p.platform)).map((r) => [r.external_id, r.name]));
+  return c.json({ brandId: p.brand_id, brand: (await brandOf(c, p.brand_id)).name, platform: p.platform,
+    options: p.found.map((f) => ({ id: f.externalId, title: f.title, avatar: f.profile.avatar ?? null, handle: f.profile.handle ?? null, connectedTo: taken.get(f.externalId) ?? null })) });
+});
+app.post("/api/oauth/pending/:token", async (c) => {
+  const { ids } = z.object({ ids: z.array(z.string()).min(1, "Pick at least one.").max(50) }).parse(await c.req.json());
+  const p = await pendingOf(c, c.req.param("token"));
+  const chosen = p.found.filter((f) => ids.includes(f.externalId));
+  for (const f of chosen) await connectFound(c, p.brand_id, f);
+  await run("DELETE FROM oauth_pending WHERE token_hash=?", sha256(c.req.param("token")));
+  return c.json({ connected: chosen.map((f) => f.title) });
+});
+
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
-interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string } }
+interface Media { youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
   const media = mediaOf(p);
   const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, source: p.source ?? null };
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, remote: media.remote ?? null, source: p.source ?? null };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
@@ -370,7 +460,7 @@ const postOf = async (c: Context<Env>, id: string) => {
 /** Posts brought in from YouTube Studio are changed there, not here. */
 const editableOf = async (c: Context<Env>, id: string) => {
   const p = await postOf(c, id);
-  if (p.source) throw new HttpError(409, "This video comes from YouTube Studio. Change it there; LiveHQ picks up the changes.");
+  if (p.source) throw new HttpError(409, `This post comes from ${platform(p.source)?.name ?? "the network"}. Change it there; LiveHQ picks up the changes.`);
   return p;
 };
 const PostBody = z.object({
