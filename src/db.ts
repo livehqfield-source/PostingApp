@@ -1,17 +1,64 @@
 import { createClient, type InValue } from "@libsql/client";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { randomBytes } from "node:crypto";
+import { cfg } from "./config.js";
+import { randomId } from "./security.js";
 
-// Production: a Turso database (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN), which keeps data
-// even on hosts without permanent disks. Locally: a SQLite file in data/.
-const REMOTE = process.env.TURSO_DATABASE_URL;
-const LOCAL = process.env.DATABASE_PATH ?? "data/livehq.db";
-if (!REMOTE && LOCAL !== ":memory:") mkdirSync(dirname(LOCAL), { recursive: true });
+// Two storage backends behind one small interface:
+//  - libSQL: Turso in production (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN), or a local SQLite file / memory in Node.
+//  - Cloudflare D1, when the Worker has a DB binding.
+type Param = string | number | null;
+export type Stmt = [string, ...Param[]];
+interface Driver {
+  exec(sql: string, args: Param[]): Promise<{ rows: Record<string, unknown>[]; changes: number }>;
+  batch(stmts: Stmt[]): Promise<void>;
+}
 
-export const db = createClient(REMOTE
-  ? { url: REMOTE, authToken: process.env.TURSO_AUTH_TOKEN }
-  : { url: LOCAL === ":memory:" ? ":memory:" : "file:" + LOCAL });
+function libsqlDriver(): Driver {
+  const remote = cfg("TURSO_DATABASE_URL");
+  const local = cfg("DATABASE_PATH") ?? "data/livehq.db";
+  const client = createClient(remote
+    ? { url: remote, authToken: cfg("TURSO_AUTH_TOKEN") }
+    : { url: local === ":memory:" ? ":memory:" : "file:" + local });
+  return {
+    async exec(sql, args) {
+      const rs = await client.execute({ sql, args: args as InValue[] });
+      return { rows: rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]]))), changes: rs.rowsAffected };
+    },
+    async batch(stmts) {
+      await client.batch(stmts.map(([sql, ...args]) => ({ sql, args: args as InValue[] })), "write");
+    },
+  };
+}
+
+export function d1Driver(d1: D1Database): Driver {
+  return {
+    async exec(sql, args) {
+      const r = await d1.prepare(sql).bind(...args).all();
+      return { rows: (r.results ?? []) as Record<string, unknown>[], changes: r.meta?.changes ?? 0 };
+    },
+    async batch(stmts) {
+      await d1.batch(stmts.map(([sql, ...args]) => d1.prepare(sql).bind(...args)));
+    },
+  };
+}
+
+let driver: Driver | null = null;
+let readyP: Promise<void> | null = null;
+/** Use a Cloudflare D1 database instead of libSQL (called by the Worker when a DB binding exists). */
+export function useD1(d1: D1Database) {
+  if (!driver) driver = d1Driver(d1);
+}
+function ready(): Promise<Driver> {
+  driver ??= libsqlDriver();
+  const d = driver;
+  readyP ??= (async () => {
+    const stmts = SCHEMA.split(";").map((x) => x.trim()).filter(Boolean).map((x) => [x] as Stmt);
+    await d.batch(stmts);
+    for (const col of ["session_enc TEXT", "metrics_checked_at TEXT"]) {
+      try { await d.exec(`ALTER TABLE accounts ADD COLUMN ${col}`, []); } catch { /* already there */ }
+    }
+  })().catch((e) => { readyP = null; throw e; });
+  return readyP.then(() => d);
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -63,39 +110,23 @@ CREATE TABLE IF NOT EXISTS follower_snapshots (
 );
 `;
 
-/** Resolves once the schema exists. Every query waits for it. */
-export const ready: Promise<void> = (async () => {
-  if (!REMOTE && LOCAL !== ":memory:") await db.execute("PRAGMA journal_mode = WAL");
-  await db.execute("PRAGMA foreign_keys = ON");
-  await db.executeMultiple(SCHEMA);
-})();
-
 export const now = () => new Date().toISOString();
-export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
-
-type Param = string | number | null;
-export type Stmt = [string, ...Param[]];
-const toObj = <T>(rs: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] =>
-  rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])) as T);
+export const newId = (prefix: string) => prefix + "_" + randomId();
 
 export async function all<T>(sql: string, ...params: Param[]): Promise<T[]> {
-  await ready;
-  return toObj<T>(await db.execute({ sql, args: params as InValue[] }));
+  return (await (await ready()).exec(sql, params)).rows as T[];
 }
 export async function get<T>(sql: string, ...params: Param[]): Promise<T | undefined> {
   return (await all<T>(sql, ...params))[0];
 }
 export async function run(sql: string, ...params: Param[]): Promise<{ changes: number }> {
-  await ready;
-  const rs = await db.execute({ sql, args: params as InValue[] });
-  return { changes: rs.rowsAffected };
+  const r = await (await ready()).exec(sql, params);
+  return { changes: r.changes };
 }
-/** Runs the statements as one all-or-nothing transaction (and one network round trip on Turso). */
+/** Runs the statements as one all-or-nothing batch (one network round trip). */
 export async function tx(stmts: Stmt[]): Promise<void> {
-  await ready;
-  await db.batch(stmts.map(([sql, ...args]) => ({ sql, args: args as InValue[] })), "write");
+  if (stmts.length) await (await ready()).batch(stmts);
 }
-
 export function logActivity(workspaceId: string, message: string) {
   return run("INSERT INTO activity (workspace_id, at, message) VALUES (?, ?, ?)", workspaceId, now(), message);
 }
@@ -107,7 +138,7 @@ export interface PostRow {
 }
 export interface AccountRow {
   id: string; workspace_id: string; brand_id: string; platform: string; handle: string;
-  secret_enc: string | null; status: string; last_error: string | null; demo: number; created_at: string;
+  secret_enc: string | null; session_enc: string | null; metrics_checked_at: string | null; status: string; last_error: string | null; demo: number; created_at: string;
 }
 export interface TargetRow {
   id: string; post_id: string; platform: string; account_id: string | null; status: string;

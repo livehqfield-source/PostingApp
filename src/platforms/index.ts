@@ -3,13 +3,19 @@ import { bluesky } from "./bluesky.js";
 export interface PublishResult { externalId: string; url: string }
 export interface Metrics { likes: number; reposts: number; replies: number; quotes: number }
 
+/** A connected account as an adapter sees it. Sessions are kept so we don't log in on every run. */
+export interface AccountCtx {
+  handle: string;
+  secret: string;
+  session?: string | null;
+  saveSession?: (json: string | null) => Promise<void>;
+}
 export interface Adapter {
-  /** Verify credentials. Returns the canonical handle. */
-  connect(handle: string, secret: string): Promise<{ handle: string }>;
-  publish(handle: string, secret: string, text: string): Promise<PublishResult>;
-  metrics?(handle: string, secret: string, externalIds: string[]): Promise<Map<string, Metrics>>;
-  followers?(handle: string, secret: string): Promise<number>;
-  textLength?(text: string): number;
+  /** Verify credentials. Returns the canonical handle and a session to store. */
+  connect(ctx: AccountCtx): Promise<{ handle: string; session: string | null }>;
+  publish(ctx: AccountCtx, text: string): Promise<PublishResult>;
+  metrics?(ctx: AccountCtx, externalIds: string[]): Promise<Map<string, Metrics>>;
+  followers?(ctx: AccountCtx): Promise<number>;
 }
 
 export interface PlatformInfo {
