@@ -95,8 +95,9 @@ async function boot() {
 const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
 const NAV = () => [['calendar', 'Calendar'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0;
+const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
 function side() {
-  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}</a>`).join('');
+  $('#nav').innerHTML = NAV().map(([k, l]) => `<a href="#${k}" class="${ui.view === k ? 'on' : ''}"${ui.view === k ? ' aria-current="page"' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'approvals' && approvalCount ? `<span class="ct">${approvalCount}</span>` : ''}${k === 'connections' && newComments() ? `<span class="ct" title="New comments">${newComments()}</span>` : ''}</a>`).join('');
   $('#brands').innerHTML = [{ id: 'all', name: 'All brands', color: 'transparent' }, ...BRANDS].map(b => `<button data-act="brand" data-id="${esc(b.id)}" class="${ui.brand === b.id ? 'on' : ''}"><i class="sw" style="background:${esc(b.color)};${b.id === 'all' ? 'box-shadow:inset 0 0 0 2px currentColor' : ''}"></i>${esc(b.name)}</button>`).join('');
   $('#who').innerHTML = `<b>${esc(ME.workspace.name)}</b><br>${esc(ME.user.email)}`;
 }
@@ -147,7 +148,7 @@ async function vCal() {
 
 /* ---------- Post editor ---------- */
 function openD(p) { ui.video = null; ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
-function closeD() { ui.d = null; ui.video = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
+function closeD() { ui.panel = false; ui.d = null; ui.video = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
 function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['yt'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
 function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
 function syncD() {
@@ -334,6 +335,21 @@ async function vAppr() {
   <h2 style="margin-top:28px">Activity</h2><ul class="log">${act.map(l => `<li><time>${esc(fmtWhen(l.at))}</time><span>${esc(l.message)}</span></li>`).join('') || '<li>No activity yet.</li>'}</ul>`;
 }
 
+/* ---------- Comments panel ---------- */
+const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+function openPanel(html) { ui.d = null; ui.panel = true; $('#drawer').innerHTML = html; $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); }
+function commentsHtml(r) {
+  const list = r.comments;
+  return `<div class="dtop"><h2>Comments</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="note" style="margin-top:4px">${badge('yt')} ${esc(r.channel)} · newest first · updates every 5 minutes</p>
+  ${r.inbox ? `<div class="row" style="margin-top:10px"><a class="btn sm" href="${esc(r.inbox)}" target="_blank" rel="noopener">Reply in YouTube Studio</a></div>` : ''}
+  <div class="cl">${!r.loaded ? '<div class="empty">Loading comments from YouTube. Check back in a minute.</div>' : list.length ? list.map(c => `<div class="cm${c.isNew ? ' new' : ''}">
+    ${c.authorAvatar ? `<img src="${esc(c.authorAvatar)}" alt="" width="34" height="34" referrerpolicy="no-referrer">` : '<span class="av0"></span>'}
+    <div><div class="ch"><b>${esc(c.author)}</b><span>${esc(ago(c.at))}</span>${c.isNew ? '<span class="tag nw">New</span>' : ''}</div>
+    <p>${esc(c.text)}</p>
+    <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 60))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'}${c.replies ? ` · ${c.replies} repl${c.replies === 1 ? 'y' : 'ies'}` : ''} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open</a></div></div></div>`).join('') : '<div class="empty">No comments yet.</div>'}</div>`;
+}
+
 /* ---------- Connections ---------- */
 function ytCard(a) {
   const p = a.profile, n = v => v == null ? 'Hidden' : kf(v);
@@ -343,7 +359,7 @@ function ytCard(a) {
     <div class="yst"><div><b>${n(p.subscribers)}</b><span>Subscribers</span></div><div><b>${kf(p.views || 0)}</b><span>Views</span></div><div><b>${kf(p.videos || 0)}</b><span>Videos</span></div></div>
     ${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}
     <p>Connected ${esc(fmtD(new Date(a.created_at)))}${ago != null ? ` · updated ${ago < 2 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}` : ''}</p>
-    <div class="row"><button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync videos</button><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
+    <div class="row"><button class="btn sm${a.new_comments ? ' pri' : ''}" data-act="comments" data-id="${esc(a.id)}">💬 Comments${a.new_comments ? ` <span class="nc">${a.new_comments} new</span>` : ''}</button><button class="btn sm" data-act="sync" data-id="${esc(a.id)}">Sync videos</button><a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open channel</a><button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`;
 }
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
@@ -384,11 +400,14 @@ async function vSet() {
 /* ---------- Render & routing ---------- */
 const VIEWS = { calendar: vCal, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
 let seq = 0;
-async function render() {
+let lastHtml = '';
+async function render(quiet) {
   side(); const my = ++seq;
   try {
     const html = await VIEWS[ui.view]();
     if (my !== seq) return;
+    if (quiet && html === lastHtml) return; // nothing changed: leave the page as it is
+    lastHtml = html;
     $('#main').innerHTML = html;
     if (ro) { ro.disconnect(); ro = null; }
     if (ui.view === 'analytics' && $('#chart')) { const s = $('#chart'), data = ANA.series; ro = new ResizeObserver(() => drawChart(s, data)); ro.observe($('#chartbox')); }
@@ -401,6 +420,24 @@ function route() {
   closeD(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (ME) route(); });
+
+/* Auto update: every 30 seconds (and when you come back to the tab) the page fetches the latest posts,
+   videos, comments and approvals, and redraws only if something changed. It waits while you're editing. */
+const AUTO_VIEWS = ['calendar', 'approvals', 'connections', 'analytics'];
+let autoBusy = false;
+async function autoRefresh() {
+  if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;
+  const f = document.activeElement;
+  if (f && f.matches('input, textarea, select') && $('#main').contains(f)) return;
+  autoBusy = true;
+  try {
+    if (ui.view !== 'connections') { ACCOUNTS = await api('GET', '/api/accounts'); }
+    if (AUTO_VIEWS.includes(ui.view)) await render(true);
+    await refreshApprovalCount();
+  } catch { /* offline for a moment; try again next time */ } finally { autoBusy = false; }
+}
+setInterval(autoRefresh, 30_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoRefresh(); });
 const go = v => { if (location.hash.slice(1) === v) route(); else location.hash = v; };
 async function reloadAll() { await loadBase(); render(); refreshApprovalCount(); }
 
@@ -444,6 +481,11 @@ const handlers = {
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(`Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
+  async comments(el) {
+    const id = el.dataset.id, r = await api('GET', `/api/accounts/${id}/comments`);
+    openPanel(commentsHtml(r));
+    if (r.comments.some(c => c.isNew)) { await api('POST', `/api/accounts/${id}/comments/seen`, {}); const a = ACCOUNTS.find(x => x.id === id); if (a) a.new_comments = 0; side(); if (ui.view === 'connections') render(); }
+  },
   async disconnect(el) { await api('DELETE', '/api/accounts/' + el.dataset.id); await reloadAll(); toast('Account disconnected'); },
   async demo() { await api('POST', '/api/demo', {}); ui.brand = 'all'; store.set('brand', 'all'); await reloadAll(); toast('Sample data loaded'); },
   async undemo() { await api('DELETE', '/api/demo'); await reloadAll(); toast('Sample data removed'); },
@@ -458,7 +500,7 @@ document.addEventListener('click', async e => {
   const btn = el.tagName === 'BUTTON' ? el : null; if (btn) btn.disabled = true;
   try { await h(el); } catch (err) { fail(err); } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.d) closeD(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.d || ui.panel)) closeD(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('input', e => {
   const t = e.target, ds = t.dataset;
   if (t.id === 'q') { ui.q = t.value; $('#grid').innerHTML = grid(); }

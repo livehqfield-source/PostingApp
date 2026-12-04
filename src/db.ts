@@ -74,6 +74,9 @@ export const ready: Promise<void> = (async () => {
   // Posts brought in from a network (e.g. videos scheduled in YouTube Studio): source = platform id.
   try { await db.execute("ALTER TABLE posts ADD COLUMN source TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE posts ADD COLUMN external_id TEXT"); } catch { /* already there */ }
+  // Latest comments on a channel (JSON) and when they were last looked at.
+  try { await db.execute("ALTER TABLE accounts ADD COLUMN comments TEXT"); } catch { /* already there */ }
+  try { await db.execute("ALTER TABLE accounts ADD COLUMN comments_seen_at TEXT"); } catch { /* already there */ }
   await db.execute("CREATE INDEX IF NOT EXISTS posts_external ON posts(workspace_id, source, external_id)");
 })();
 
@@ -121,7 +124,9 @@ export interface AccountRow {
   id: string; workspace_id: string; brand_id: string; platform: string; handle: string;
   secret_enc: string | null; status: string;
   /** JSON shown on the account card, e.g. logo, subscribers, views */
-  profile?: string | null; last_error: string | null; demo: number; created_at: string;
+  profile?: string | null;
+  comments?: string | null;
+  comments_seen_at?: string | null; last_error: string | null; demo: number; created_at: string;
 }
 export interface TargetRow {
   id: string; post_id: string; platform: string; account_id: string | null; status: string;

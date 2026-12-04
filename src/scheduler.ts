@@ -91,7 +91,6 @@ export async function refreshMetrics() {
     if (!adapter || !a.secret_enc) continue;
     const secret = decrypt(a.secret_enc);
     try {
-      if (adapter.importPosts) await importFromNetwork(a);
       if (adapter.profile) {
         const p = await adapter.profile(a.handle, secret);
         await run("UPDATE accounts SET profile=?, handle=COALESCE(?, handle), last_error=NULL WHERE id=?", JSON.stringify(p), typeof p.title === "string" ? p.title : null, a.id);
@@ -117,6 +116,29 @@ export async function refreshMetrics() {
   }
 }
 
+/** Saves the account's latest comments. The first time, nothing counts as new. */
+export async function refreshComments(a: AccountRow) {
+  const adapter = platform(a.platform)?.adapter;
+  if (!adapter?.comments || !a.secret_enc || a.demo) return;
+  const list = await adapter.comments(a.handle, decrypt(a.secret_enc));
+  await run("UPDATE accounts SET comments=?, comments_seen_at=COALESCE(comments_seen_at, ?) WHERE id=?", JSON.stringify(list), now(), a.id);
+}
+
+/** Every 5 minutes: bring in new and changed videos and the latest comments for each channel. */
+export async function refreshChannels(only?: AccountRow[]) {
+  const accounts = only ?? await all<AccountRow>("SELECT * FROM accounts WHERE status='ok' AND demo=0 AND secret_enc IS NOT NULL");
+  for (const a of accounts) {
+    const adapter = platform(a.platform)?.adapter;
+    if (!adapter || !a.secret_enc) continue;
+    try {
+      if (adapter.importPosts) await importFromNetwork(a);
+      await refreshComments(a);
+    } catch (e) {
+      await run("UPDATE accounts SET last_error=? WHERE id=?", e instanceof Error ? e.message : String(e), a.id);
+    }
+  }
+}
+
 let busy = false;
 /** One scheduler pass: publish everything that's due. Safe to call often; overlapping calls are skipped. */
 export async function tick() {
@@ -133,4 +155,6 @@ export function startScheduler() {
   setInterval(() => refreshMetrics().catch((e) => console.error("metrics refresh failed", e)), 15 * 60_000).unref();
   setTimeout(tick, 2_000).unref();
   setTimeout(() => refreshMetrics().catch(() => {}), 10_000).unref();
+  setInterval(() => refreshChannels().catch((e) => console.error("channel refresh failed", e)), 5 * 60_000).unref();
+  setTimeout(() => refreshChannels().catch(() => {}), 20_000).unref();
 }

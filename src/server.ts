@@ -5,12 +5,12 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
-import { PLATFORM_IDS, platform, platformList } from "./platforms/index.js";
+import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
-import { importFromNetwork, publishPost, startScheduler, tick } from "./scheduler.js";
+import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 
@@ -154,8 +154,12 @@ app.delete("/api/brands/:id", async (c) => {
 
 /* ---------------- Social accounts ---------------- */
 app.get("/api/accounts", async (c) => {
-  const rows = await all<{ profile: string | null }>("SELECT id, brand_id, platform, handle, status, last_error, demo, created_at, profile FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c));
-  return c.json(rows.map((r) => ({ ...r, profile: r.profile ? JSON.parse(r.profile) : null })));
+  const rows = await all<{ profile: string | null; comments: string | null; comments_seen_at: string | null }>(
+    "SELECT id, brand_id, platform, handle, status, last_error, demo, created_at, profile, comments, comments_seen_at FROM accounts WHERE workspace_id=? ORDER BY created_at", ws(c));
+  return c.json(rows.map(({ comments, comments_seen_at, ...r }) => {
+    const list: RemoteComment[] = comments ? JSON.parse(comments) : [];
+    return { ...r, profile: r.profile ? JSON.parse(r.profile) : null, has_comments: comments !== null, new_comments: list.filter((x) => !comments_seen_at || x.at > comments_seen_at).length };
+  }));
 });
 app.post("/api/accounts", async (c) => {
   const b = z.object({ brandId: z.string(), platform: z.enum(PLATFORM_IDS as [string, ...string[]]), handle: z.string().trim().min(1).max(200), secret: z.string().min(1).max(500) }).parse(await c.req.json());
@@ -176,14 +180,38 @@ app.post("/api/accounts/:id/sync", async (c) => {
   if (!a) throw new HttpError(404, "Account not found.");
   const adapter = platform(a.platform)?.adapter;
   try {
-    const n = await importFromNetwork(a);
+    let n = 0;
+    if (adapter?.importPosts) n = await importFromNetwork(a);
     if (adapter?.profile && a.secret_enc) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc))), a.id);
+    await refreshComments(a);
     return c.json({ ok: true, found: n });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await run("UPDATE accounts SET last_error=? WHERE id=?", msg, a.id);
     throw new HttpError(400, msg);
   }
+});
+/* Comments people left on a channel's videos (kept fresh every 5 minutes by the scheduler). */
+app.get("/api/accounts/:id/comments", async (c) => {
+  const a = await get<AccountRow>("SELECT * FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!a) throw new HttpError(404, "Account not found.");
+  const list: RemoteComment[] = a.comments ? JSON.parse(a.comments) : [];
+  const titles = new Map<string, string>();
+  for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE brand_id=? AND media IS NOT NULL", a.brand_id)) {
+    try { const y = JSON.parse(r.media)?.youtube; if (y?.videoId) titles.set(y.videoId, y.title ?? ""); } catch { /* ignore */ }
+  }
+  let channelId: string | null = null;
+  try { if (a.platform === "yt" && a.secret_enc) channelId = parseSecret(decrypt(a.secret_enc)).channelId; } catch { /* ignore */ }
+  return c.json({
+    channel: a.handle, seenAt: a.comments_seen_at, loaded: a.comments !== null,
+    inbox: channelId ? `https://studio.youtube.com/channel/${channelId}/comments/inbox` : null,
+    comments: list.map((x) => ({ ...x, postTitle: x.postId ? titles.get(x.postId) ?? null : null, isNew: !a.comments_seen_at || x.at > a.comments_seen_at })),
+  });
+});
+app.post("/api/accounts/:id/comments/seen", async (c) => {
+  const r = await run("UPDATE accounts SET comments_seen_at=? WHERE id=? AND workspace_id=?", now(), c.req.param("id"), ws(c));
+  if (!r.changes) throw new HttpError(404, "Account not found.");
+  return c.json({ ok: true });
 });
 app.delete("/api/accounts/:id", async (c) => {
   const a = await get<{ id: string; brand_id: string; platform: string }>("SELECT id, brand_id, platform FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
@@ -224,7 +252,7 @@ app.get("/api/oauth/youtube/callback", async (c) => {
     else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, created_at) VALUES (?,?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, profile, now());
     await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
     const acct = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='yt' AND handle=? ORDER BY created_at DESC LIMIT 1", b.id, ch.title);
-    if (acct) await importFromNetwork(acct).catch((e) => run("UPDATE accounts SET last_error=? WHERE id=?", e instanceof Error ? e.message : String(e), acct.id));
+    if (acct) await refreshChannels([acct]);
     return back("connected=" + encodeURIComponent("YouTube: " + ch.title));
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message : "YouTube connection failed."));

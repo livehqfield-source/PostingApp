@@ -13,6 +13,9 @@ let keepPrivate = false;
 // Videos as YouTube Studio has them.
 const inDays = (d: number) => new Date(Date.now() + d * 864e5).toISOString();
 let studio: any[] = [];
+let comments: any[] = [];
+const comment = (id: string, videoId: string, text: string, at: string) => ({ id: "t" + id, snippet: { videoId, totalReplyCount: 1, topLevelComment: { id, snippet: {
+  authorDisplayName: "Viewer " + id, authorProfileImageUrl: "https://yt3.ggpht.com/u" + id, authorChannelUrl: "https://www.youtube.com/@v" + id, textDisplay: text, textOriginal: text, likeCount: 2, publishedAt: at } } } });
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
@@ -28,6 +31,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [, end, total] = headers.get("content-range")!.match(/bytes \d+-(\d+)\/(\d+)/)!;
     return Number(end) + 1 < Number(total) ? new Response(null, { status: 308, headers: { range: "bytes=0-" + end } }) : json({ id: "vid1" });
   }
+  if (url.includes("/youtube/v3/commentThreads?")) return json({ items: comments });
   if (url.includes("/youtube/v3/channels?part=contentDetails")) return json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
   if (url.includes("/youtube/v3/playlistItems?")) return json({ items: studio.map((v) => ({ contentDetails: { videoId: v.id } })) });
   if (url.includes("/youtube/v3/videos?part=snippet,status,statistics")) return json({ items: studio });
@@ -162,4 +166,29 @@ test("videos scheduled or published in YouTube Studio appear on the calendar, re
   await a("DELETE", "/api/accounts/" + acct.id);
   posts = (await a("GET", range)).json;
   assert.deepEqual(posts.map((p: any) => p.id), [own.id]);
+});
+
+test("new comments on a channel's videos are counted and listed", async () => {
+  studio = [{ id: "pub1", snippet: { title: "Old upload", publishedAt: inDays(-3) }, status: { privacyStatus: "public" }, statistics: {} }];
+  comments = [comment("c1", "pub1", "Great video!", inDays(-2))];
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Di", email: "di@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Story" })).json.id;
+  const s0 = await a("GET", "/api/oauth/youtube/start?brand=" + brand);
+  await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s0.location).searchParams.get("state")}`);
+  let acct = (await a("GET", "/api/accounts")).json[0];
+  assert.equal(acct.new_comments, 0); // existing comments at connect time aren't "new"
+  assert.equal(JSON.stringify(acct).includes("Great video"), false); // the list isn't sent with every page load
+
+  await new Promise((r) => setTimeout(r, 5));
+  comments = [comment("c2", "pub1", "When is part 2?", new Date().toISOString()), ...comments];
+  await a("POST", `/api/accounts/${acct.id}/sync`, {});
+  acct = (await a("GET", "/api/accounts")).json[0];
+  assert.equal(acct.new_comments, 1);
+  const list = (await a("GET", `/api/accounts/${acct.id}/comments`)).json;
+  assert.equal(list.inbox, "https://studio.youtube.com/channel/UC1/comments/inbox");
+  assert.deepEqual(list.comments.map((c: any) => [c.text, c.isNew, c.postTitle]), [["When is part 2?", true, "Old upload"], ["Great video!", false, "Old upload"]]);
+  assert.equal(list.comments[0].url, "https://www.youtube.com/watch?v=pub1&lc=c2");
+  await a("POST", `/api/accounts/${acct.id}/comments/seen`, {});
+  assert.equal((await a("GET", "/api/accounts")).json[0].new_comments, 0);
 });
