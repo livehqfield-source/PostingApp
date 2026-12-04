@@ -1,7 +1,7 @@
 # Backup keep-alive: visits LiveHQ every 10 minutes so the free Render plan never puts it to sleep.
 # The app also pings itself; this wakes it up if it ever does fall asleep.
-# Setup: GitHub repo > Settings > Secrets and variables > Actions > Variables > New repository variable
-#   Name: LIVEHQ_URL   Value: your app's address, e.g. https://livehq.onrender.com
+# The address below is LiveHQ's Render address. To use another one without editing this file, add a
+# repository variable LIVEHQ_URL (Settings > Secrets and variables > Actions > Variables).
 name: Keep LiveHQ awake
 on:
   schedule:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Ping the app
         env:
-          URL: ${{ vars.LIVEHQ_URL }}
+          URL: ${{ vars.LIVEHQ_URL || 'https://livehq-j0ak.onrender.com' }}
         run: |
           if [ -z "$URL" ]; then
             echo "LIVEHQ_URL is not set yet. Add it under Settings > Secrets and variables > Actions > Variables."
