@@ -442,19 +442,28 @@ async function vConn() {
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
   const one = ui.brand !== 'all' && BRANDS.some(b => b.id === ui.brand) ? B(ui.brand) : null, ytLive = live.some(p => p.id === 'yt');
   const sync = hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : '';
-  if (one) return `<div class="head"><div><h1>${esc(one.name)}'s connections</h1><p class="sub">Everything connected for ${esc(one.name)}. Add more of their accounts below.</p></div><div class="row">${sync}</div></div>
+  if (one) return `<div class="head"><div><h1>${esc(one.name)}'s connections</h1><p class="sub">Everything connected for ${esc(one.name)}. Add more of their accounts below.</p></div><div class="row"><button class="btn pri" data-act="addnet" data-id="${esc(one.id)}">+ Add another channel to ${esc(one.name)}</button>${sync}</div></div>
   ${brandConn(one, live, wait)}`;
   return `<div class="head"><div><h1>All clients' connections</h1><p class="sub">${BRANDS.length} client${BRANDS.length === 1 ? '' : 's'} · each client's accounts, and what you can add for them</p></div>
   <div class="row">${ytLive ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a new client from YouTube</a>' : ''}${sync}</div></div>
   ${BRANDS.length ? BRANDS.map(b => brandConn(b, live, wait)).join('') : welcome()}`;
 }
+/** The "add a channel" picker: every network, ready ones first. */
+function addNetHtml(b) {
+  const ps = [...ME.platforms].sort((x, y) => (x.availability === 'live' ? 0 : 1) - (y.availability === 'live' ? 0 : 1));
+  return `<div class="dtop"><h2>Add a channel to ${esc(b.name)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="note" style="margin-top:4px">Pick the network. You sign in on that network's own page and choose ${esc(b.name)}'s account.</p>
+  <div class="nets">${ps.map(p => p.availability === 'live' && p.connect === 'oauth'
+    ? `<a class="net" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">${badge(p.id)}<span class="nt"><b>${esc(p.name)}</b><small>Ready · sign in with Google and pick the channel</small></span><i>›</i></a>`
+    : `<div class="net off" title="${esc(p.note)}">${badge(p.id)}<span class="nt"><b>${esc(p.name)}</b><small>Coming soon · LiveHQ is waiting for ${esc(p.name)}'s approval</small></span></div>`).join('')}</div>
+  <p class="note" style="margin-top:14px">You can already plan posts for networks marked Coming soon. They'll connect here once approved.</p>`;
+}
 /** One client's box: what's connected, a button to add another channel, and the networks still to come. */
 function brandConn(b, live, wait) {
-  const acc = ACCOUNTS.filter(a => a.brand_id === b.id), ytLive = live.some(p => p.id === 'yt');
-  const hasYt = acc.some(a => a.platform === 'yt' && !a.demo);
+  const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
   return `<section class="cpg cbox" style="--cc:${esc(b.color)}">
   <div class="cph">${sw(b.color)}<div><h2><button class="link bh" data-act="brand" data-id="${esc(b.id)}" title="Show only ${esc(b.name)}">${esc(b.name)}</button></h2><span>${acc.length ? `${acc.length} account${acc.length === 1 ? '' : 's'} connected` : 'Nothing connected yet'}</span></div>
-    ${ytLive ? `<a class="btn sm${hasYt ? '' : ' pri'}" href="/api/oauth/youtube/start?brand=${encodeURIComponent(b.id)}">${badge('yt')} ${hasYt ? 'Add another channel' : 'Connect YouTube'}</a>` : ''}</div>
+    <button class="btn sm${acc.length ? '' : ' pri'}" data-act="addnet" data-id="${esc(b.id)}">+ ${acc.length ? 'Add another channel' : 'Connect a channel'}</button></div>
   ${acc.length ? `<div class="conn">${acc.map(a => a.profile && a.platform === 'yt' ? ytCard(a) : `<div class="cc"><div class="h">${badge(a.platform)}${esc(a.handle)}${a.demo ? '<span class="tag">Sample</span>' : ''}</div><p>${esc(PL[a.platform]?.name)} · connected ${esc(fmtD(new Date(a.created_at)))}</p>${a.last_error ? `<p style="color:var(--redink)">Last error: ${esc(a.last_error)}</p>` : ''}<div class="row">${a.platform === 'yt' && !a.demo ? `<a class="btn sm pri" href="/api/oauth/youtube/start?brand=${encodeURIComponent(a.brand_id)}">Reconnect</a>` : ''}<button class="btn sm" data-act="disconnect" data-id="${esc(a.id)}">Disconnect</button></div></div>`).join('')}</div>` : ''}
   ${wait.length ? `<div class="more-net"><span>Coming soon for ${esc(b.name)}:</span>${wait.map(p => `<span class="mn" title="${esc(p.note)}">${badge(p.id)}${esc(p.name)}</span>`).join('')}</div>` : ''}
   </section>`;
@@ -577,6 +586,7 @@ const handlers = {
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
   async copy(el) { const u = el.dataset.url; try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async sync(el) { toast('Syncing videos from YouTube…'); const r = await api('POST', `/api/accounts/${el.dataset.id}/sync`, {}); await reloadAll(); toast(r.warning ? `Videos synced (${r.found}). ${r.warning}` : `Synced: ${r.found} recent video${r.found === 1 ? '' : 's'} checked. See the Calendar.`); },
+  addnet(el) { openPanel(addNetHtml(B(el.dataset.id))); },
   async cdone(el) {
     await api('POST', `/api/accounts/${encodeURIComponent(el.dataset.acct)}/comments/${encodeURIComponent(el.dataset.cid)}/done`, {});
     ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Marked done');
