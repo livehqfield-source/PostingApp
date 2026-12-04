@@ -86,6 +86,7 @@ async function boot() {
   $('#auth').hidden = true; $('#app').hidden = false;
   route();
   const qs = new URLSearchParams(location.search);
+  if (qs.has('connected')) { ui.brand = 'all'; store.set('brand', 'all'); side(); }
   if (qs.has('connected') || qs.has('error')) {
     toast(qs.has('connected') ? 'Connected ' + qs.get('connected') : qs.get('error'));
     history.replaceState(null, '', location.pathname + location.hash);
@@ -149,6 +150,7 @@ function grid() {
 function welcome() {
   return `<div class="welcome"><h2>Start with your first brand</h2><p class="sub" style="margin-bottom:16px">A brand is a business or client you post for. Each one gets its own accounts, calendar and approvals. Add as many as you like.</p>
   <form class="row" id="firstbrand"><input type="text" id="fbn" placeholder="e.g. Harbor Coffee Co." aria-label="Brand name" maxlength="80" style="flex:1;min-width:14em"><button class="btn pri" type="submit">Add brand</button></form>
+  ${ME && ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? `<p class="note" style="margin-top:14px">Or <a href="/api/oauth/youtube/start?brand=new" style="color:inherit;font-weight:600">add a YouTube channel</a> and LiveHQ creates the client for you.</p>` : ''}
   <p class="note" style="margin-top:16px">Want to look around first? <button class="link" data-act="demo">Load sample data</button> with two sample brands, a month of posts and analytics. You can remove it any time in Settings.</p></div>`;
 }
 async function vCal() {
@@ -407,7 +409,8 @@ function ytCard(a) {
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
-  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div>${hasChannels() ? '<div class="row"><button class="btn pri" data-act="syncall">Sync all channels</button></div>' : ''}</div>
+  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div><div class="row">${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<a class="btn pri" href="/api/oauth/youtube/start?brand=new">+ Add a YouTube channel</a>' : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}</div></div>
+  ${ME.platforms.some(p => p.id === 'yt' && p.availability === 'live') ? '<p class="note" style="margin:-6px 0 14px">Add each client\'s channel: pick it on Google\'s screen and LiveHQ creates the client, connects it and brings in its videos. If your channels share one Google login, Google lists them so you can choose.</p>' : ''}
   ${BRANDS.length ? BRANDS.map(b => {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
     return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">

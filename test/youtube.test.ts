@@ -222,3 +222,20 @@ test("a missing comments permission doesn't stop videos syncing, and says to rec
   assert.equal(acc.length, 1);
   assert.equal(acc[0].last_error, null);
 });
+
+test("Add a YouTube channel creates the client from the channel, and never twice", async () => {
+  commentsForbidden = false; studio = []; comments = [];
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Fi", email: "fi@example.com", password: "correct horse" });
+  for (let i = 0; i < 2; i++) {
+    const s = await a("GET", "/api/oauth/youtube/start?brand=new");
+    assert.equal(s.status, 302);
+    const cb = await a("GET", `/api/oauth/youtube/callback?code=c&state=${new URL(s.location).searchParams.get("state")}`);
+    assert.match(cb.location, /connected=YouTube/);
+  }
+  const brands = (await a("GET", "/api/brands")).json;
+  assert.deepEqual(brands.map((b: any) => b.name), ["Studio Channel"]);
+  const accts = (await a("GET", "/api/accounts")).json;
+  assert.equal(accts.length, 1);
+  assert.equal(accts[0].brand_id, brands[0].id);
+});

@@ -255,9 +255,10 @@ const siteUrl = (c: Context) => BASE_URL || new URL(c.req.url).origin;
 const ytRedirect = (c: Context) => siteUrl(c) + "/api/oauth/youtube/callback";
 app.get("/api/oauth/youtube/start", async (c) => {
   if (!youtubeConfigured()) return c.redirect("/?error=" + encodeURIComponent("YouTube isn't switched on yet: add the Google keys first.") + "#connections");
-  const b = await brandOf(c, c.req.query("brand") ?? "");
+  // brand=new: LiveHQ creates the client (brand) from the channel you pick.
+  const target = c.req.query("brand") === "new" ? "new" : (await brandOf(c, c.req.query("brand") ?? "")).id;
   const state = newToken();
-  setCookie(c, "lhq_yt", state + "." + b.id, { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/api/oauth/", maxAge: 600 });
+  setCookie(c, "lhq_yt", state + "." + target, { httpOnly: true, sameSite: "Lax", secure: PROD, path: "/api/oauth/", maxAge: 600 });
   return c.redirect(authUrl(state, ytRedirect(c)));
 });
 app.get("/api/oauth/youtube/callback", async (c) => {
@@ -267,18 +268,30 @@ app.get("/api/oauth/youtube/callback", async (c) => {
   if (c.req.query("error")) return back("error=" + encodeURIComponent("YouTube wasn't connected: you cancelled on Google's page."));
   if (!state || state !== c.req.query("state") || !brandId) return back("error=" + encodeURIComponent("That sign-in link expired. Try connecting YouTube again."));
   try {
-    const b = await brandOf(c, brandId);
     const ch = await finishAuth(c.req.query("code") ?? "", ytRedirect(c));
     const secret = encrypt(JSON.stringify({ refreshToken: ch.refreshToken, channelId: ch.channelId }));
-    const existing = await all<{ id: string; secret_enc: string | null }>("SELECT id, secret_enc FROM accounts WHERE brand_id=? AND platform='yt' AND demo=0", b.id);
-    const same = existing.find((a) => { try { return a.secret_enc && parseSecret(decrypt(a.secret_enc)).channelId === ch.channelId; } catch { return false; } });
+    // Is this channel already connected anywhere in the workspace?
+    const existing = await all<{ id: string; brand_id: string; secret_enc: string | null }>("SELECT id, brand_id, secret_enc FROM accounts WHERE workspace_id=? AND platform='yt' AND demo=0", ws(c));
+    const channelOf = (a: { secret_enc: string | null }) => { try { return a.secret_enc ? parseSecret(decrypt(a.secret_enc)).channelId : null; } catch { return null; } };
+    let b: { id: string; name: string };
+    if (brandId === "new") {
+      const there = existing.find((a) => channelOf(a) === ch.channelId);
+      if (there) b = await brandOf(c, there.brand_id);
+      else {
+        const n = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM brands WHERE workspace_id=?", ws(c)))!.n;
+        b = { id: newId("br"), name: ch.title };
+        await run("INSERT INTO brands (id, workspace_id, name, color, created_at) VALUES (?,?,?,?,?)", b.id, ws(c), b.name, COLORS[n % COLORS.length], now());
+        await logActivity(ws(c), `Added brand ${b.name}`);
+      }
+    } else b = await brandOf(c, brandId);
+    const same = existing.find((a) => a.brand_id === b.id && channelOf(a) === ch.channelId);
     const profile = JSON.stringify(ch.profile);
     if (same) await run("UPDATE accounts SET handle=?, secret_enc=?, profile=?, status='ok', last_error=NULL WHERE id=?", ch.title, secret, profile, same.id);
     else await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, created_at) VALUES (?,?,?,?,?,?,?,?)", newId("ac"), ws(c), b.id, "yt", ch.title, secret, profile, now());
     await logActivity(ws(c), `Connected YouTube channel ${ch.title} to ${b.name}`);
     const acct = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='yt' AND handle=? ORDER BY created_at DESC LIMIT 1", b.id, ch.title);
     if (acct) await refreshChannels([acct]);
-    return back("connected=" + encodeURIComponent("YouTube: " + ch.title));
+    return back("connected=" + encodeURIComponent("YouTube: " + ch.title) + "&brand=" + encodeURIComponent(b.id));
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message : "YouTube connection failed."));
   }
