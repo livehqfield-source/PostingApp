@@ -110,7 +110,7 @@ async function refreshApprovalCount() {
 /* ---------- Calendar ---------- */
 function card(p) {
   const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
-  return `<div class="pc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
+  return `<div class="pc cc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
   <span class="pt"><span class="t">${fmtT(hm(d))}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span>
   <span class="tx">${esc(p.text)}</span>
   <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? '<span class="tag">From YouTube</span>' : ''}</span></div>`;
@@ -120,12 +120,14 @@ function monthRange() { const a = mon(ui.ms), last = new Date(ui.ms.getFullYear(
 function mcard(p) {
   const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
   const title = p.youtube && p.youtube.title ? p.youtube.title : p.text.split('\n')[0];
-  return `<div class="pc mini ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(B(p.brandId).name)} · ${esc(SL[p.status] || p.status)}: ${esc(title)}">
-  <span class="mt">${fmtT(hm(d))}</span>${p.platforms.slice(0, 2).map(badge).join('')}<span class="mx">${esc(title)}</span></div>`;
+  return `<div class="pc mini cc ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(B(p.brandId).name)} · ${esc(SL[p.status] || p.status)}: ${esc(title)}">
+  ${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? '<i class="rd" aria-label="Needs attention"></i>' : ''}<span class="mt">${fmtT(hm(d))}</span>${p.platforms.slice(0, 2).map(badge).join('')}<span class="mx">${esc(title)}</span></div>`;
 }
+/** Each day groups posts by client (same order as the client list), then by time. */
+function byClient(ps) { const o = id => { const i = BRANDS.findIndex(b => b.id === id); return i < 0 ? 1e3 : i; }; return [...ps].sort((a, b) => o(a.brandId) - o(b.brandId) || a.scheduledAt.localeCompare(b.scheduledAt)); }
 function monthGrid() {
   const today = ymd(new Date()), q = ui.q.toLowerCase(), [a, , weeks] = monthRange(), m = ui.ms.getMonth();
-  const ps = visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q));
+  const ps = byClient(visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q)));
   const head = DN.map(n => `<div class="mh">${n}</div>`).join('');
   return head + [...Array(weeks * 7)].map((_, i) => {
     const d = add(a, i), ds = ymd(d), items = ps.filter(p => ymd(new Date(p.scheduledAt)) === ds), MAX = 4;
@@ -137,7 +139,7 @@ function monthGrid() {
 function grid() {
   if (ui.cal === 'month') return monthGrid();
   const today = ymd(new Date()), q = ui.q.toLowerCase();
-  const ps = visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q));
+  const ps = byClient(visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q)));
   return [...Array(7)].map((_, i) => {
     const d = add(ui.ws, i), ds = ymd(d);
     const items = ps.filter(p => ymd(new Date(p.scheduledAt)) === ds);
@@ -194,7 +196,7 @@ async function vMonth() {
   ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
   ${clientChips(ui.posts.filter(p => new Date(p.scheduledAt).getMonth() === ui.ms.getMonth()))}
   <div class="month" id="grid">${monthGrid()}</div>
-  <div class="legend">${BRANDS.length > 1 ? '<span>Each colour is a client.</span>' : ''}<span>Faded: already published</span><span>Red outline: needs approval</span></div>`;
+  <div class="legend">${BRANDS.length > 1 ? '<span>Each colour is a client.</span>' : ''}<span>Faded: already published</span><span><i class="rd"></i> needs approval</span><span>Change a client's colour in Settings</span></div>`;
 }
 /** Show the calendar around this date (both views). */
 function focusDate(d) { ui.ws = mon(d); ui.ms = firstOfMonth(d); }
@@ -440,6 +442,8 @@ async function vSet() {
   const hasDemo = BRANDS.some(b => b.demo);
   return `<div class="head"><div><h1>Settings</h1></div></div>
   <div class="price"><div class="panel"><h3>Workspace</h3><form id="wsf"><label class="f" for="wsn">Name</label><div class="row"><input type="text" id="wsn" value="${esc(ME.workspace.name)}" maxlength="80" style="flex:1"><button class="btn" type="submit">Save</button></div></form>
+  ${BRANDS.length ? `<h3 style="margin-top:24px">Client colours</h3><p class="note" style="margin-top:4px">Each client's posts are outlined in this colour on the calendar. Pick their brand colour.</p>
+  <div class="ccol">${BRANDS.map(b => `<label class="row"><input type="color" class="bcol" data-id="${esc(b.id)}" value="${esc(b.color)}" aria-label="Colour for ${esc(b.name)}"><span>${esc(b.name)}</span></label>`).join('')}</div>` : ''}
   <h3 style="margin-top:24px">AI assistance</h3>
   <label class="switch"><input type="checkbox" id="aitog"${aiOn() ? ' checked' : ''}><span>Show AI features (composer, rewrite, plain-language insights)</span></label>
   <p class="note">AI is optional. With it off, everything else works the same and you write every post yourself. ${ME.ai.claude ? 'A Claude key is set up on this server.' : 'No Claude key is set up on this server, so AI features use a basic built-in writer.'}</p>
@@ -582,6 +586,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
   if (t.id === 'dvid' && ui.d) { ui.video = t.files[0] || null; const n = $('#dvidn'); if (n && ui.video) n.textContent = `Ready to upload: ${ui.video.name} (${(ui.video.size / 1048576).toFixed(1)} MB). It uploads when you save.`; }
+  if (t.classList.contains('bcol')) { try { await api('PATCH', '/api/brands/' + encodeURIComponent(t.dataset.id), { color: t.value }); await loadBase(); side(); toast('Colour saved'); } catch (err) { fail(err); } }
   if (t.id === 'aitog') { try { await api('PATCH', '/api/settings', { aiEnabled: t.checked }); ME.workspace.aiEnabled = t.checked; side(); toast(t.checked ? 'AI features on' : 'AI features off. Everything else works the same.'); } catch (err) { t.checked = !t.checked; fail(err); } }
 });
 document.addEventListener('submit', async e => {
