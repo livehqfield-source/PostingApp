@@ -181,7 +181,7 @@ app.post("/api/accounts/:id/sync", async (c) => {
   const adapter = platform(a.platform)?.adapter;
   try {
     let n = 0;
-    if (adapter?.importPosts) n = await importFromNetwork(a);
+    if (adapter?.importPosts) n = (await importFromNetwork(a)).total;
     if (adapter?.profile && a.secret_enc) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc))), a.id);
     await refreshComments(a);
     return c.json({ ok: true, found: n });
@@ -191,6 +191,31 @@ app.post("/api/accounts/:id/sync", async (c) => {
     throw new HttpError(400, msg);
   }
 });
+/* Sync every connected channel at once: videos, channel details and comments. */
+app.post("/api/sync-all", async (c) => {
+  const accounts = await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND status='ok' AND demo=0 AND secret_enc IS NOT NULL", ws(c));
+  let channels = 0, scheduled = 0, published = 0;
+  const errors: string[] = [];
+  for (const a of accounts) {
+    const adapter = platform(a.platform)?.adapter;
+    if (!adapter?.importPosts) continue;
+    channels++;
+    try {
+      const r = await importFromNetwork(a);
+      scheduled += r.scheduled; published += r.published;
+      if (adapter.profile) await run("UPDATE accounts SET profile=?, last_error=NULL WHERE id=?", JSON.stringify(await adapter.profile(a.handle, decrypt(a.secret_enc!))), a.id);
+      await refreshComments(a);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      errors.push(`${a.handle}: ${msg}`);
+      await run("UPDATE accounts SET last_error=? WHERE id=?", msg, a.id);
+    }
+  }
+  // Where to look: the next video that's scheduled to go out.
+  const next = await get<{ scheduled_at: string }>("SELECT scheduled_at FROM posts WHERE workspace_id=? AND status='scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 1", ws(c), now());
+  return c.json({ channels, scheduled, published, errors, next: next?.scheduled_at ?? null });
+});
+
 /* Comments people left on a channel's videos (kept fresh every 5 minutes by the scheduler). */
 app.get("/api/accounts/:id/comments", async (c) => {
   const a = await get<AccountRow>("SELECT * FROM accounts WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));

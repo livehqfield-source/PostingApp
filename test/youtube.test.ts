@@ -162,6 +162,9 @@ test("videos scheduled or published in YouTube Studio appear on the calendar, re
   assert.equal(posts.length, 3); // pub1, sch1 and the LiveHQ post (not a copy of vid1)
   assert.equal(new Date(posts.find((p: any) => p.youtube?.videoId === "sch1").scheduledAt).toISOString().slice(0, 10), inDays(3).slice(0, 10));
 
+  const all = await a("POST", "/api/sync-all", {});
+  assert.deepEqual({ ...all.json, next: !!all.json.next }, { channels: 1, scheduled: 2, published: 1, errors: [], next: true });
+
   // Disconnecting the channel removes its imported videos
   await a("DELETE", "/api/accounts/" + acct.id);
   posts = (await a("GET", range)).json;

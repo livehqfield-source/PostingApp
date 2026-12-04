@@ -48,9 +48,9 @@ export async function publishDue() {
  * Brings a connected account's own recent and scheduled posts (e.g. videos scheduled in YouTube Studio)
  * into the calendar, read-only. Posts LiveHQ itself made are skipped so nothing shows twice.
  */
-export async function importFromNetwork(a: AccountRow): Promise<number> {
+export async function importFromNetwork(a: AccountRow): Promise<{ total: number; scheduled: number; published: number }> {
   const adapter = platform(a.platform)?.adapter;
-  if (!adapter?.importPosts || !a.secret_enc || a.demo) return 0;
+  if (!adapter?.importPosts || !a.secret_enc || a.demo) return { total: 0, scheduled: 0, published: 0 };
   const items = await adapter.importPosts(a.handle, decrypt(a.secret_enc));
   const ours = new Set<string>();
   for (const r of await all<{ media: string }>("SELECT media FROM posts WHERE workspace_id=? AND source IS NULL AND media IS NOT NULL", a.workspace_id)) {
@@ -78,7 +78,8 @@ export async function importFromNetwork(a: AccountRow): Promise<number> {
       newId("tg"), id, a.platform, a.id, "published", v.externalId, v.url, v.metrics.likes, v.metrics.reposts, v.metrics.replies, v.metrics.quotes, t]);
   }
   await tx(stmts);
-  return items.length;
+  const scheduled = items.filter((v) => v.state === "scheduled").length;
+  return { total: items.length, scheduled, published: items.length - scheduled };
 }
 
 /** Pull likes, reposts and replies for posts published in the last 30 days, and a daily follower count. */

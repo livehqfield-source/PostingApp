@@ -20,7 +20,8 @@ const LOCKED = ['published', 'publishing', 'partial'];
 
 let ME = null, BRANDS = [], ACCOUNTS = [], PL = {}, PIDS = [];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('lhq.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('lhq.' + k, JSON.stringify(v)); } catch { } } };
-const ui = { view: 'calendar', brand: store.get('brand', 'all'), ws: mon(new Date()), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
+const firstOfMonth = d => new Date(d.getFullYear(), d.getMonth(), 1);
+const ui = { view: 'calendar', brand: store.get('brand', 'all'), ws: mon(new Date()), ms: firstOfMonth(new Date()), cal: store.get('cal', 'month'), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
   c: { src: '', plats: ['yt', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
 
 async function api(method, path, body) {
@@ -113,7 +114,27 @@ function card(p) {
   <span class="tx">${esc(p.text)}</span>
   <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? '<span class="tag">From YouTube</span>' : ''}</span></div>`;
 }
+/* Month view: whole weeks covering the month; each day lists its posts compactly. */
+function monthRange() { const a = mon(ui.ms), last = new Date(ui.ms.getFullYear(), ui.ms.getMonth() + 1, 0); const weeks = Math.ceil((Math.round((last - a) / 864e5) + 1) / 7); return [a, add(a, weeks * 7), weeks]; }
+function mcard(p) {
+  const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
+  const title = p.youtube && p.youtube.title ? p.youtube.title : p.text.split('\n')[0];
+  return `<div class="pc mini ms-${esc(p.status)}${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}" title="${esc(SL[p.status] || p.status)}: ${esc(title)}">
+  <span class="mt">${fmtT(hm(d))}</span>${p.platforms.slice(0, 2).map(badge).join('')}<span class="mx">${esc(title)}</span></div>`;
+}
+function monthGrid() {
+  const today = ymd(new Date()), q = ui.q.toLowerCase(), [a, , weeks] = monthRange(), m = ui.ms.getMonth();
+  const ps = visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q));
+  const head = DN.map(n => `<div class="mh">${n}</div>`).join('');
+  return head + [...Array(weeks * 7)].map((_, i) => {
+    const d = add(a, i), ds = ymd(d), items = ps.filter(p => ymd(new Date(p.scheduledAt)) === ds), MAX = 4;
+    return `<section class="day mday${ds === today ? ' today' : ''}${ds < today ? ' past' : ''}${d.getMonth() !== m ? ' other' : ''}" data-date="${ds}">
+    <div class="dh"><b>${d.getDate()}</b>${ds >= today && BRANDS.length ? `<button class="add" data-act="slot" data-date="${ds}" data-time="09:00" aria-label="New post on ${esc(fmtD(d))}">+</button>` : ''}</div>
+    <div class="posts">${items.slice(0, MAX).map(mcard).join('')}${items.length > MAX ? `<button class="more" data-act="weekof" data-date="${ds}">+${items.length - MAX} more</button>` : ''}</div></section>`;
+  }).join('');
+}
 function grid() {
+  if (ui.cal === 'month') return monthGrid();
   const today = ymd(new Date()), q = ui.q.toLowerCase();
   const ps = visible(ui.posts).filter(p => !q || p.text.toLowerCase().includes(q));
   return [...Array(7)].map((_, i) => {
@@ -131,6 +152,7 @@ function welcome() {
   <p class="note" style="margin-top:16px">Want to look around first? <button class="link" data-act="demo">Load sample data</button> with two sample brands, a month of posts and analytics. You can remove it any time in Settings.</p></div>`;
 }
 async function vCal() {
+  if (ui.cal === 'month') return vMonth();
   const a = ui.ws, b = add(ui.ws, 7);
   [ui.posts, ui.best] = await Promise.all([
     api('GET', `/api/posts?from=${encodeURIComponent(a.toISOString())}&to=${encodeURIComponent(b.toISOString())}`),
@@ -140,11 +162,32 @@ async function vCal() {
   const lab = MN[a.getMonth()] + ' ' + a.getDate() + ' – ' + (e.getMonth() !== a.getMonth() ? MN[e.getMonth()] + ' ' : '') + e.getDate() + ', ' + e.getFullYear();
   return `<div class="head"><div><h1>${wk.length} post${wk.length === 1 ? '' : 's'} this week${na ? `, ${na} waiting on a client` : ''}</h1><p class="sub">${lab} · drag a post to another day to move it</p></div>
   <div class="row"><input type="search" id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(ui.q)}">
-  <button class="btn" data-act="prev" aria-label="Previous week">‹</button><button class="btn" data-act="today">Today</button><button class="btn" data-act="next" aria-label="Next week">›</button>
-  <button class="btn pri" data-act="new"${BRANDS.length ? '' : ' disabled'}>New post</button></div></div>
+  ${calTools('week')}</div></div>
   ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
   <div class="week" id="grid">${grid()}</div>`;
 }
+
+const hasChannels = () => ACCOUNTS.some(a => a.platform === 'yt' && !a.demo);
+function calTools(kind) {
+  return `<div class="seg" role="group" aria-label="Calendar view"><button class="btn${ui.cal === 'month' ? ' on' : ''}" data-act="calmode" data-m="month" aria-pressed="${ui.cal === 'month'}">Month</button><button class="btn${ui.cal === 'week' ? ' on' : ''}" data-act="calmode" data-m="week" aria-pressed="${ui.cal === 'week'}">Week</button></div>
+  <button class="btn" data-act="prev" aria-label="Previous ${kind}">‹</button><button class="btn" data-act="today">Today</button><button class="btn" data-act="next" aria-label="Next ${kind}">›</button>
+  ${hasChannels() ? '<button class="btn" data-act="syncall">Sync all channels</button>' : ''}
+  <button class="btn pri" data-act="new"${BRANDS.length ? '' : ' disabled'}>New post</button>`;
+}
+async function vMonth() {
+  const [a, b] = monthRange();
+  ui.posts = await api('GET', `/api/posts?from=${encodeURIComponent(a.toISOString())}&to=${encodeURIComponent(b.toISOString())}`);
+  const inMonth = visible(ui.posts).filter(p => new Date(p.scheduledAt).getMonth() === ui.ms.getMonth());
+  const na = inMonth.filter(p => p.status === 'approval' || p.status === 'changes').length, sch = inMonth.filter(p => p.status === 'scheduled').length;
+  const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][ui.ms.getMonth()];
+  return `<div class="head"><div><h1>${month} ${ui.ms.getFullYear()}</h1><p class="sub">${inMonth.length} post${inMonth.length === 1 ? '' : 's'}${sch ? `, ${sch} scheduled` : ''}${na ? `, ${na} waiting on a client` : ''} · drag a post to another day to move it</p></div>
+  <div class="row"><input type="search" id="q" placeholder="Search posts" aria-label="Search posts" value="${esc(ui.q)}">${calTools('month')}</div></div>
+  ${BRANDS.length ? '' : welcome() + '<div style="height:20px"></div>'}
+  <div class="month" id="grid">${monthGrid()}</div>
+  <div class="legend"><span><i class="lg s-scheduled"></i>Scheduled</span><span><i class="lg s-approval"></i>Needs approval</span><span><i class="lg s-draft"></i>Draft</span><span><i class="lg s-published"></i>Published</span></div>`;
+}
+/** Show the calendar around this date (both views). */
+function focusDate(d) { ui.ws = mon(d); ui.ms = firstOfMonth(d); }
 
 /* ---------- Post editor ---------- */
 function openD(p) { ui.video = null; ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
@@ -276,7 +319,7 @@ async function pushOuts(status) {
   }
   const n = outs.length; c.out = [];
   if (status === 'approval') { go('approvals'); toast(n + ' post' + (n === 1 ? '' : 's') + ' sent for approval. Copy the links from Approvals.'); }
-  else { ui.ws = mon(new Date(outs[0].date + 'T00:00')); go('calendar'); toast(n + ' post' + (n === 1 ? '' : 's') + ' scheduled'); }
+  else { focusDate(new Date(outs[0].date + 'T00:00')); go('calendar'); toast(n + ' post' + (n === 1 ? '' : 's') + ' scheduled'); }
 }
 
 /* ---------- Analytics ---------- */
@@ -364,7 +407,7 @@ function ytCard(a) {
 async function vConn() {
   ACCOUNTS = await api('GET', '/api/accounts');
   const live = ME.platforms.filter(p => p.availability === 'live'), wait = ME.platforms.filter(p => p.availability !== 'live');
-  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div></div>
+  return `<div class="head"><div><h1>Connect the accounts each brand posts to</h1><p class="sub">${esc(live.map(p => p.name).join(' and '))} work${live.length === 1 ? 's' : ''} today. The other networks need their own API approval before LiveHQ can post there.</p></div>${hasChannels() ? '<div class="row"><button class="btn pri" data-act="syncall">Sync all channels</button></div>' : ''}</div>
   ${BRANDS.length ? BRANDS.map(b => {
     const acc = ACCOUNTS.filter(a => a.brand_id === b.id);
     return `<section class="sec"><h2 class="row">${sw(b.color)}${esc(b.name)}</h2><div class="conn">
@@ -443,7 +486,19 @@ async function reloadAll() { await loadBase(); render(); refreshApprovalCount();
 
 const handlers = {
   async brand(el) { ui.brand = el.dataset.id; store.set('brand', ui.brand); if (BRANDS.some(b => b.id === ui.brand)) ui.c.brandId = ui.brand; closeD(); render(); refreshApprovalCount(); },
-  prev() { ui.ws = add(ui.ws, -7); render(); }, next() { ui.ws = add(ui.ws, 7); render(); }, today() { ui.ws = mon(new Date()); render(); },
+  prev() { if (ui.cal === 'month') ui.ms = new Date(ui.ms.getFullYear(), ui.ms.getMonth() - 1, 1); else ui.ws = add(ui.ws, -7); render(); },
+  next() { if (ui.cal === 'month') ui.ms = new Date(ui.ms.getFullYear(), ui.ms.getMonth() + 1, 1); else ui.ws = add(ui.ws, 7); render(); },
+  today() { focusDate(new Date()); render(); },
+  calmode(el) { ui.cal = el.dataset.m; store.set('cal', ui.cal); if (ui.cal === 'month') ui.ms = firstOfMonth(add(ui.ws, 3)); else if (mon(new Date()) >= mon(ui.ms) && new Date() < new Date(ui.ms.getFullYear(), ui.ms.getMonth() + 1, 1)) ui.ws = mon(new Date()); else ui.ws = mon(ui.ms); render(); },
+  weekof(el) { ui.cal = 'week'; store.set('cal', 'week'); ui.ws = mon(parseYmd(el.dataset.date)); render(); },
+  async syncall() {
+    toast('Syncing all channels with YouTube…');
+    const r = await api('POST', '/api/sync-all', {});
+    ACCOUNTS = await api('GET', '/api/accounts');
+    focusDate(r.next ? new Date(r.next) : new Date());
+    if (ui.view !== 'calendar') go('calendar'); else render();
+    toast(r.errors.length ? `Synced with problems: ${r.errors[0]}` : `Synced ${r.channels} channel${r.channels === 1 ? '' : 's'}: ${r.scheduled} scheduled and ${r.published} published video${r.published === 1 ? '' : 's'} on your calendar.`);
+  },
   new() { newPost(); }, slot(el) { newPost(el.dataset.date, el.dataset.time); },
   async open(el) {
     let p = ui.posts.find(x => x.id === el.dataset.id);
@@ -452,7 +507,7 @@ const handlers = {
   },
   close() { closeD(); },
   dtog(el) { syncD(); const ps = ui.d.platforms, i = ps.indexOf(el.dataset.p); if (i >= 0) ps.splice(i, 1); else ps.push(el.dataset.p); drawer(); },
-  async dsave(el) { const s = await saveD(el.dataset.s); closeD(); ui.ws = mon(new Date(s.scheduledAt)); render(); toast(el.dataset.s === 'draft' ? 'Draft saved' : 'Scheduled for ' + fmtWhen(s.scheduledAt)); },
+  async dsave(el) { const s = await saveD(el.dataset.s); closeD(); focusDate(new Date(s.scheduledAt)); render(); toast(el.dataset.s === 'draft' ? 'Draft saved' : 'Scheduled for ' + fmtWhen(s.scheduledAt)); },
   async dsend() { const s = await saveD(ui.d.status === 'changes' ? 'changes' : 'draft'); const r = await api('POST', `/api/posts/${s.id}/request-approval`, {}); ui.links[s.id] = r.url; ui.d.status = 'approval'; drawer(); render(); refreshApprovalCount(); toast('Approval link ready. Copy it and send it to your client.'); },
   async dapprove() { const s = await saveD(ui.d.status); await api('POST', `/api/posts/${s.id}/approve`, {}); closeD(); render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async dpub() { const s = await saveD(ui.d.status === 'draft' ? 'scheduled' : ui.d.status); toast('Publishing…'); const r = await api('POST', `/api/posts/${s.id}/publish-now`, {}); ui.d = fromPost(r); drawer(); render(); toast(r.status === 'published' ? 'Published' : r.status === 'partial' ? 'Published to some platforms. See the details.' : 'Couldn\'t publish. See the details.'); },

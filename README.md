@@ -6,7 +6,7 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 
 - **Accounts and workspaces:** sign up with email and password. Each workspace has its own brands, posts and data.
 - **Unlimited brands:** each business or client you post for is a brand with its own accounts.
-- **Calendar:** a week view of every post. Drag a post to another day to move it, with undo. Open slots show your best posting times, worked out from your own results.
+- **Calendar:** a month view (default) and a week view of every post. **Sync all channels** pulls in every channel's videos and jumps to the next scheduled one. Drag a post to another day to move it, with undo. Open slots show your best posting times, worked out from your own results.
 - **Post editor:** choose platforms, see character limits for each one, then save a draft, schedule, publish now, duplicate or delete.
 - **Client approvals:** **Send for approval** creates a private link. Your client approves or asks for changes with a comment, and needs no account. Every decision goes into the activity log.
 - **Real publishing to Bluesky:** connect an account with an app password. The scheduler publishes due posts every 30 seconds and records the result for each platform, including a link to the live post or the reason it failed.
