@@ -262,7 +262,7 @@ function drawer() {
     ${d.id ? `<button class="btn" data-act="ddup">Duplicate</button><button class="btn" data-act="ddel">Delete</button>` : ''}`}</div>
   ${link ? `<div class="linkbox"><span class="url">${esc(link)}</span><button class="btn sm" data-act="copy" data-url="${esc(link)}">Copy link</button></div><p class="note">Send this to your client. They can approve or ask for changes without an account.</p>` : ''}
   <div class="prev"><div class="ph"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(fmtD(parseYmd(d.date)))}, ${fmtT(d.time)}</div></div></div>
-  ${d.platforms.includes('tt') && clipSrc(d) ? `<video class="pvid" src="${esc(clipSrc(d))}" controls playsinline muted loop preload="metadata" aria-label="The TikTok video"></video>` : ''}${photoSrc(d) && !(d.platforms.length === 1 && d.platforms[0] === 'tt') ? `<img class="pimg" src="${esc(photoSrc(d))}" alt="">` : ''}<div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
+  ${d.platforms.includes('tt') && clipSrc(d) ? `<video class="pvid" src="${esc(clipSrc(d))}${ui.clipUrl ? '' : '#t=0.1'}"${!ui.clipUrl && photoSrc(d) ? ` poster="${esc(photoSrc(d))}"` : ''} controls playsinline loop preload="metadata" aria-label="The TikTok video"></video>` : ''}${photoSrc(d) && !(d.platforms.length === 1 && d.platforms[0] === 'tt') ? `<img class="pimg" src="${esc(photoSrc(d))}" alt="">` : ''}<div class="pbody" id="dprev">${esc(d.text) || '<span style="color:var(--mute)">Your post preview</span>'}</div></div>`;
 }
 const photoSrc = d => ui.photoUrl || (!ui.dropPhoto && d.image && d.image.url) || '';
 function photoBlock(d, lock) {

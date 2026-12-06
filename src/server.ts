@@ -39,7 +39,9 @@ app.onError((err, c) => {
 app.use("*", async (c, next) => {
   await next();
   // Pages are always checked for a newer version, so changes show up straight away.
-  if (c.req.method === "GET" && (c.res.headers.get("content-type") ?? "").startsWith("text/html") && !c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-cache");
+  // So do the backend's script and styles (unless the address carries a ?v= version), or phones keep running an old copy.
+  const type = c.res.headers.get("content-type") ?? "";
+  if (c.req.method === "GET" && !c.res.headers.has("Cache-Control") && (type.startsWith("text/html") || (/javascript|text\/css/.test(type) && !c.req.query("v")))) c.header("Cache-Control", "no-cache");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Frame-Options", "DENY");
