@@ -90,6 +90,9 @@ export const ready: Promise<void> = (async () => {
   await db.execute("CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, user_id TEXT NOT NULL, name TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, hint TEXT NOT NULL, created_at TEXT NOT NULL, last_used_at TEXT)");
   // Photos attached to posts. Served publicly at /m/<id> so Facebook and Instagram can fetch them.
   await db.execute("CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL)");
+  // Website visitor stats (no cookies, no IP addresses): see siteStats.ts
+  await db.execute("CREATE TABLE IF NOT EXISTS site_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL, visitor TEXT NOT NULL)");
+  await db.execute("CREATE INDEX IF NOT EXISTS site_visits_at ON site_visits(at)");
 })();
 
 export const now = () => new Date().toISOString();

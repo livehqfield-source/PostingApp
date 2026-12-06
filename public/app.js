@@ -83,8 +83,8 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0, leadCount = 0;
 async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
@@ -407,6 +407,39 @@ async function vAna() {
   ${a.top.map(t => `<tr><td data-l="Post">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(short(t.text, 80))}</a>` : esc(short(t.text, 80))}</td><td data-l="Brand">${esc(B(t.brand_id).name)}</td><td data-l="Published">${esc(fmtWhen(t.published_at))}</td><td class="num" data-l="Likes">${t.likes}</td><td class="num" data-l="Reposts">${t.reposts}</td><td class="num" data-l="Replies">${t.replies}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+/* ---------- Website: visitors to the agency website ---------- */
+async function vWeb() {
+  const range = [7, 30, 90].includes(ui.range) ? ui.range : 30;
+  const s = await api('GET', `/api/site-stats?days=${range}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Johannesburg')}`);
+  const k = s.kpis;
+  const ch = c => c === null ? '<span class="up">new</span>' : c === 0 ? '<span class="note">no change</span>' : `<span class="${c > 0 ? 'up' : 'dn'}">${c > 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`;
+  const head = `<div class="head"><div><h1>Your website</h1><p class="sub">Visitors to your website in the last ${range} days, compared with the ${range} days before. Your own visits aren't counted.</p></div>
+  <div class="row" role="group" aria-label="Date range">${[7, 30, 90].map(r => `<button class="btn${range === r ? ' pri' : ''}" data-act="range" data-r="${r}">${r} days</button>`).join('')}<a class="btn" href="/" target="_blank" rel="noopener">Open the website</a></div></div>`;
+  const kpis = `<div class="kpis">
+  <div class="kpi"><div class="k">Visitors</div><div class="v">${kf(k.visitors.value)}</div>${ch(k.visitors.change)}</div>
+  <div class="kpi"><div class="k">Pages viewed</div><div class="v">${kf(k.views.value)}</div>${ch(k.views.change)}</div>
+  <div class="kpi"><div class="k">WhatsApp taps</div><div class="v">${kf(k.whatsapp.value)}</div>${ch(k.whatsapp.change)}</div>
+  <div class="kpi"><div class="k">Enquiries</div><div class="v">${kf(k.leads.value)}</div>${ch(k.leads.change)}</div></div>`;
+  if (!k.views.value) return head + kpis + `<div class="empty">No visitors in this period yet. Share your website link on Facebook, TikTok and WhatsApp, and visits show up here within seconds.</div>`;
+  const mx = Math.max(1, ...s.daily.map(d => d.visitors));
+  const dname = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const every = s.daily.length > 31 ? 14 : s.daily.length > 10 ? 7 : 1;
+  const bars = (rows, total) => { const m = Math.max(1, ...rows.map(r => r.n)); return rows.map((r, i) => `<div class="bar"><span title="${esc(r.name)}">${esc(r.name)}</span><span class="tr"><span class="fl${i === 0 ? ' top' : ''}" style="display:block;width:${(r.n / m * 100).toFixed(1)}%"></span></span><span class="n">${r.n}${total ? ` <span class="note">${Math.round(r.n / total * 100)}%</span>` : ''}</span></div>`).join(''); };
+  const vis = k.visitors.value;
+  const clickName = { whatsapp: 'WhatsApp', email: 'Email', facebook: 'Facebook' };
+  return head + kpis + `<div class="panel"><h3>Visitors per day</h3>
+    <div class="days" role="img" aria-label="Visitors per day chart">${s.daily.map((d, i) => `<div class="dcol" title="${esc(dname(d.day))}: ${d.visitors} visitor${d.visitors === 1 ? '' : 's'}, ${d.views} page${d.views === 1 ? '' : 's'}"><span class="dbar" style="height:${(d.visitors / mx * 100).toFixed(1)}%"></span><span class="dl">${i % every === 0 ? esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : ''}</span></div>`).join('')}</div></div>
+  <div class="web2">
+    <div class="panel"><h3>Where visitors come from</h3><div style="margin-top:10px">${bars(s.sources.map(x => ({ name: x.name, n: x.visitors })), vis)}</div>
+      <p class="note" style="margin-top:10px">Tip: add <b>?utm_source=tiktok</b> to the link in your TikTok bio, so TikTok visits are always counted as TikTok.</p></div>
+    <div class="panel"><h3>Most viewed pages</h3><div style="margin-top:10px">${bars(s.pages.map(x => ({ name: x.name, n: x.views })))}</div></div>
+    <div class="panel"><h3>Phone or computer</h3><div style="margin-top:10px">${bars(s.devices.map(x => ({ name: x.name, n: x.visitors })), vis)}</div></div>
+    <div class="panel"><h3>Taps on your contact links</h3><div style="margin-top:10px">${bars(s.clicks.map(x => ({ name: clickName[x.kind] || x.kind, n: x.count })))}</div>
+      <p class="note" style="margin-top:10px">${k.leads.value} enquir${k.leads.value === 1 ? 'y' : 'ies'} through the contact form. <a href="#leads" style="color:inherit">See your leads</a>.</p></div>
+  </div>
+  ${s.lastVisit ? `<p class="note" style="margin-top:14px">Last visit ${esc(ago(s.lastVisit))}. Visits are counted without cookies and nothing personal is stored.</p>` : ''}`;
+}
+
 /* ---------- Approvals ---------- */
 /* ---------- Leads: enquiries from the website ---------- */
 const LEAD_ST = { new: 'New', contacted: 'Contacted', won: 'Won', lost: 'Lost' };
@@ -581,7 +614,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, leads: vLeads, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -608,7 +641,7 @@ addEventListener('hashchange', () => { if (ME) route(); });
 
 /* Auto update: every 30 seconds (and when you come back to the tab) the page fetches the latest posts,
    videos, comments and approvals, and redraws only if something changed. It waits while you're editing. */
-const AUTO_VIEWS = ['leads', 'calendar', 'comments', 'approvals', 'connections', 'analytics'];
+const AUTO_VIEWS = ['leads', 'website', 'calendar', 'comments', 'approvals', 'connections', 'analytics'];
 let autoBusy = false;
 async function autoRefresh() {
   if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;

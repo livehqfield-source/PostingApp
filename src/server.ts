@@ -4,6 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { all, get, logActivity, newId, now, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
@@ -16,6 +17,7 @@ import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
+import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
@@ -106,10 +108,30 @@ app.post("/api/auth/logout", async (c) => {
   return c.json({ ok: true });
 });
 
+/* ---------------- Website visitor stats ---------------- */
+// The website's pages call this when they open and when someone taps WhatsApp, email or Facebook.
+const hitsPerIp = new Map<string, { n: number; at: number }>();
+const Hit = z.object({ kind: z.enum(SITE_EVENTS), path: z.string().max(300), referrer: z.string().max(500).default(""), utm: z.string().max(60).default("") });
+app.post("/api/hit", async (c) => {
+  const ua = c.req.header("user-agent") ?? "";
+  // Bots and the owner's own devices (the Backend Login cookie) aren't counted
+  if (isBot(ua) || getCookie(c, "lhq_dev") === "1") return c.body(null, 204);
+  const b = Hit.safeParse(await c.req.json().catch(() => ({})));
+  if (!b.success) return c.body(null, 204);
+  const ip = (c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const r = hitsPerIp.get(ip);
+  if (r && Date.now() - r.at < 60_000) { if (++r.n > 60) return c.body(null, 204); } else hitsPerIp.set(ip, { n: 1, at: Date.now() });
+  if (hitsPerIp.size > 5000) hitsPerIp.clear();
+  const path = b.data.path.split(/[?#]/)[0].replace(/\.html$/, "").replace(/\/index$/, "/").replace(/(.)\/$/, "$1") || "/";
+  await recordHit({ kind: b.data.kind, path, source: sourceOf(b.data.referrer, b.data.utm, new URL(c.req.url).hostname), device: deviceOf(ua), visitor: visitorOf(ip, ua, now().slice(0, 10)) });
+  void pruneVisits().catch(() => {});
+  return c.body(null, 204);
+});
+
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || (p === "/api/leads" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || (p === "/api/leads" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -189,6 +211,13 @@ app.post("/api/leads", async (c) => {
 });
 const ownerEmail = async (workspaceId: string) => (await get<{ email: string }>("SELECT email FROM users WHERE workspace_id=? ORDER BY created_at LIMIT 1", workspaceId))?.email;
 app.get("/api/leads/alerts", async (c) => c.json({ on: alertsOn(), to: alertsTo(await ownerEmail(ws(c))) }));
+app.get("/api/site-stats", async (c) => {
+  const days = [7, 30, 90].includes(Number(c.req.query("days"))) ? Number(c.req.query("days")) : 30;
+  // The website belongs to the first workspace (the agency), like its enquiries
+  const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
+  if (owner?.id !== ws(c)) throw new HttpError(403, "Website stats are only for the agency's own account.");
+  return c.json(await siteStats(ws(c), days, c.req.query("tz") || "Africa/Johannesburg"));
+});
 app.post("/api/leads/alerts/test", async (c) => {
   throttle("alerttest:" + ws(c));
   const m = leadEmail({ name: "Test enquiry", business: "HQ Live", email: c.get("user").email, phone: "", services: ["Website design"], message: "This is a test. New enquiries from your website will arrive like this." }, siteUrl(c));
@@ -799,12 +828,19 @@ app.get("/app/", (c) => c.redirect("/app"));
 app.get("/login", async (c, next) => ((await sessionUser(c)) ? c.redirect("/app") : serveStatic({ path: "./public/login.html" })(c, next)));
 app.get("/app.html", (c) => c.redirect("/app"));
 // Tells Google which pages to list (the website) and which to leave out (the backend).
+// When each page last changed (the deploy that last rebuilt it)
+const lastmod = (p: string) => { try { return statSync(`./public/${p || "index"}.html`).mtime.toISOString().slice(0, 10); } catch { return now().slice(0, 10); } };
 const SITE_PAGES = ["", "services", "how-we-work", "client-portal", "packages", "faq", "contact"];
 const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
 app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (c) => {
   c.header("Content-Type", "application/xml; charset=utf-8");
-  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc></url>`).join("\n")}\n</urlset>\n`);
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc><lastmod>${lastmod(p)}</lastmod><priority>${p === "" ? "1.0" : p === "contact" || p === "services" ? "0.8" : "0.6"}</priority></url>`).join("\n")}\n</urlset>\n`);
+});
+// Google Search Console: set GOOGLE_SITE_VERIFICATION in Render to the file name Google gives you (google1234abcd.html)
+app.get("/:file{google[0-9a-f]+\\.html}", (c) => {
+  const f = (process.env.GOOGLE_SITE_VERIFICATION ?? "").trim();
+  return f && c.req.param("file") === f ? c.text(`google-site-verification: ${f}`) : c.notFound();
 });
 
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.

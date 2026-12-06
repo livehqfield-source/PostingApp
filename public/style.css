@@ -291,3 +291,9 @@ button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}butt
 .keys li{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .keybox{margin-top:10px;border:1px solid #86efac;background:#f0fdf4;border-radius:10px;padding:10px 12px}
 .keybox .url{word-break:break-all}
+.days{display:flex;align-items:stretch;gap:3px;height:180px;margin-top:14px;padding-bottom:22px}
+.dcol{flex:1;position:relative;display:flex;align-items:flex-end;min-width:0}
+.dbar{display:block;width:100%;min-height:2px;background:var(--red);border-radius:3px 3px 0 0}
+.dcol:hover .dbar{background:var(--ink)}
+.dl{position:absolute;top:100%;left:0;margin-top:4px;font-size:11px;color:var(--mute);white-space:nowrap}
+.web2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px;margin-top:16px}

@@ -6,6 +6,15 @@
   // Backend Login only shows on devices where the owner has logged in before
   if (/(^|;\s*)lhq_dev=1/.test(document.cookie)) document.querySelectorAll('[data-owner]').forEach((el) => { el.hidden = false; });
 
+  // Visitor stats for the backend's Website page: no cookies, nothing personal
+  const hit = (kind) => { try { fetch('/api/hit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, path: location.pathname, referrer: document.referrer, utm: new URLSearchParams(location.search).get('utm_source') || '' }) }).catch(() => {}); } catch { } };
+  hit('view');
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const h = a.getAttribute('href');
+    if (/wa\.me|whatsapp/i.test(h)) hit('whatsapp'); else if (/^mailto:/i.test(h)) hit('email'); else if (/facebook\.com/i.test(h)) hit('facebook');
+  });
+
   // Client Login isn't ready yet
   const toast = $('#toast');
   const say = (msg) => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove('on'), 2800); };

@@ -125,28 +125,43 @@ const FAQ = [
 ];
 
 // ---------- shared layout ----------
-function layout({ path, title, desc, body }) {
+// Structured data so Google understands who HQ Live is (shown in search results and Maps panels)
+const ORG = { "@type": "ProfessionalService", "@id": `${SITE_URL}/#org`, name: NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/hqlive-icon.svg`, image: `${SITE_URL}/og.png`,
+  description: "Social media management, content creation, paid ads and website design for businesses.", telephone: "+27674072899", email: EMAIL,
+  areaServed: { "@type": "Country", name: "South Africa" }, sameAs: [FACEBOOK], priceRange: "$$",
+  knowsAbout: ["Social media management", "Content creation", "Facebook ads", "Instagram ads", "TikTok ads", "Website design", "Community management"] };
+const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...o }).replace(/</g, "\\u003c")}</script>`;
+
+function layout({ path, title, desc, body, schema = [] }) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
-  const full = title ? `${title} · ${NAME}` : `${NAME} · Social media and website agency`;
+  const full = title ? `${title} · ${NAME}` : `${NAME} · Social media and website agency in South Africa`;
+  const url = `${SITE_URL}${path || "/"}`;
+  const crumbs = path && path !== "/" ? [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: title, item: url }] }] : [];
+  const graph = path === "" ? [] : [ORG, ...(path === "/" ? [{ "@type": "WebSite", "@id": `${SITE_URL}/#site`, name: NAME, url: `${SITE_URL}/`, publisher: { "@id": `${SITE_URL}/#org` }, inLanguage: "en-ZA" }] : []), ...crumbs, ...schema];
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en-ZA">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${full}</title>
 <meta name="description" content="${desc}">
+${path ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:title" content="${full}">
 <meta property="og:description" content="${desc}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="${NAME}">
+<meta property="og:locale" content="en_ZA">
 <meta property="og:image" content="${SITE_URL}/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:url" content="${SITE_URL}${path || "/"}">
+<meta property="og:url" content="${url}">
+<meta property="og:image:alt" content="${NAME}: social media and website agency">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E0B14">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=${CSS_V}">
+${graph.length ? ld({ "@graph": graph }) : ""}
 </head>
 <body>
 <!-- Built by site/build.mjs: edit that file, then run npm run site. -->
@@ -254,10 +269,10 @@ const portalMock = `<div class="appr" aria-label="Example of a post waiting for 
 // ---------- pages ----------
 const pages = {};
 
-pages["index.html"] = layout({ path: "/", desc: `${NAME} runs social media and builds websites for businesses: content, posting, ads, replies, websites and a clear monthly report. Book a free strategy call.`, body: `
+pages["index.html"] = layout({ path: "/", desc: `${NAME} is a social media management and website design agency in South Africa. Content, posting, ads, replies, websites and a clear monthly report. Book a free strategy call.`, body: `
 <div class="wrap hero">
   <div>
-    <span class="kicker">Social media and website agency</span>
+    <span class="kicker">Social media and website agency · South Africa</span>
     <h1>Social media that <em>grows</em> your business.</h1>
     <p class="lead">We plan, create and run your social media, and build websites that turn visitors into customers. You approve, we do the rest, so you can get back to running your business.</p>
     <div class="ctas">
@@ -364,7 +379,7 @@ ${netChips}
 ${band("Let's grow your socials.", "Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.")}
 ` });
 
-pages["services.html"] = layout({ path: "/services", title: "Services", desc: "Website design, social media management, content creation, paid ads, community management, strategy and YouTube growth.", body: `
+pages["services.html"] = layout({ path: "/services", title: "Social media management and website design services", desc: "Website design, social media management, content creation, Facebook, Instagram and TikTok ads, community management and strategy for South African businesses.", body: `
 ${phero("Services", "Your social media and website, handled", "Pick one service or let us handle it all. Every service comes with your own client portal and a monthly report in plain language.",
   `<div class="jump">${SERVICES.map((s) => `<a href="#${s.id}">${s.title}</a>`).join("")}</div>`)}
 <section style="padding-top:16px">
@@ -388,7 +403,7 @@ ${netChips}
 ${band("Not sure what you need?", "That's what the free strategy call is for. We'll look at your pages and recommend what will make the biggest difference.")}
 ` });
 
-pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work", desc: `How ${NAME} works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
+pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work", desc: `How ${NAME}, a South African social media agency, works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
 ${phero("How we work", "Simple, clear and on schedule", "From the first call to your monthly report, you always know what we're doing and why. Nothing goes out without your OK.")}
 <section style="padding-top:16px">
   <div class="wrap timeline">
@@ -412,7 +427,7 @@ ${phero("How we work", "Simple, clear and on schedule", "From the first call to 
 ${band("Ready for step one?", "Book your free strategy call. It takes 30 minutes and there's no obligation.")}
 ` });
 
-pages["client-portal.html"] = layout({ path: "/client-portal", title: "Client portal", desc: "Your content calendar, approvals, comments and results in one place.", body: `
+pages["client-portal.html"] = layout({ path: "/client-portal", title: "Client portal", desc: `${NAME} clients see their content calendar, approve posts and follow results in one place.`, body: `
 ${phero("Client portal", "See everything we do for you, any time", "No more chasing emails or WhatsApp threads. Every client gets their own portal with their posts, approvals and results in one place.",
   `<div class="ctas"><a class="btn pri" href="/contact">Become a client</a></div>`)}
 <section style="padding-top:24px">
@@ -461,7 +476,7 @@ const CMP = [
   ["YouTube videos", 0, 0, 1],
   ["Check-ins", "–", "Monthly", "Weekly"],
 ];
-pages["packages.html"] = layout({ path: "/packages", title: "Packages", desc: "Starter, Growth and Full service social media packages. Get a clear monthly quote.", body: `
+pages["packages.html"] = layout({ path: "/packages", title: "Social media management packages", desc: "Starter, Growth and Full service social media management packages for small businesses in South Africa. Get a clear monthly quote, no long contracts.", body: `
 ${phero("Packages", "Start small or hand it all over", "Every business is different, so every quote is too. Pick the package closest to what you need and we'll send a clear monthly price.")}
 <section style="padding-top:28px">
   <div class="wrap">
@@ -488,7 +503,8 @@ ${phero("Packages", "Start small or hand it all over", "Every business is differ
 ${band("Get your quote", "Tell us about your business and we'll send a clear monthly price, usually within one working day.", "/contact", "Get a quote")}
 ` });
 
-pages["faq.html"] = layout({ path: "/faq", title: "FAQ", desc: `Answers to common questions about working with ${NAME}.`, body: `
+pages["faq.html"] = layout({ path: "/faq", title: "FAQ: social media management and websites", desc: `Answers to common questions about social media management, content, ads, websites and working with ${NAME}.`,
+  schema: [{ "@type": "FAQPage", mainEntity: FAQ.flatMap(([, qs]) => qs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a.replace(/<[^>]+>/g, "") } }))) }], body: `
 ${phero("FAQ", "Questions people ask us", `Can't find your answer? WhatsApp us on ${WHATSAPP_SHOW} or ask on the Contact page, and we'll reply within one working day.`)}
 <section style="padding-top:8px">
   <div class="wrap">
@@ -503,7 +519,7 @@ ${phero("FAQ", "Questions people ask us", `Can't find your answer? WhatsApp us o
 ${band("Still have a question?", "Send it to us and we'll get back to you within one working day.", "/contact", "Ask us")}
 ` });
 
-pages["contact.html"] = layout({ path: "/contact", title: "Contact", desc: `Book a free social media strategy call with ${NAME}.`, body: `
+pages["contact.html"] = layout({ path: "/contact", title: "Contact us: free strategy call", desc: `Book a free social media strategy call with ${NAME}. WhatsApp ${WHATSAPP_SHOW}, email ${EMAIL} or fill in the form.`, body: `
 <section style="padding-top:64px">
   <div class="wrap contact">
     <div class="intro">

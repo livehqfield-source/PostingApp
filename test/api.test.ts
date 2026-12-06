@@ -281,3 +281,45 @@ test("API keys let a helper use the backend, and can be switched off", async () 
   assert.equal((await owner("DELETE", `/api/keys/${k.id}`)).status, 200);
   assert.equal((await withKey("GET", "/api/brands", k.key)).status, 401);
 });
+
+test("website visits are counted for the owner's Website page, without bots or the owner's own devices", async () => {
+  const send = (body: unknown, headers: Record<string, string> = {}) => app.fetch(new Request("http://localhost/api/hit", {
+    method: "POST", headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile", "x-forwarded-for": "10.0.0.9", ...headers }, body: JSON.stringify(body) }));
+  assert.equal((await send({ kind: "view", path: "/", referrer: "https://l.facebook.com/" })).status, 204);
+  await send({ kind: "view", path: "/services.html", referrer: "http://localhost/" });
+  await send({ kind: "view", path: "/contact", referrer: "", utm: "tiktok" }, { "x-forwarded-for": "10.0.0.10", "user-agent": "Mozilla/5.0 (Windows NT 10.0)" });
+  await send({ kind: "whatsapp", path: "/contact" });
+  await send({ kind: "view", path: "/" }, { "user-agent": "Googlebot/2.1" }); // bot
+  await send({ kind: "view", path: "/" }, { cookie: "lhq_dev=1" }); // owner
+  await send({ kind: "nope", path: "/" }); // ignored
+  const a = client();
+  assert.equal((await a("GET", "/api/site-stats")).status, 401);
+  await a("POST", "/api/auth/login", { email: "ana@example.com", password: "correct horse" });
+  const s = (await a("GET", "/api/site-stats?days=7&tz=Africa/Johannesburg")).json;
+  assert.equal(s.kpis.views.value, 3);
+  assert.equal(s.kpis.visitors.value, 2);
+  assert.equal(s.kpis.whatsapp.value, 1);
+  assert.equal(s.daily.length, 7);
+  assert.deepEqual(s.sources.map((x: any) => x.name).sort(), ["Direct", "Facebook", "TikTok"]);
+  assert.deepEqual(s.pages.map((x: any) => x.name).sort(), ["Contact", "Home", "Services"]);
+  assert.deepEqual(s.devices.map((x: any) => x.name).sort(), ["Computer", "Phone"]);
+  // Another workspace can't see the agency's website stats
+  const b = client();
+  await b("POST", "/api/auth/login", { email: "ben@example.com", password: "correct horse" });
+  assert.equal((await b("GET", "/api/site-stats")).status, 403);
+});
+
+test("pages carry search-engine details: canonical link, structured data and dated sitemap", async () => {
+  const home = await app.fetch(new Request("http://localhost/"));
+  const html = await home.text();
+  assert.match(html, /<link rel="canonical" href="[^"]+\/">/);
+  assert.match(html, /"@type":"ProfessionalService"/);
+  const faq = await (await app.fetch(new Request("http://localhost/faq"))).text();
+  assert.match(faq, /"@type":"FAQPage"/);
+  const map = await (await app.fetch(new Request("http://localhost/sitemap.xml"))).text();
+  assert.match(map, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+  assert.equal((await app.fetch(new Request("http://localhost/google0123abcd.html"))).status, 404);
+  process.env.GOOGLE_SITE_VERIFICATION = "google0123abcd.html";
+  assert.equal(await (await app.fetch(new Request("http://localhost/google0123abcd.html"))).text(), "google-site-verification: google0123abcd.html");
+  delete process.env.GOOGLE_SITE_VERIFICATION;
+});
