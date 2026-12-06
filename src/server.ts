@@ -880,11 +880,18 @@ app.get("/sitemap.xml", (c) => {
   c.header("Content-Type", "application/xml; charset=utf-8");
   return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc><lastmod>${lastmod(p)}</lastmod><priority>${p === "" ? "1.0" : p === "contact" || p === "services" ? "0.8" : "0.6"}</priority></url>`).join("\n")}\n</urlset>\n`);
 });
-// Google Search Console: set GOOGLE_SITE_VERIFICATION in Render to the file name Google gives you (google1234abcd.html)
-app.get("/:file{google[0-9a-f]+\\.html}", (c) => {
-  const f = (process.env.GOOGLE_SITE_VERIFICATION ?? "").trim();
+// Google Search Console: set GOOGLE_SITE_VERIFICATION in Render to the file name Google gives you (google1234abcd.html).
+// Also accepts it without ".html", with quotes, or the file's whole text ("google-site-verification: google1234abcd.html").
+const googleFile = () => {
+  const m = /google[A-Za-z0-9_-]+/.exec((process.env.GOOGLE_SITE_VERIFICATION ?? "").replace(/google-site-verification:\s*/i, ""));
+  return m ? m[0].replace(/_?html$/i, "") + ".html" : "";
+};
+app.get("/:file{google[A-Za-z0-9_-]+\\.html}", (c) => {
+  const f = googleFile();
   return f && c.req.param("file") === f ? c.text(`google-site-verification: ${f}`) : c.notFound();
 });
+// What the website's setup switches look like (the file name is public: Google reads it from the website)
+app.get("/api/site-setup", (c) => c.json({ googleFile: googleFile() || null, googleRaw: (process.env.GOOGLE_SITE_VERIFICATION ?? "").length, tiktokUpload: process.env.TIKTOK_UPLOAD === "1", tiktokUploadRaw: process.env.TIKTOK_UPLOAD ?? null, resend: alertsOn() }));
 
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
 for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {

@@ -321,5 +321,9 @@ test("pages carry search-engine details: canonical link, structured data and dat
   assert.equal((await app.fetch(new Request("http://localhost/google0123abcd.html"))).status, 404);
   process.env.GOOGLE_SITE_VERIFICATION = "google0123abcd.html";
   assert.equal(await (await app.fetch(new Request("http://localhost/google0123abcd.html"))).text(), "google-site-verification: google0123abcd.html");
+  process.env.GOOGLE_SITE_VERIFICATION = " google-site-verification: google0123abcd.html ";
+  assert.equal((await app.fetch(new Request("http://localhost/google0123abcd.html"))).status, 200);
+  process.env.GOOGLE_SITE_VERIFICATION = "google0123abcd";
+  assert.equal((await app.fetch(new Request("http://localhost/google0123abcd.html"))).status, 200);
   delete process.env.GOOGLE_SITE_VERIFICATION;
 });
