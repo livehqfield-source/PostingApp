@@ -750,7 +750,17 @@ app.get("/m/:file", async (c) => {
   const f = await get<{ mime: string; data: ArrayBuffer | Uint8Array }>("SELECT mime, data FROM media_files WHERE id=?", id);
   if (!f) return c.text("Not found", 404);
   const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
-  return new Response(data as BodyInit, { headers: { "Content-Type": f.mime, "Cache-Control": "public, max-age=31536000, immutable" } });
+  const headers: Record<string, string> = { "Content-Type": f.mime, "Cache-Control": "public, max-age=31536000, immutable", "Accept-Ranges": "bytes" };
+  // Videos on iPhones play only when the file can be fetched in pieces (Range requests)
+  const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
+  if (range && (range[1] || range[2])) {
+    const size = data.length;
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+    return new Response(data.subarray(start, end + 1) as BodyInit, { status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) } });
+  }
+  return new Response(data as BodyInit, { headers });
 });
 
 /* ---------------- Approvals ---------------- */

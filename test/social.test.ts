@@ -214,6 +214,9 @@ test("Instagram, Threads and TikTok: one sign-in each connects the account to th
   const served = await a("GET", clipUrl.pathname);
   assert.equal(served.status, 200);
   assert.equal(served.type, "video/mp4");
+  const part = await a("GET", clipUrl.pathname, undefined, { range: "bytes=0-99" }); // how iPhones load videos
+  assert.equal(part.status, 206);
+  assert.equal(part.bytes.length, 100);
   const sent = (await a("POST", `/api/posts/${t2.id}/publish-now`, {})).json;
   assert.equal(sent.status, "published");
   const init = calls.findLast((x) => x.url.includes("/inbox/video/init/"))!;
