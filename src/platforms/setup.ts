@@ -63,7 +63,7 @@ export const GUIDES: Record<string, Guide> = {
       "Copy the Client key and Client secret (the Sandbox ones while you're in Sandbox).",
       RENDER(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]),
     ],
-    after: "TikTok videos, likes and followers come into LiveHQ. Posting videos from LiveHQ needs TikTok's audit; until then, post in the TikTok app.",
+    after: "TikTok videos, likes and followers come into LiveHQ. To send planned videos to your TikTok inbox, also add the Content Posting API product with the video.upload scope, set TIKTOK_UPLOAD=1 in Render, then click Reconnect on the TikTok account.",
   },
   linkedin: {
     title: "Switch on LinkedIn", console: "https://www.linkedin.com/developers/apps", env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"], minutes: 10,

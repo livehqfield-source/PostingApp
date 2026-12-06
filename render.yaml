@@ -43,6 +43,8 @@ services:
         sync: false
       - key: TIKTOK_CLIENT_SECRET
         sync: false
+      - key: TIKTOK_UPLOAD # 1 = send planned videos to the TikTok inbox (needs the Content Posting API product)
+        sync: false
       - key: LINKEDIN_CLIENT_ID
         sync: false
       - key: LINKEDIN_CLIENT_SECRET

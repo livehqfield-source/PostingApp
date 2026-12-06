@@ -193,9 +193,10 @@ async function vMonth() {
 function focusDate(d) { ui.ws = mon(d); ui.ms = firstOfMonth(d); }
 
 /* ---------- Post editor ---------- */
+function resetClip() { ui.clip = null; ui.dropClip = false; }
 function resetPhoto() { if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = false; }
-function openD(p) { ui.video = null; resetPhoto(); ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
-function closeD() { ui.panel = false; ui.d = null; ui.video = null; resetPhoto(); $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
+function openD(p) { ui.video = null; resetPhoto(); resetClip(); ui.d = JSON.parse(JSON.stringify(p)); drawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); setTimeout(() => { const t = $('#dtext'); if (t && !t.readOnly) t.focus(); }, 230); }
+function closeD() { ui.panel = false; ui.d = null; ui.video = null; resetPhoto(); resetClip(); $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
 function newPost(date, time) { openD({ id: null, brandId: defaultBrand(), text: '', platforms: ['yt'], date: date || ymd(add(new Date(), 1)), time: time || '09:00', status: 'draft', note: '', targets: [], demo: false }); }
 function fromPost(p) { const d = new Date(p.scheduledAt); return { ...p, date: ymd(d), time: hm(d) }; }
 function syncD() {
@@ -241,13 +242,14 @@ function drawer() {
   $('#drawer').innerHTML = `<div class="dtop"><h2>${d.id ? (lock ? 'Sent post' : 'Edit post') : 'New post'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="row" style="margin-top:8px">${pill(d.status)}${d.demo ? '<span class="tag">Sample</span>' : ''}</div>
   ${d.note ? `<div class="warn" style="margin-top:12px"><b>Client asked:</b> ${esc(d.note)}</div>` : ''}
-  ${d.targets && d.targets.length ? `<div style="margin-top:12px">${d.targets.map(t => `<div class="tg">${badge(t.platform)}<div>${t.status === 'published' ? `Published${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">View post</a>` : ''}${t.likes + t.reposts + t.replies ? ` · ${t.likes} likes, ${t.reposts} reposts, ${t.replies} replies` : ''}` : `<span class="er">${esc(t.error || 'Failed')}</span>`}</div></div>`).join('')}</div>` : ''}
+  ${d.targets && d.targets.length ? `<div style="margin-top:12px">${d.targets.map(t => `<div class="tg">${badge(t.platform)}<div>${t.status === 'published' ? `${t.platform === 'tt' ? 'Sent to your TikTok inbox' : 'Published'}${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">View post</a>` : ''}${t.likes + t.reposts + t.replies ? ` · ${t.likes} likes, ${t.reposts} reposts, ${t.replies} replies` : ''}` : `<span class="er">${esc(t.error || 'Failed')}</span>`}</div></div>`).join('')}</div>` : ''}
   <label class="f" for="dbrand">Brand</label><select id="dbrand"${lock ? ' disabled' : ''} style="width:100%">${BRANDS.map(b => `<option value="${esc(b.id)}"${b.id === d.brandId ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
   <label class="f">Platforms</label><div class="row">${PIDS.map(k => `<button class="chip" data-act="dtog" data-p="${k}" aria-pressed="${d.platforms.includes(k)}"${lock ? ' disabled' : ''}>${badge(k)}${esc(PL[k].name)}</button>`).join('')}</div>
   ${!lock && missing.length ? `<p class="note">Not connected for ${esc(br.name)}: ${missing.map(k => esc(PL[k].name)).join(', ')}. These will be skipped when it publishes. <a href="#connections" data-act="close" style="color:inherit">Connections</a></p>` : ''}
   <label class="f" for="dtext">Post</label><textarea id="dtext" rows="7"${lock ? ' readonly' : ''} maxlength="63206">${esc(d.text)}</textarea>
   <div class="${cl.cls}" id="dcnt">${esc(cl.txt)}</div>
   ${d.platforms.some(k => k !== 'yt') ? photoBlock(d, lock) : ''}
+  ${d.platforms.includes('tt') ? ttBlock(d, lock) : ''}
   ${d.platforms.includes('yt') ? ytBlock(d, lock) : ''}
   <div class="g2"><div><label class="f" for="ddate">Date</label><input type="date" id="ddate" value="${d.date}"${lock ? ' disabled' : ''} style="width:100%"></div><div><label class="f" for="dtime">Time</label><input type="time" id="dtime" value="${d.time}"${lock ? ' disabled' : ''} style="width:100%"></div></div>
   <div class="row" style="margin-top:18px">${lock ? `<button class="btn" data-act="ddup">Duplicate as new</button>` : `
@@ -267,7 +269,7 @@ function photoBlock(d, lock) {
   return `<div class="ytb"><label class="f" for="dphoto">Photo</label>
   ${src ? `<div class="phrow"><img src="${esc(src)}" alt="The post's photo">${lock ? '' : '<button class="btn sm" data-act="dphotox">Remove photo</button>'}</div>` : ''}
   ${lock ? '' : `<input type="file" id="dphoto" accept="image/jpeg,image/png,image/webp">`}
-  <p class="note">${ui.photo ? 'New photo. It uploads when you save.' : src ? 'Goes out with the post on Facebook, Instagram and Threads.' : 'Optional on Facebook and Threads. Instagram needs one.'}${d.platforms.includes('tt') ? ' TikTok posts are made in the TikTok app for now.' : ''}</p></div>`;
+  <p class="note">${ui.photo ? 'New photo. It uploads when you save.' : src ? 'Goes out with the post on Facebook, Instagram and Threads.' : 'Optional on Facebook and Threads. Instagram needs one.'}${d.platforms.includes('tt') ? ' TikTok uses the video below.' : ''}</p></div>`;
 }
 /* Shrinks big photos to at most 2048 px wide/high before uploading, so they stay well under the size limit. */
 async function shrinkPhoto(file) {
@@ -285,6 +287,21 @@ async function uploadPhoto(postId, file) {
   const r = await fetch(`/api/posts/${postId}/image`, { method: 'PUT', credentials: 'same-origin', headers: { 'x-livehq-upload': '1', 'content-type': f.type || 'image/jpeg' }, body: f });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'The photo didn\'t upload. Try again.');
+}
+function ttBlock(d, lock) {
+  const has = !ui.dropClip && d.clip, file = ui.clip;
+  const state = file ? `Ready: ${esc(file.name)} (${(file.size / 1048576).toFixed(1)} MB). It uploads when you save.`
+    : has ? `Video added (${(d.clip.size / 1048576).toFixed(1)} MB).` : 'No video yet. TikTok needs a video (MP4, under 8 MB).';
+  const how = ME.tiktokUpload ? 'When this post goes out, the video is sent to your TikTok inbox. TikTok notifies you: open it, add a sound, paste the caption and tap Post.' : 'Sending to TikTok isn\'t switched on yet, so post this one in the TikTok app.';
+  return `<div class="ytb"><label class="f" for="dclip">TikTok video</label>
+  ${has && !lock ? '<div class="row" style="margin-bottom:6px"><a class="btn sm" href="' + esc(d.clip.url) + '" target="_blank" rel="noopener">Watch</a><button class="btn sm" data-act="dclipx">Remove video</button></div>' : ''}
+  ${lock ? '' : '<input type="file" id="dclip" accept="video/mp4,video/quicktime">'}
+  <p class="note">${state} ${how}</p></div>`;
+}
+async function uploadClip(postId, file) {
+  const r = await fetch(`/api/posts/${postId}/clip`, { method: 'PUT', credentials: 'same-origin', headers: { 'x-livehq-upload': '1', 'content-type': file.type || 'video/mp4' }, body: file });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'The video didn\'t upload. Try again.');
 }
 function ytBlock(d, lock) {
   const v = d.youtube || {}, file = ui.video;
@@ -304,6 +321,10 @@ async function saveD(status) {
   if (ui.photo || ui.dropPhoto) {
     if (ui.photo) await uploadPhoto(saved.id, ui.photo); else await api('DELETE', `/api/posts/${saved.id}/image`);
     resetPhoto(); saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved);
+  }
+  if (ui.clip || ui.dropClip) {
+    if (ui.clip) await uploadClip(saved.id, ui.clip); else await api('DELETE', `/api/posts/${saved.id}/clip`);
+    resetClip(); saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved);
   }
   if (ui.video && d.platforms.includes('yt')) { await uploadVideo(saved.id, ui.video, d.youtubeTitle); ui.video = null; saved = (await api('GET', '/api/posts?from=' + encodeURIComponent(new Date(0).toISOString()))).find(x => x.id === saved.id) || saved; ui.d = fromPost(saved); }
   return saved;
@@ -734,6 +755,7 @@ const handlers = {
     catch (err) { fail(err); }
     finally { el.disabled = false; el.textContent = 'Send a test email'; }
   },
+  async dclipx() { syncD(); ui.clip = null; ui.dropClip = !!(ui.d && ui.d.clip); drawer(); },
   async dphotox() { syncD(); if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = !!(ui.d && ui.d.image); drawer(); },
   async keydel(el) { if (!confirm('Remove this key? Anything using it stops working straight away.')) return; await api('DELETE', '/api/keys/' + encodeURIComponent(el.dataset.id)); ui.newKey = null; await render(); toast('Key removed'); },
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
@@ -762,6 +784,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'tone') ui.c.tone = t.value;
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
+  if (t.id === 'dclip' && ui.d) { const f = t.files[0]; if (f) { if (!/^video\/(mp4|quicktime)$/.test(f.type)) { toast('Use an MP4 or MOV video.'); t.value = ''; return; } if (f.size > 8 * 1048576) { toast('That video is too big. Use one under 8 MB.'); t.value = ''; return; } syncD(); ui.clip = f; ui.dropClip = false; drawer(); } }
   if (t.id === 'dphoto' && ui.d) { const f = t.files[0]; if (f) { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast('Use a JPG, PNG or WebP photo.'); t.value = ''; return; } syncD(); resetPhoto(); ui.photo = f; ui.photoUrl = URL.createObjectURL(f); drawer(); } }
   if (t.id === 'dvid' && ui.d) { ui.video = t.files[0] || null; const n = $('#dvidn'); if (n && ui.video) n.textContent = `Ready to upload: ${ui.video.name} (${(ui.video.size / 1048576).toFixed(1)} MB). It uploads when you save.`; }
   if (t.classList.contains('bcol')) { try { await api('PATCH', '/api/brands/' + encodeURIComponent(t.dataset.id), { color: t.value }); await loadBase(); side(); toast('Colour saved'); } catch (err) { fail(err); } }

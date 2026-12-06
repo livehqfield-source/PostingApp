@@ -244,6 +244,7 @@ app.get("/api/me", async (c) => {
     user: { name: u.name, email: u.email },
     workspace: { name: w.name, aiEnabled: !!w.ai_enabled },
     ai: { claude: claudeConfigured() },
+    tiktokUpload: process.env.TIKTOK_UPLOAD === "1",
     platforms: platformList().map(({ adapter, ...p }) => p),
   });
 });
@@ -573,13 +574,13 @@ app.post("/api/oauth/pending/:token", async (c) => {
 
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
-interface Media { image?: { id: string; url: string; mime: string }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
+interface Media { image?: { id: string; url: string; mime: string }; clip?: { id: string; url: string; mime: string; size: number }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
   const media = mediaOf(p);
   const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, remote: media.remote ?? null, source: p.source ?? null };
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, clip: media.clip ? { url: media.clip.url, size: media.clip.size } : null, remote: media.remote ?? null, source: p.source ?? null };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
@@ -714,6 +715,36 @@ app.delete("/api/posts/:id/image", async (c) => {
   return c.json({ ok: true });
 });
 // Public: Facebook and Instagram download the photo from here when the post goes out. The id is random and unguessable.
+// A short video for TikTok (and later Reels). Kept small: it's stored in the database.
+const CLIP_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov" };
+const MAX_CLIP = 8 * 1024 * 1024;
+app.put("/api/posts/:id/clip", async (c) => {
+  const p = await editableOf(c, c.req.param("id"));
+  if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out.");
+  const mime = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!CLIP_TYPES[mime]) throw new HttpError(400, "Use an MP4 or MOV video.");
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (!bytes.length) throw new HttpError(400, "That video is empty.");
+  if (bytes.length > MAX_CLIP) throw new HttpError(400, "That video is too big. Use one under 8 MB (a short, compressed clip).");
+  const m = mediaOf(p), id = newId("vd");
+  await tx([
+    ...(m.clip ? [["DELETE FROM media_files WHERE id=? AND workspace_id=?", m.clip.id, ws(c)] as Stmt] : []),
+    ["INSERT INTO media_files (id, workspace_id, mime, data, created_at) VALUES (?,?,?,?,?)", id, ws(c), mime, bytes, now()],
+  ]);
+  m.clip = { id, mime, size: bytes.length, url: `${siteUrl(c)}/m/${id}.${CLIP_TYPES[mime]}` };
+  await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+  return c.json({ ok: true, url: m.clip.url });
+});
+app.delete("/api/posts/:id/clip", async (c) => {
+  const p = await editableOf(c, c.req.param("id"));
+  const m = mediaOf(p);
+  if (m.clip) {
+    await run("DELETE FROM media_files WHERE id=? AND workspace_id=?", m.clip.id, ws(c));
+    delete m.clip;
+    await run("UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(m), now(), p.id);
+  }
+  return c.json({ ok: true });
+});
 app.get("/m/:file", async (c) => {
   const id = c.req.param("file").replace(/\.[a-z]+$/, "");
   const f = await get<{ mime: string; data: ArrayBuffer | Uint8Array }>("SELECT mime, data FROM media_files WHERE id=?", id);

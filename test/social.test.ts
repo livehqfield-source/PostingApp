@@ -56,6 +56,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   // TikTok
   if (path === "/v2/oauth/token/") return json({ access_token: "tt-at", refresh_token: "tt-rt", open_id: "open1", expires_in: 86400 });
   if (path === "/v2/user/info/") return json({ data: { user: { open_id: "open1", display_name: "Midnight", username: "midnight", follower_count: 12000, likes_count: 99000, video_count: 45 } }, error: { code: "ok" } });
+  if (path === "/v2/post/publish/inbox/video/init/" && method === "POST") return json({ data: { publish_id: "pub_1", upload_url: "https://open-upload.tiktokapis.com/upload/?id=1" }, error: { code: "ok" } });
+  if (url.startsWith("https://open-upload.tiktokapis.com/upload/") && method === "PUT") return new Response(null, { status: 201 });
   if (path === "/v2/video/list/") return json({ data: { videos: [{ id: "v1", title: "Clip one", create_time: Math.floor(Date.now() / 1000) - 7200, share_url: "https://tiktok.com/v1", like_count: 500, comment_count: 20, share_count: 7 }] }, error: { code: "ok" } });
   // LinkedIn
   if (path === "/oauth/v2/accessToken") return json({ access_token: "li-at", expires_in: 5184000 });
@@ -198,6 +200,23 @@ test("Instagram, Threads and TikTok: one sign-in each connects the account to th
   assert.equal(r.status, "partial");
   assert.match(r.targets.find((t: any) => t.platform === "ig").error, /photo or video/);
   assert.equal(r.targets.find((t: any) => t.platform === "th").url, "https://threads.net/@midnight/post/1");
+
+  // TikTok: needs a video; with sending switched on, the video goes to the TikTok inbox
+  const t = (await a("POST", "/api/posts", { brandId: brand, text: "Clip", platforms: ["tt"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  process.env.TIKTOK_UPLOAD = "1";
+  const noVid = (await a("POST", `/api/posts/${t.id}/publish-now`, {})).json;
+  assert.match(noVid.targets[0].error, /needs a video/);
+  const t2 = (await a("POST", "/api/posts", { brandId: brand, text: "Clip", platforms: ["tt"], scheduledAt: new Date(Date.now() + 3600e3).toISOString() })).json;
+  const vid = new Uint8Array(2048).fill(7);
+  assert.equal((await a("PUT", `/api/posts/${t2.id}/clip`, new Uint8Array(4).fill(1), { "content-type": "image/gif", "x-livehq-upload": "1" })).status, 400);
+  assert.equal((await a("PUT", `/api/posts/${t2.id}/clip`, vid, { "content-type": "video/mp4", "x-livehq-upload": "1" })).status, 200);
+  const sent = (await a("POST", `/api/posts/${t2.id}/publish-now`, {})).json;
+  assert.equal(sent.status, "published");
+  const init = calls.findLast((x) => x.url.includes("/inbox/video/init/"))!;
+  assert.equal(JSON.parse(init.body).source_info.video_size, 2048);
+  const put = calls.findLast((x) => x.url.includes("open-upload.tiktokapis.com"))!;
+  assert.equal(put.headers.get("content-range"), "bytes 0-2047/2048");
+  delete process.env.TIKTOK_UPLOAD;
 });
 
 test("LinkedIn: the setup guide shows the address to paste, then sign-in and posting work", async () => {

@@ -1,5 +1,5 @@
 import type { Adapter, Metrics, RemoteComment, RemotePost } from "./index.js";
-import { run, type PostRow } from "../db.js";
+import { run, get as dbGet, type PostRow } from "../db.js";
 import { encrypt } from "../security.js";
 
 // Sign-in and API access for Facebook Pages, Instagram, Threads, TikTok and LinkedIn.
@@ -99,6 +99,7 @@ interface FbComment { id: string; message?: string; created_time: string; from?:
   like_count?: number; comment_count?: number; permalink_url?: string; comments?: { data?: { from?: { id: string } }[] } }
 
 // The photo attached to a post in LiveHQ, if any (a public address the network downloads it from).
+const clipOf = (post?: PostRow): { id: string; mime: string } | undefined => { try { return post?.media ? JSON.parse(post.media)?.clip : undefined; } catch { return undefined; } };
 const photoOf = (post?: PostRow): string | undefined => { try { return post?.media ? JSON.parse(post.media)?.image?.url : undefined; } catch { return undefined; } };
 
 export const facebook: Adapter = {
@@ -391,7 +392,8 @@ export const tiktokProvider: Provider = {
   authUrl(state, redirectUri) {
     return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
       client_key: env("TIKTOK_CLIENT_KEY"), redirect_uri: redirectUri, response_type: "code", state,
-      scope: "user.info.basic,user.info.profile,user.info.stats,video.list",
+      // video.upload (send videos to the TikTok inbox) needs the Content Posting API product on the TikTok app: TIKTOK_UPLOAD=1 asks for it
+      scope: "user.info.basic,user.info.profile,user.info.stats,video.list" + (env("TIKTOK_UPLOAD") === "1" ? ",video.upload" : ""),
     });
   },
   async finish(code, redirectUri) {
@@ -406,7 +408,24 @@ interface TtVideo { id: string; title?: string; video_description?: string; crea
 
 export const tiktok: Adapter = {
   async connect() { throw new Error("Use Sign in with TikTok."); },
-  async publish() { throw new Error("TikTok needs a video, and posting from LiveHQ is waiting for TikTok's audit. Post this one in the TikTok app for now."); },
+  /** Sends the post's video to the account's TikTok inbox. TikTok notifies the owner, who adds a sound and the caption and taps Post. */
+  async publish(_h, secret, _text, post) {
+    if (env("TIKTOK_UPLOAD") !== "1") throw new Error("Sending to TikTok isn't switched on yet. Post this one in the TikTok app for now.");
+    const clip = clipOf(post);
+    if (!clip) throw new Error("TikTok needs a video. Add one to this post.");
+    const f = await dbGet<{ data: ArrayBuffer | Uint8Array }>("SELECT data FROM media_files WHERE id=?", clip.id);
+    if (!f) throw new Error("This post's video is missing. Add it again.");
+    const bytes = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
+    const s = ttParse(secret), token = await ttToken(s);
+    const { json } = await call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/inbox/video/init/`, {
+      method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: bytes.length, chunk_size: bytes.length, total_chunk_count: 1 } }),
+    });
+    const up = await fetch(json.data.upload_url, { method: "PUT", headers: { "content-type": clip.mime, "content-range": `bytes 0-${bytes.length - 1}/${bytes.length}` }, body: bytes as BodyInit, signal: AbortSignal.timeout(120_000) });
+    if (!up.ok) throw new Error(`TikTok didn't accept the video (${up.status}). Try again.`);
+    const u = await ttUser(token).catch(() => null);
+    return { externalId: json.data.publish_id, url: u?.username ? `https://www.tiktok.com/@${u.username}` : "https://www.tiktok.com/" };
+  },
   async profile(_h, secret) { return ttProfile(await ttUser(await ttToken(ttParse(secret)))); },
   async followers(_h, secret) { return (await ttUser(await ttToken(ttParse(secret)))).follower_count ?? 0; },
   async importPosts(_h, secret) {
