@@ -746,7 +746,7 @@ app.delete("/api/posts/:id/clip", async (c) => {
   return c.json({ ok: true });
 });
 app.get("/m/:file", async (c) => {
-  const id = c.req.param("file").replace(/\.[a-z]+$/, "");
+  const id = c.req.param("file").replace(/\.[a-z0-9]+$/, "");
   const f = await get<{ mime: string; data: ArrayBuffer | Uint8Array }>("SELECT mime, data FROM media_files WHERE id=?", id);
   if (!f) return c.text("Not found", 404);
   const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
