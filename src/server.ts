@@ -8,7 +8,7 @@ import { readdirSync, statSync } from "node:fs";
 import { all, get, logActivity, newId, now, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
-import { PROVIDERS, providerById, providerFor, providerReady, type Found } from "./platforms/social.js";
+import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
 import { alertsOn, alertsTo, leadEmail, sendMail } from "./notify.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
@@ -249,6 +249,7 @@ app.get("/api/me", async (c) => {
     workspace: { name: w.name, aiEnabled: !!w.ai_enabled },
     ai: { claude: claudeConfigured() },
     tiktokUpload: process.env.TIKTOK_UPLOAD === "1",
+    tiktokDirect: process.env.TIKTOK_DIRECT === "1",
     platforms: platformList().map(({ adapter, ...p }) => p),
   });
 });
@@ -576,15 +577,24 @@ app.post("/api/oauth/pending/:token", async (c) => {
   return c.json({ connected: chosen.map((f) => f.title) });
 });
 
+/* What TikTok allows for this brand's TikTok account right now (shown on the post before a Direct Post). */
+app.get("/api/brands/:id/tiktok", async (c) => {
+  await brandOf(c, c.req.param("id"));
+  const a = await get<AccountRow>("SELECT * FROM accounts WHERE brand_id=? AND platform='tt' AND status='ok' AND demo=0 ORDER BY created_at LIMIT 1", c.req.param("id"));
+  if (!a?.secret_enc) throw new HttpError(400, "Connect a TikTok account for this brand first (Connections page).");
+  try { return c.json(await tiktokCreatorInfo(decrypt(a.secret_enc))); }
+  catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "TikTok didn't answer. Try again."); }
+});
+
 /* ---------------- Posts ---------------- */
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
-interface Media { image?: { id: string; url: string; mime: string }; clip?: { id: string; url: string; mime: string; size: number }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string } }
+interface Media { image?: { id: string; url: string; mime: string }; clip?: { id: string; url: string; mime: string; size: number }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string }; tiktok?: TtSettings }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
 async function postJson(p: PostRow) {
   const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
   const media = mediaOf(p);
   const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
-  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, clip: media.clip ? { url: media.clip.url, size: media.clip.size } : null, remote: media.remote ?? null, source: p.source ?? null };
+  return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, clip: media.clip ? { url: media.clip.url, size: media.clip.size } : null, remote: media.remote ?? null, source: p.source ?? null, tiktok: media.tiktok ?? null };
 }
 const postOf = async (c: Context<Env>, id: string) => {
   const p = await get<PostRow>("SELECT * FROM posts WHERE id=? AND workspace_id=?", id, ws(c));
@@ -602,7 +612,19 @@ const PostBody = z.object({
   platforms: z.array(z.enum(PLATFORM_IDS as [string, ...string[]])).min(1, "Pick at least one platform"),
   scheduledAt: z.string().datetime({ offset: true }), status: z.enum(STATUSES).default("scheduled"),
   youtubeTitle: z.string().trim().max(100).optional(),
+  tiktok: z.object({
+    mode: z.enum(["inbox", "direct"]), privacy: z.enum(["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]).optional(),
+    comment: z.boolean().default(false), duet: z.boolean().default(false), stitch: z.boolean().default(false),
+    disclose: z.boolean().default(false), yourBrand: z.boolean().default(false), branded: z.boolean().default(false),
+  }).optional(),
 });
+/** TikTok's rules for a Direct Post, checked before it can be scheduled. */
+function checkTiktok(platforms: string[], status: string, t?: TtSettings) {
+  if (!t || t.mode !== "direct" || !platforms.includes("tt") || status !== "scheduled") return;
+  if (!t.privacy) throw new HttpError(400, "Choose who can see this TikTok post.");
+  if (t.disclose && !t.yourBrand && !t.branded) throw new HttpError(400, "You turned on content disclosure: choose Your brand, Branded content, or both.");
+  if (t.branded && t.privacy === "SELF_ONLY") throw new HttpError(400, "Branded content can't be private on TikTok. Choose who can see it.");
+}
 const shorten = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
 
 app.get("/api/posts", async (c) => {
@@ -614,10 +636,14 @@ app.get("/api/posts", async (c) => {
 app.post("/api/posts", async (c) => {
   const b = PostBody.parse(await c.req.json());
   await brandOf(c, b.brandId);
+  checkTiktok(b.platforms, b.status, b.tiktok);
   const id = newId("po"), t = now();
+  const m: Media = {};
+  if (b.youtubeTitle !== undefined) m.youtube = { title: b.youtubeTitle };
+  if (b.tiktok) m.tiktok = b.tiktok;
   await run("INSERT INTO posts (id, workspace_id, brand_id, text, platforms, scheduled_at, status, media, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
     id, ws(c), b.brandId, b.text, JSON.stringify(b.platforms), new Date(b.scheduledAt).toISOString(), b.status,
-    b.youtubeTitle !== undefined ? JSON.stringify({ youtube: { title: b.youtubeTitle } }) : null, t, t);
+    Object.keys(m).length ? JSON.stringify(m) : null, t, t);
   return c.json(await postJson(await postOf(c, id)));
 });
 app.patch("/api/posts/:id", async (c) => {
@@ -625,8 +651,11 @@ app.patch("/api/posts/:id", async (c) => {
   if (["published", "publishing", "partial"].includes(p.status)) throw new HttpError(409, "This post has already gone out. Duplicate it to post again.");
   const b = PostBody.partial().parse(await c.req.json());
   if (b.brandId) await brandOf(c, b.brandId);
-  if (b.youtubeTitle !== undefined) {
-    const m = mediaOf(p); m.youtube = { ...m.youtube, title: b.youtubeTitle };
+  checkTiktok(b.platforms ?? JSON.parse(p.platforms), b.status ?? p.status, b.tiktok ?? mediaOf(p).tiktok);
+  if (b.youtubeTitle !== undefined || b.tiktok) {
+    const m = mediaOf(p);
+    if (b.youtubeTitle !== undefined) m.youtube = { ...m.youtube, title: b.youtubeTitle };
+    if (b.tiktok) m.tiktok = b.tiktok;
     await run("UPDATE posts SET media=? WHERE id=?", JSON.stringify(m), p.id);
   }
   await run("UPDATE posts SET brand_id=?, text=?, platforms=?, scheduled_at=?, status=?, note=CASE WHEN ?='changes' THEN note ELSE '' END, updated_at=? WHERE id=?",

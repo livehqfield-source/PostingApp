@@ -172,6 +172,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .tg{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
 .tg:last-child{border-bottom:0}
 .tg .er{color:var(--redink)}
+.note.er{color:var(--redink)}
 .conn{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
 .cc{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .cc .h{display:flex;align-items:center;gap:8px;font-weight:600}
@@ -189,6 +190,9 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 [hidden]{display:none!important}
 .ytb{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .ytb input[type=file]{font-size:14px;max-width:100%}
+.ttmode,.ttchk{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0}.ttmode label,.ttchk label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}.ttmode{flex-direction:column}
+.ttwho{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:14px}.ttwho img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.ttagree a{color:inherit}
 .ytc .yh{display:flex;gap:12px;align-items:center}
 .ytc .yav{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
 .ytc .yn{display:flex;flex-direction:column;gap:3px;min-width:0}

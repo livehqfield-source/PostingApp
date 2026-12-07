@@ -205,6 +205,12 @@ function syncD() {
   d.text = $('#dtext').value; d.date = $('#ddate').value || d.date; d.time = $('#dtime').value || d.time;
   if ($('#dbrand')) d.brandId = $('#dbrand').value;
   if ($('#dyt')) d.youtubeTitle = $('#dyt').value;
+  const mode = document.querySelector('input[name="ttmode"]:checked');
+  if (mode) {
+    const on = id => !!($(id) && $(id).checked), t = { mode: mode.value };
+    if (t.mode === 'direct') Object.assign(t, { privacy: $('#ttpriv') ? $('#ttpriv').value || undefined : (d.tiktok || {}).privacy, comment: on('#ttcom'), duet: on('#ttduet'), stitch: on('#ttstitch'), disclose: on('#ttdis'), yourBrand: on('#ttdis') && on('#ttyb'), branded: on('#ttdis') && on('#ttbc') });
+    d.tiktok = t;
+  }
 }
 function countLine(d) {
   const n = [...d.text].length, over = d.platforms.filter(k => PL[k] && n > PL[k].limit), lim = d.platforms.length ? Math.min(...d.platforms.map(k => PL[k]?.limit || 1e5)) : 0;
@@ -243,7 +249,7 @@ function drawer() {
   $('#drawer').innerHTML = `<div class="dtop"><h2>${d.id ? (lock ? 'Sent post' : 'Edit post') : 'New post'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="row" style="margin-top:8px">${pill(d.status)}${d.demo ? '<span class="tag">Sample</span>' : ''}</div>
   ${d.note ? `<div class="warn" style="margin-top:12px"><b>Client asked:</b> ${esc(d.note)}</div>` : ''}
-  ${d.targets && d.targets.length ? `<div style="margin-top:12px">${d.targets.map(t => `<div class="tg">${badge(t.platform)}<div>${t.status === 'published' ? `${t.platform === 'tt' ? 'Sent to your TikTok inbox' : 'Published'}${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">View post</a>` : ''}${t.likes + t.reposts + t.replies ? ` · ${t.likes} likes, ${t.reposts} reposts, ${t.replies} replies` : ''}` : `<span class="er">${esc(t.error || 'Failed')}</span>`}</div></div>`).join('')}</div>` : ''}
+  ${d.targets && d.targets.length ? `<div style="margin-top:12px">${d.targets.map(t => `<div class="tg">${badge(t.platform)}<div>${t.status === 'published' ? `${t.platform === 'tt' ? (d.tiktok && d.tiktok.mode === 'direct' ? 'Posted to TikTok (it can take a few minutes to show on your profile)' : 'Sent to your TikTok inbox') : 'Published'}${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">View post</a>` : ''}${t.likes + t.reposts + t.replies ? ` · ${t.likes} likes, ${t.reposts} reposts, ${t.replies} replies` : ''}` : `<span class="er">${esc(t.error || 'Failed')}</span>`}</div></div>`).join('')}</div>` : ''}
   <label class="f" for="dbrand">Brand</label><select id="dbrand"${lock ? ' disabled' : ''} style="width:100%">${BRANDS.map(b => `<option value="${esc(b.id)}"${b.id === d.brandId ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
   <label class="f">Platforms</label><div class="row">${PIDS.map(k => `<button class="chip" data-act="dtog" data-p="${k}" aria-pressed="${d.platforms.includes(k)}"${lock ? ' disabled' : ''}>${badge(k)}${esc(PL[k].name)}</button>`).join('')}</div>
   ${!lock && missing.length ? `<p class="note">Not connected for ${esc(br.name)}: ${missing.map(k => esc(PL[k].name)).join(', ')}. These will be skipped when it publishes. <a href="#connections" data-act="close" style="color:inherit">Connections</a></p>` : ''}
@@ -293,11 +299,55 @@ function ttBlock(d, lock) {
   const has = !ui.dropClip && d.clip, file = ui.clip;
   const state = file ? `Ready: ${esc(file.name)} (${(file.size / 1048576).toFixed(1)} MB). It uploads when you save.`
     : has ? `Video added (${(d.clip.size / 1048576).toFixed(1)} MB).` : 'No video yet. TikTok needs a video (MP4, under 8 MB).';
-  const how = ME.tiktokUpload ? 'When this post goes out, the video is sent to your TikTok inbox. TikTok notifies you: open it, add a sound, paste the caption and tap Post.' : 'Sending to TikTok isn\'t switched on yet, so post this one in the TikTok app.';
+  const direct = ME.tiktokDirect && (d.tiktok || {}).mode === 'direct';
+  const how = direct ? '' : ME.tiktokUpload ? 'When this post goes out, the video is sent to your TikTok inbox. TikTok notifies you: open it, add a sound, paste the caption and tap Post.' : 'Sending to TikTok isn\'t switched on yet, so post this one in the TikTok app.';
   return `<div class="ytb"><label class="f" for="dclip">TikTok video</label>
   ${(has || file) && !lock ? '<div class="row" style="margin-bottom:6px"><button class="btn sm" data-act="dclipx">Remove video</button></div>' : ''}
   ${lock ? '' : '<input type="file" id="dclip" accept="video/mp4,video/quicktime">'}
-  <p class="note">${state} ${how}</p></div>`;
+  <p class="note">${state} ${how}</p>${ME.tiktokDirect ? ttDirectBlock(d, lock) : ''}</div>`;
+}
+/* ---------- TikTok Direct Post (TikTok's content sharing guidelines) ---------- */
+const TT_PRIVACY = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends (followers you follow back)', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' };
+async function loadCreator(brandId) {
+  ui.ttc = ui.ttc || {}; if (ui.ttc[brandId]) return;
+  ui.ttc[brandId] = { loading: true };
+  try { ui.ttc[brandId] = await api('GET', `/api/brands/${brandId}/tiktok`); } catch (e) { ui.ttc[brandId] = { error: e.message }; }
+  if (ui.d && ui.d.brandId === brandId) { syncD(); drawer(); }
+}
+function ttDirectBlock(d, lock) {
+  const t = d.tiktok || { mode: 'inbox' }, direct = t.mode === 'direct', dis = lock ? ' disabled' : '';
+  let h = `<label class="f">How it goes to TikTok</label>
+  <div class="ttmode"><label><input type="radio" name="ttmode" value="direct"${direct ? ' checked' : ''}${dis}> Post directly to my TikTok</label>
+  <label><input type="radio" name="ttmode" value="inbox"${direct ? '' : ' checked'}${dis}> Send to my TikTok inbox (I tap Post myself)</label></div>`;
+  if (!direct) return h;
+  ui.ttc = ui.ttc || {};
+  const c = ui.ttc[d.brandId];
+  if (!c) { setTimeout(() => loadCreator(d.brandId)); return h + '<p class="note">Checking your TikTok account…</p>'; }
+  if (c.loading) return h + '<p class="note">Checking your TikTok account…</p>';
+  if (c.error) return h + `<p class="note er">${esc(c.error)}</p>`;
+  const branded = t.disclose && t.branded, yb = t.disclose && t.yourBrand;
+  h += `<div class="ttwho">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<div>Posting to <b>${esc(c.nickname)}</b>${c.username ? ` <span style="color:var(--mute)">@${esc(c.username)}</span>` : ''}</div></div>
+  <p class="note">The TikTok caption is the post text above. You can edit it before you schedule.</p>
+  <label class="f" for="ttpriv">Who can see this video</label>
+  <select id="ttpriv"${dis} style="width:100%"><option value=""${t.privacy ? '' : ' selected'} disabled>Choose who can see this</option>
+  ${c.privacyOptions.map(o => `<option value="${o}"${t.privacy === o ? ' selected' : ''}${o === 'SELF_ONLY' && branded ? ' disabled' : ''}>${esc(TT_PRIVACY[o] || o)}${o === 'SELF_ONLY' && branded ? ' (branded content can\'t be private)' : ''}</option>`).join('')}</select>
+  <label class="f">Let viewers</label>
+  <div class="ttchk">
+    <label><input type="checkbox" id="ttcom"${t.comment && !c.commentOff ? ' checked' : ''}${c.commentOff ? ' disabled' : dis}> Comment</label>
+    <label><input type="checkbox" id="ttduet"${t.duet && !c.duetOff ? ' checked' : ''}${c.duetOff ? ' disabled' : dis}> Duet</label>
+    <label><input type="checkbox" id="ttstitch"${t.stitch && !c.stitchOff ? ' checked' : ''}${c.stitchOff ? ' disabled' : dis}> Stitch</label></div>
+  ${c.commentOff || c.duetOff || c.stitchOff ? '<p class="note">Greyed out: turned off in this account\'s TikTok privacy settings.</p>' : ''}
+  <label class="f"><input type="checkbox" id="ttdis"${t.disclose ? ' checked' : ''}${dis}> Disclose video content</label>
+  <p class="note">Turn this on if the video promotes yourself, a brand, a product or a service.</p>
+  ${t.disclose ? `<div class="ttchk" style="flex-direction:column;align-items:flex-start">
+    <label><input type="checkbox" id="ttyb"${t.yourBrand ? ' checked' : ''}${dis}> <span><b>Your brand</b>: you're promoting yourself or your own business. Labelled "Promotional content".</span></label>
+    <label><input type="checkbox" id="ttbc"${t.branded ? ' checked' : ''}${t.privacy === 'SELF_ONLY' ? ' disabled' : dis}> <span><b>Branded content</b>: you're promoting another brand or a third party. Labelled "Paid partnership".${t.privacy === 'SELF_ONLY' ? ' Not available for "Only me" videos.' : ''}</span></label></div>
+    ${!t.yourBrand && !t.branded ? '<p class="note er">Choose Your brand, Branded content, or both.</p>' : `<p class="note">Your video will be labelled "${branded ? 'Paid partnership' : 'Promotional content'}".</p>`}` : ''}
+  <p class="note" id="ttdur"></p>
+  <p class="note ttagree">By posting, you agree to TikTok's ${branded ? '<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a> and ' : ''}<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p>
+  <p class="note">When it posts, TikTok can take a few minutes to process the video before it shows on your profile.</p>`;
+  setTimeout(() => { const v = document.querySelector('#drawer video.pvid'), out = $('#ttdur'); if (!v || !out) return; const chk = () => { if (v.duration && v.duration > c.maxSeconds) out.innerHTML = `<span class="er">This video is ${Math.round(v.duration)} seconds. This TikTok account can post videos up to ${c.maxSeconds} seconds.</span>`; }; if (v.readyState >= 1) chk(); else v.addEventListener('loadedmetadata', chk, { once: true }); });
+  return h;
 }
 async function uploadClip(postId, file) {
   const r = await fetch(`/api/posts/${postId}/clip`, { method: 'PUT', credentials: 'same-origin', headers: { 'x-livehq-upload': '1', 'content-type': file.type || 'video/mp4' }, body: file });
@@ -313,7 +363,7 @@ function ytBlock(d, lock) {
   ${lock ? '' : `<label class="f" for="dvid">YouTube video</label><input type="file" id="dvid" accept="video/*">`}
   <p class="note" id="dvidn">${state}</p></div>`;
 }
-const bodyOf = (d, status) => ({ brandId: d.brandId, text: d.text, platforms: d.platforms, scheduledAt: new Date(d.date + 'T' + d.time).toISOString(), status, ...(d.platforms.includes('yt') && d.youtubeTitle !== undefined ? { youtubeTitle: d.youtubeTitle } : {}) });
+const bodyOf = (d, status) => ({ brandId: d.brandId, text: d.text, platforms: d.platforms, scheduledAt: new Date(d.date + 'T' + d.time).toISOString(), status, ...(d.platforms.includes('yt') && d.youtubeTitle !== undefined ? { youtubeTitle: d.youtubeTitle } : {}), ...(d.platforms.includes('tt') && d.tiktok ? { tiktok: d.tiktok } : {}) });
 async function saveD(status) {
   syncD(); const d = ui.d;
   if (!d.brandId) throw new Error('Add a brand first.');
@@ -785,6 +835,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'dtext' && ui.d) { ui.d.text = t.value; const cl = countLine(ui.d), c = $('#dcnt'); c.className = cl.cls; c.textContent = cl.txt; $('#dprev').textContent = t.value; }
 });
 document.addEventListener('change', async e => {
+  if (ui.d && (e.target.name === 'ttmode' || ['ttdis', 'ttyb', 'ttbc', 'ttpriv'].includes(e.target.id))) { syncD(); drawer(); return; }
   const t = e.target;
   if (t.id === 'tone') ui.c.tone = t.value;
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }

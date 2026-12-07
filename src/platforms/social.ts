@@ -393,7 +393,8 @@ export const tiktokProvider: Provider = {
     return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
       client_key: env("TIKTOK_CLIENT_KEY"), redirect_uri: redirectUri, response_type: "code", state,
       // video.upload (send videos to the TikTok inbox) needs the Content Posting API product on the TikTok app: TIKTOK_UPLOAD=1 asks for it
-      scope: "user.info.basic,user.info.profile,user.info.stats,video.list" + (env("TIKTOK_UPLOAD") === "1" ? ",video.upload" : ""),
+      // video.publish (Direct Post: posts straight to the profile) needs Direct Post switched on in the app's Content Posting API settings: TIKTOK_DIRECT=1 asks for it
+      scope: "user.info.basic,user.info.profile,user.info.stats,video.list" + (env("TIKTOK_UPLOAD") === "1" ? ",video.upload" : "") + (env("TIKTOK_DIRECT") === "1" ? ",video.publish" : ""),
     });
   },
   async finish(code, redirectUri) {
@@ -406,10 +407,56 @@ export const tiktokProvider: Provider = {
 };
 interface TtVideo { id: string; title?: string; video_description?: string; create_time: number; cover_image_url?: string; share_url?: string; like_count?: number; comment_count?: number; share_count?: number }
 
+/** What TikTok allows this creator right now: needed before every Direct Post (TikTok's content sharing guidelines). */
+export interface TtCreator { nickname: string; username: string; avatar: string | null; privacyOptions: string[]; commentOff: boolean; duetOff: boolean; stitchOff: boolean; maxSeconds: number }
+export async function tiktokCreatorInfo(secret: string): Promise<TtCreator> {
+  const token = await ttToken(ttParse(secret));
+  const { json } = await call<{ data: { creator_avatar_url?: string; creator_username?: string; creator_nickname?: string; privacy_level_options?: string[]; comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean; max_video_post_duration_sec?: number } }>(
+    "TikTok", `${TT}/post/publish/creator_info/query/`, { method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: "{}" });
+  const d = json.data;
+  return { nickname: d.creator_nickname || d.creator_username || "TikTok account", username: d.creator_username ?? "", avatar: d.creator_avatar_url ?? null,
+    privacyOptions: d.privacy_level_options ?? [], commentOff: !!d.comment_disabled, duetOff: !!d.duet_disabled, stitchOff: !!d.stitch_disabled, maxSeconds: d.max_video_post_duration_sec ?? 600 };
+}
+/** The TikTok choices saved on a post (Direct Post). */
+export interface TtSettings { mode: "inbox" | "direct"; privacy?: string; comment?: boolean; duet?: boolean; stitch?: boolean; disclose?: boolean; yourBrand?: boolean; branded?: boolean }
+const ttSettingsOf = (post?: PostRow): TtSettings | undefined => { try { return post?.media ? JSON.parse(post.media)?.tiktok : undefined; } catch { return undefined; } };
+
+async function ttVideoBytes(post?: PostRow) {
+  const clip = clipOf(post);
+  if (!clip) throw new Error("TikTok needs a video. Add one to this post.");
+  const f = await dbGet<{ data: ArrayBuffer | Uint8Array }>("SELECT data FROM media_files WHERE id=?", clip.id);
+  if (!f) throw new Error("This post's video is missing. Add it again.");
+  return { clip, bytes: f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data) };
+}
+async function ttDirect(secret: string, text: string, post: PostRow, set: TtSettings) {
+  if (env("TIKTOK_DIRECT") !== "1") throw new Error("Direct posting to TikTok isn't switched on yet. Choose \"Send to my TikTok inbox\" on this post.");
+  const info = await tiktokCreatorInfo(secret);
+  if (!set.privacy || !info.privacyOptions.includes(set.privacy)) throw new Error("Choose who can see this TikTok post again: TikTok changed the options for this account.");
+  if (set.branded && set.privacy === "SELF_ONLY") throw new Error("Branded content can't be private on TikTok. Choose who can see it.");
+  const { clip, bytes } = await ttVideoBytes(post);
+  const token = await ttToken(ttParse(secret));
+  const { json } = await call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/video/init/`, {
+    method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({
+      post_info: { title: text.slice(0, 2200), privacy_level: set.privacy, disable_comment: info.commentOff || !set.comment, disable_duet: info.duetOff || !set.duet, disable_stitch: info.stitchOff || !set.stitch,
+        brand_content_toggle: !!(set.disclose && set.branded), brand_organic_toggle: !!(set.disclose && set.yourBrand) },
+      source_info: { source: "FILE_UPLOAD", video_size: bytes.length, chunk_size: bytes.length, total_chunk_count: 1 },
+    }),
+  });
+  const up = await fetch(json.data.upload_url, { method: "PUT", headers: { "content-type": clip.mime, "content-range": `bytes 0-${bytes.length - 1}/${bytes.length}` }, body: bytes as BodyInit, signal: AbortSignal.timeout(120_000) });
+  if (!up.ok) throw new Error(`TikTok didn't accept the video (${up.status}). Try again.`);
+  return { externalId: json.data.publish_id, url: info.username ? `https://www.tiktok.com/@${info.username}` : "https://www.tiktok.com/" };
+}
+
 export const tiktok: Adapter = {
   async connect() { throw new Error("Use Sign in with TikTok."); },
-  /** Sends the post's video to the account's TikTok inbox. TikTok notifies the owner, who adds a sound and the caption and taps Post. */
-  async publish(_h, secret, _text, post) {
+  /**
+   * Direct Post (when chosen on the post): posts straight to the profile with the creator's own choices.
+   * Otherwise sends the video to the account's TikTok inbox; TikTok notifies the owner, who taps Post.
+   */
+  async publish(_h, secret, text, post) {
+    const set = ttSettingsOf(post);
+    if (set?.mode === "direct") return ttDirect(secret, text, post!, set);
     if (env("TIKTOK_UPLOAD") !== "1") throw new Error("Sending to TikTok isn't switched on yet. Post this one in the TikTok app for now.");
     const clip = clipOf(post);
     if (!clip) throw new Error("TikTok needs a video. Add one to this post.");
