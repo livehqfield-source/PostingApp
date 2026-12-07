@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { all, get, logActivity, newId, now, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
@@ -876,12 +876,13 @@ app.get("/app.html", (c) => c.redirect("/app"));
 // Tells Google which pages to list (the website) and which to leave out (the backend).
 // When each page last changed (the deploy that last rebuilt it)
 const lastmod = (p: string) => { try { return statSync(`./public/${p || "index"}.html`).mtime.toISOString().slice(0, 10); } catch { return now().slice(0, 10); } };
-const SITE_PAGES = ["", "services", "how-we-work", "client-portal", "packages", "faq", "contact"];
+const GUIDE_SLUGS = (() => { try { return readdirSync("./public/guides").filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)); } catch { return []; } })();
+const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "faq", "contact", "client-portal"];
 const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
 app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (c) => {
   c.header("Content-Type", "application/xml; charset=utf-8");
-  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc><lastmod>${lastmod(p)}</lastmod><priority>${p === "" ? "1.0" : p === "contact" || p === "services" ? "0.8" : "0.6"}</priority></url>`).join("\n")}\n</urlset>\n`);
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${origin(c)}/${p}</loc><lastmod>${lastmod(p)}</lastmod><priority>${p === "" ? "1.0" : ["contact", "services", "free-page-check"].includes(p) ? "0.8" : p.startsWith("guides") ? "0.7" : "0.6"}</priority></url>`).join("\n")}\n</urlset>\n`);
 });
 // Google Search Console: set GOOGLE_SITE_VERIFICATION in Render to the file name Google gives you (google1234abcd.html).
 // Also accepts it without ".html", with quotes, or the file's whole text ("google-site-verification: google1234abcd.html").
@@ -895,7 +896,7 @@ app.get("/:file{google[A-Za-z0-9_-]+\\.html}", (c) => {
 });
 
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
-for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {
+for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact", "guides", "free-page-check", ...GUIDE_SLUGS.map((g) => "guides/" + g)]) {
   app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
   app.get(`/${page}/`, (c) => c.redirect(`/${page}`, 301));
   app.get(`/${page}.html`, (c) => c.redirect(`/${page}`, 301));

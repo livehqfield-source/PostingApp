@@ -41,7 +41,7 @@ export async function pruneVisits() {
 }
 
 interface Row { at: string; kind: string; path: string; source: string; device: string; visitor: string }
-const PAGE_NAMES: Record<string, string> = { "/": "Home", "/services": "Services", "/how-we-work": "How we work", "/client-portal": "Client portal", "/packages": "Packages", "/faq": "FAQ", "/contact": "Contact", "/privacy": "Privacy policy", "/terms": "Terms" };
+const PAGE_NAMES: Record<string, string> = { "/": "Home", "/services": "Services", "/how-we-work": "How we work", "/client-portal": "Client portal", "/packages": "Packages", "/faq": "FAQ", "/contact": "Contact", "/guides": "Guides", "/free-page-check": "Free page check", "/privacy": "Privacy policy", "/terms": "Terms" };
 
 export async function siteStats(workspaceId: string, days: number, tz: string) {
   const end = Date.now(), start = end - days * 864e5, prevStart = start - days * 864e5;
@@ -86,7 +86,7 @@ export async function siteStats(workspaceId: string, days: number, tz: string) {
   const pages = (() => {
     const m = new Map<string, number>();
     for (const r of views) m.set(r.path, (m.get(r.path) ?? 0) + 1);
-    return [...m].map(([path, views]) => ({ path, name: PAGE_NAMES[path] ?? path, views })).sort((a, b) => b.views - a.views).slice(0, 10);
+    return [...m].map(([path, views]) => ({ path, name: PAGE_NAMES[path] ?? (path.startsWith("/guides/") ? "Guide: " + path.slice(8).replace(/-/g, " ") : path), views })).sort((a, b) => b.views - a.views).slice(0, 10);
   })();
   const clicks = SITE_EVENTS.filter((k) => k !== "view").map((k) => ({ kind: k, count: cur.filter((r) => r.kind === k).length }));
   const last = await get<{ at: string }>("SELECT at FROM site_visits WHERE kind='view' ORDER BY at DESC LIMIT 1");

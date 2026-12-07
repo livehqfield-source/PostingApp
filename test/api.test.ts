@@ -316,7 +316,11 @@ test("pages carry search-engine details: canonical link, structured data and dat
   assert.match(html, /"@type":"ProfessionalService"/);
   const faq = await (await app.fetch(new Request("http://localhost/faq"))).text();
   assert.match(faq, /"@type":"FAQPage"/);
+  for (const p of ["/guides", "/guides/how-often-to-post", "/free-page-check"]) assert.equal((await app.fetch(new Request("http://localhost" + p))).status, 200, p);
+  assert.match(await (await app.fetch(new Request("http://localhost/guides/how-often-to-post"))).text(), /"@type":"Article"/);
+  assert.equal((await app.fetch(new Request("http://localhost/guides/nope"))).status, 404);
   const map = await (await app.fetch(new Request("http://localhost/sitemap.xml"))).text();
+  assert.match(map, /\/guides\/how-often-to-post<\/loc>/);
   assert.match(map, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
   assert.equal((await app.fetch(new Request("http://localhost/google0123abcd.html"))).status, 404);
   process.env.GOOGLE_SITE_VERIFICATION = "google0123abcd.html";

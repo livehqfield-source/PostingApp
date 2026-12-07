@@ -1,6 +1,7 @@
 // Builds the agency website's pages into public/. Run with: npm run site
 // Every page shares the header, footer, logos, public/site.css and public/site.js.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { GUIDES } from "./guides.mjs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +25,7 @@ const NAV = [
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
   ["/packages", "Packages"],
+  ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
 ];
@@ -197,6 +199,7 @@ ${body}
     <span class="fc"><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="${FACEBOOK}" target="_blank" rel="noopener">Facebook</a></span>
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
+      <a href="/free-page-check">Free page check</a>
       <a href="/privacy.html">Privacy</a>
       <a href="/terms.html">Terms</a>
       <a href="/app" data-owner hidden>Backend Login</a>
@@ -279,6 +282,7 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a social media manag
       <a class="btn acc" href="/contact">Book a free strategy call ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
     </div>
+    <p class="hint">Not ready for a call? <a href="/free-page-check">Get a free check of your Facebook or TikTok page</a>.</p>
     <div class="ticks">
       <span>${TICK}You approve every post</span>
       <span>${TICK}Monthly report in plain language</span>
@@ -561,6 +565,73 @@ pages["contact.html"] = layout({ path: "/contact", title: "Contact us: free stra
 </section>
 ` });
 
+/* ---------- Guides ---------- */
+pages["guides.html"] = layout({ path: "/guides", title: "Social media and website guides for small businesses", desc: `Free, practical guides from ${NAME} on social media, ads and websites for small businesses in South Africa.`, body: `
+${phero("Guides", "Social media and websites, explained simply", "Practical answers to the questions business owners ask us most. No jargon.")}
+<section style="padding-top:8px">
+  <div class="wrap guides">
+    ${GUIDES.map((g) => `<a class="gcard reveal" href="/guides/${g.slug}"><h2>${g.title}</h2><p>${g.short}</p><span class="gmeta">${g.read} min read ${ARROW}</span></a>`).join("\n    ")}
+  </div>
+</section>
+${band("Want us to look at your page?", "Send us your Facebook, Instagram or TikTok link and we'll tell you 3 things to fix, for free.", "/free-page-check", "Get a free page check")}
+` });
+
+for (const g of GUIDES) {
+  const others = GUIDES.filter((o) => o.slug !== g.slug).slice(0, 3);
+  pages[`guides/${g.slug}.html`] = layout({ path: `/guides/${g.slug}`, title: g.title, desc: g.desc,
+    schema: [{ "@type": "Article", headline: g.title, description: g.desc, author: { "@id": `${SITE_URL}/#org` }, publisher: { "@id": `${SITE_URL}/#org` }, image: `${SITE_URL}/og.png`, mainEntityOfPage: `${SITE_URL}/guides/${g.slug}`, inLanguage: "en-ZA", datePublished: "2026-12-07" }],
+    body: `
+<div class="wrap"><div class="phero" style="padding-bottom:16px">
+  <a class="back" href="/guides">← All guides</a>
+  <h1 style="font-size:clamp(34px,4.6vw,54px)">${g.title}</h1>
+  <p>${g.short}</p>
+  <p class="gmeta" style="font-size:15px;margin-top:14px">By the ${NAME} team · ${g.read} min read</p>
+</div></div>
+<section style="padding-top:8px">
+  <div class="wrap"><article class="prose">${g.body}</article></div>
+</section>
+${band("Want this done for you?", "We plan, create and post your content, and you approve every post. Start with a free strategy call.", "/contact")}
+<section>
+  <div class="wrap"><h2 style="font-size:26px;margin-bottom:18px">More guides</h2><div class="guides">
+    ${others.map((o) => `<a class="gcard" href="/guides/${o.slug}"><h2>${o.title}</h2><p>${o.short}</p><span class="gmeta">${o.read} min read ${ARROW}</span></a>`).join("\n    ")}
+  </div></div>
+</section>
+` });
+}
+
+/* ---------- Free page check: an easy first step for visitors ---------- */
+pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free social media page check", desc: `Send ${NAME} your Facebook, Instagram or TikTok page and we'll tell you 3 things to fix to get more customers. Free, no obligation.`, body: `
+<section style="padding-top:64px">
+  <div class="wrap contact">
+    <div class="intro">
+      <span class="kicker">Free page check</span>
+      <h1 style="font-size:clamp(40px,5vw,62px)">Is your page losing you customers?</h1>
+      <p>Send us your Facebook, Instagram or TikTok link. We'll look at it properly and send you <b>3 things to fix</b> to get more people messaging you. Free, and no obligation.</p>
+      <h2 style="font-size:22px;margin-top:36px">What we check</h2>
+      <ul class="checks">
+        <li>${TICK}Your profile picture, cover and bio: do people instantly get what you do?</li>
+        <li>${TICK}How easy it is to contact you</li>
+        <li>${TICK}How often you post, and what you post</li>
+        <li>${TICK}Whether your posts make people stop scrolling</li>
+        <li>${TICK}Quick wins you can do yourself today</li>
+      </ul>
+      <p style="font-size:16px">You'll hear back within one working day, by WhatsApp or email.</p>
+    </div>
+    <form class="lead" id="leadForm" novalidate>
+      <input type="hidden" name="services" value="Free page check">
+      <div class="fld full"><label for="f-msg">Your page link(s) *</label><textarea id="f-msg" name="message" maxlength="3000" required style="min-height:96px" placeholder="e.g. facebook.com/yourbusiness, tiktok.com/@yourbusiness"></textarea></div>
+      <div class="fld"><label for="f-name">Your name *</label><input id="f-name" name="name" autocomplete="name" required maxlength="100"></div>
+      <div class="fld"><label for="f-biz">Business name</label><input id="f-biz" name="business" autocomplete="organization" maxlength="120"></div>
+      <div class="fld"><label for="f-email">Email *</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+      <div class="fld"><label for="f-phone">WhatsApp number</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
+      <div class="hp" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+      <p class="fmsg" id="fmsg" role="status" aria-live="polite"></p>
+      <div class="fld full"><button class="btn acc" type="submit" style="width:100%" data-done="Thanks! We'll send your 3 fixes within one working day.">Get my free page check</button></div>
+    </form>
+  </div>
+</section>
+` });
+
 pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `
 <div class="wrap nf">
   <span class="kicker">404</span>
@@ -570,5 +641,6 @@ pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page
 </div>
 ` });
 
+mkdirSync(here("../public/guides"), { recursive: true });
 for (const [file, html] of Object.entries(pages)) writeFileSync(here(`../public/${file}`), html);
 console.log("Built", Object.keys(pages).join(", "));
