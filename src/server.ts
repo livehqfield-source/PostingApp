@@ -855,6 +855,8 @@ app.post("/api/demo", async (c) => {
 app.delete("/api/demo", async (c) => { await clearDemo(ws(c)); return c.json({ ok: true }); });
 
 /* ---------------- Pages ---------------- */
+// What the website's setup switches look like (the file name is public: Google reads it from the website)
+app.get("/api/site-setup", (c) => c.json({ googleFile: googleFile() || null, googleRaw: (process.env.GOOGLE_SITE_VERIFICATION ?? "").length, tiktokUpload: process.env.TIKTOK_UPLOAD === "1", tiktokUploadRaw: process.env.TIKTOK_UPLOAD ?? null, resend: alertsOn() }));
 app.all("/api/*", () => { throw new HttpError(404, "Not found."); });
 app.get("/review/:token", serveStatic({ path: "./public/review.html" }));
 // LiveHQ itself lives at /app; the agency website is the home page.
@@ -890,8 +892,6 @@ app.get("/:file{google[A-Za-z0-9_-]+\\.html}", (c) => {
   const f = googleFile();
   return f && c.req.param("file") === f ? c.text(`google-site-verification: ${f}`) : c.notFound();
 });
-// What the website's setup switches look like (the file name is public: Google reads it from the website)
-app.get("/api/site-setup", (c) => c.json({ googleFile: googleFile() || null, googleRaw: (process.env.GOOGLE_SITE_VERIFICATION ?? "").length, tiktokUpload: process.env.TIKTOK_UPLOAD === "1", tiktokUploadRaw: process.env.TIKTOK_UPLOAD ?? null, resend: alertsOn() }));
 
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
 for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact"]) {
