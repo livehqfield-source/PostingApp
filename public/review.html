@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Review post · LiveHQ</title>
+<title>Review post · HQ Live</title>
+<link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -23,7 +24,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const NAMES = { bs: 'Bluesky', ig: 'Instagram', fb: 'Facebook', th: 'Threads', tt: 'TikTok', li: 'LinkedIn', yt: 'YouTube', x: 'X', pi: 'Pinterest' };
 const token = location.pathname.split('/').pop();
 const when = iso => new Date(iso).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const logo = '<div class="logo" style="padding:0"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor"/><path d="M6 18 L11 12 L15 15 L20 8" stroke="#e8251a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>LiveHQ</div>';
+const logo = '<div class="logo" style="padding:0"><img src="/hqlive-icon.svg" width="28" height="28" alt="">HQ Live</div>';
 async function load() {
   const r = await fetch('/api/review/' + encodeURIComponent(token));
   const j = await r.json().catch(() => ({}));
@@ -32,7 +33,7 @@ async function load() {
   $('#rv').innerHTML = logo + `<h1>Please review this post for ${esc(j.brand)}</h1>
   <p class="sub">Planned for ${esc(when(j.scheduledAt))} on ${j.platforms.map(p => esc(NAMES[p] || p)).join(', ')}.</p>
   ${j.status === 'changes' ? `<div class="warn" style="margin-top:16px">You asked for changes: ${esc(j.note)}. The team is on it, but you can still approve.</div>` : ''}
-  <div class="prev"><div class="ph"><span class="av" style="background:${esc(j.color)}"></span><b>${esc(j.brand)}</b></div><div class="pbody">${esc(j.text)}</div></div>
+  <div class="prev"><div class="ph"><span class="av" style="background:${esc(j.color)}"></span><b>${esc(j.brand)}</b></div>${j.clip && j.platforms.includes('tt') ? `<video class="pvid" src="${esc(j.clip)}#t=0.1"${j.image ? ` poster="${esc(j.image)}"` : ''} controls playsinline loop preload="metadata"></video>` : j.image ? `<img class="pimg" src="${esc(j.image)}" alt="The post's photo">` : ''}<div class="pbody">${esc(j.text)}</div></div>
   ${handled ? '<div class="done"><b>Thanks, this post is approved.</b></div>' : `
   <form id="f"><label class="f" for="cm">Comment (needed if you want changes)</label><textarea id="cm" rows="3" maxlength="2000"></textarea>
   <p class="err" id="er" role="alert"></p>

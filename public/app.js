@@ -103,7 +103,7 @@ function card(p) {
   const d = new Date(p.scheduledAt), lock = LOCKED.includes(p.status) || !!p.source;
   return `<div class="pc cc${['approval', 'changes', 'failed', 'partial'].includes(p.status) ? ' alert' : ''}${lock ? ' pub' : ''}" style="--cc:${esc(B(p.brandId).color)}" role="button" tabindex="0" draggable="${!lock}" data-act="open" data-id="${esc(p.id)}">
   <span class="pt"><span class="t">${fmtT(hm(d))}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span>
-  <span class="tx">${esc(p.text)}</span>
+  <span class="tx">${p.image ? `<img class="qth" src="${esc(p.image.url)}" alt="" loading="lazy">` : ''}${esc(p.text)}</span>
   <span class="pf">${ui.brand === 'all' ? `<span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span>` : ''}${pill(p.status)}${p.demo ? '<span class="tag">Sample</span>' : ''}${p.source ? `<span class="tag">From ${esc(PL[p.source]?.name || 'network')}</span>` : ''}</span></div>`;
 }
 /* Month view: whole weeks covering the month; each day lists its posts compactly. */
@@ -463,6 +463,10 @@ async function vWeb() {
 }
 
 /* ---------- Approvals ---------- */
+/** A saved post's video (TikTok) or photo, for previews. */
+const mediaOf = p => p.platforms.includes('tt') && p.clip
+  ? `<video class="pvid" src="${esc(p.clip.url)}#t=0.1"${p.image ? ` poster="${esc(p.image.url)}"` : ''} controls playsinline loop preload="metadata" aria-label="The post's video"></video>`
+  : p.image ? `<img class="pimg" src="${esc(p.image.url)}" alt="The post's photo">` : '';
 /* ---------- Leads: enquiries from the website ---------- */
 const LEAD_ST = { new: 'New', contacted: 'Contacted', won: 'Won', lost: 'Lost' };
 async function vLeads() {
@@ -488,11 +492,11 @@ async function vAppr() {
   if (!q.find(p => p.id === ui.ap)) ui.ap = q[0] ? q[0].id : null;
   const s = q.find(p => p.id === ui.ap), br = s ? B(s.brandId) : null, link = s && ui.links[s.id];
   return `<div class="head"><div><h1>${q.length ? q.length + ' post' + (q.length === 1 ? '' : 's') + ' waiting on clients' : 'Nothing waiting on clients'}</h1><p class="sub">Clients review from a private link. No account and no login needed.</p></div></div>
-  ${q.length ? `<div class="apg"><div>${q.map(p => `<button class="qi${p.id === ui.ap ? ' on' : ''}" data-act="apsel" data-id="${esc(p.id)}"><span class="pt"><span class="t">${esc(fmtWhen(p.scheduledAt))}</span>${pill(p.status)}</span><span class="tx">${esc(p.text)}</span><span class="pf"><span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span></button>`).join('')}</div>
+  ${q.length ? `<div class="apg"><div>${q.map(p => `<button class="qi${p.id === ui.ap ? ' on' : ''}" data-act="apsel" data-id="${esc(p.id)}"><span class="pt"><span class="t">${esc(fmtWhen(p.scheduledAt))}</span>${pill(p.status)}</span><span class="tx">${p.image ? `<img class="qth" src="${esc(p.image.url)}" alt="" loading="lazy">` : ''}${esc(p.text)}</span><span class="pf"><span class="bn">${sw(B(p.brandId).color)}${esc(B(p.brandId).name)}</span><span class="bs">${p.platforms.map(badge).join('')}</span></span></button>`).join('')}</div>
   <div><div class="cv"><div class="cvbar"><b>Client review link</b>${link ? `<span class="url">${esc(link)}</span><button class="btn sm" data-act="copy" data-url="${esc(link)}">Copy link</button>` : `<span style="flex:1;color:var(--mute)">For security, links are shown once.</span><button class="btn sm" data-act="newlink" data-id="${esc(s.id)}">Create a new link</button>`}</div>
   <div class="cvin">${s.status === 'changes' ? `<div class="warn"><b>Client asked for changes:</b> ${esc(s.note)}</div>` : ''}
   <div class="row"><span class="av" style="background:${esc(br.color)}"></span><div><b>${esc(br.name)}</b><div style="font-size:13px;color:var(--mute)">Planned for ${esc(fmtWhen(s.scheduledAt))}</div></div></div>
-  <div class="prev"><div class="ph">${s.platforms.map(badge).join('')}<span style="font-size:13px;color:var(--mute)">${s.platforms.map(k => esc(PL[k]?.name || k)).join(', ')}</span></div><div class="pbody">${esc(s.text)}</div></div>
+  <div class="prev"><div class="ph">${s.platforms.map(badge).join('')}<span style="font-size:13px;color:var(--mute)">${s.platforms.map(k => esc(PL[k]?.name || k)).join(', ')}</span></div>${mediaOf(s)}<div class="pbody">${esc(s.text)}</div></div>
   <div class="row" style="margin-top:12px"><button class="btn pri" data-act="approve" data-id="${esc(s.id)}">Approve on client's behalf</button><button class="btn" data-act="open" data-id="${esc(s.id)}">Edit post</button></div></div></div></div></div>`
     : '<div class="empty">Everything is approved. Use Send for approval on any post to get a client link.</div>'}
   <h2 style="margin-top:28px">Activity</h2><ul class="log">${act.map(l => `<li><time>${esc(fmtWhen(l.at))}</time><span>${esc(l.message)}</span></li>`).join('') || '<li>No activity yet.</li>'}</ul>`;

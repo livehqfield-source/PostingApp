@@ -794,7 +794,8 @@ async function reviewPost(token: string) {
 }
 app.get("/api/review/:token", async (c) => {
   const p = await reviewPost(c.req.param("token"));
-  return c.json({ brand: p.brand_name, color: p.brand_color, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note });
+  const m = mediaOf(p);
+  return c.json({ brand: p.brand_name, color: p.brand_color, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, image: m.image?.url ?? null, clip: m.clip?.url ?? null });
 });
 app.post("/api/review/:token", async (c) => {
   const p = await reviewPost(c.req.param("token"));
