@@ -42,6 +42,8 @@ app.use("*", async (c, next) => {
   // So do the backend's script and styles (unless the address carries a ?v= version), or phones keep running an old copy.
   const type = c.res.headers.get("content-type") ?? "";
   if (c.req.method === "GET" && !c.res.headers.has("Cache-Control") && (type.startsWith("text/html") || (/javascript|text\/css/.test(type) && !c.req.query("v")))) c.header("Cache-Control", "no-cache");
+  // Fonts and share pictures never change at the same address: let browsers keep them for a year
+  if (/^\/(fonts|og)\//.test(c.req.path) && c.res.status === 200) c.header("Cache-Control", "public, max-age=31536000, immutable");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Frame-Options", "DENY");

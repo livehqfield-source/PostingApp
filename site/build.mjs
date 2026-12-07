@@ -134,7 +134,7 @@ const ORG = { "@type": "ProfessionalService", "@id": `${SITE_URL}/#org`, name: N
   knowsAbout: ["Social media management", "Content creation", "Facebook ads", "Instagram ads", "TikTok ads", "Website design", "Community management"] };
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...o }).replace(/</g, "\\u003c")}</script>`;
 
-function layout({ path, title, desc, body, schema = [] }) {
+function layout({ path, title, desc, body, schema = [], image = `${SITE_URL}/og.png` }) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
   const full = title ? `${title} · ${NAME}` : `${NAME} · Social media and website agency in South Africa`;
   const url = `${SITE_URL}${path || "/"}`;
@@ -153,15 +153,15 @@ ${path ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${NAME}">
 <meta property="og:locale" content="en_ZA">
-<meta property="og:image" content="${SITE_URL}/og.png">
+<meta property="og:image" content="${image}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="${url}">
-<meta property="og:image:alt" content="${NAME}: social media and website agency">
+<meta property="og:image:alt" content="${image.includes("/og/guide-") ? title : `${NAME}: social media and website agency`}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E0B14">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css?v=${CSS_V}">
 ${graph.length ? ld({ "@graph": graph }) : ""}
 </head>
@@ -282,7 +282,7 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a social media manag
       <a class="btn acc" href="/contact">Book a free strategy call ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
     </div>
-    <p class="hint">Not ready for a call? <a href="/free-page-check">Get a free check of your Facebook or TikTok page</a>.</p>
+    <p class="hint">Not ready for a call? <a href="/free-page-check">Get a free check of your social media pages or website</a>.</p>
     <div class="ticks">
       <span>${TICK}You approve every post</span>
       <span>${TICK}Monthly report in plain language</span>
@@ -573,13 +573,13 @@ ${phero("Guides", "Social media and websites, explained simply", "Practical answ
     ${GUIDES.map((g) => `<a class="gcard reveal" href="/guides/${g.slug}"><h2>${g.title}</h2><p>${g.short}</p><span class="gmeta">${g.read} min read ${ARROW}</span></a>`).join("\n    ")}
   </div>
 </section>
-${band("Want us to look at your page?", "Send us your Facebook, Instagram or TikTok link and we'll tell you 3 things to fix, for free.", "/free-page-check", "Get a free page check")}
+${band("Want us to look at your page?", "Send us your Facebook, Instagram, TikTok or website link and we'll tell you 3 things to fix, for free.", "/free-page-check", "Get a free page check")}
 ` });
 
 for (const g of GUIDES) {
   const others = GUIDES.filter((o) => o.slug !== g.slug).slice(0, 3);
-  pages[`guides/${g.slug}.html`] = layout({ path: `/guides/${g.slug}`, title: g.title, desc: g.desc,
-    schema: [{ "@type": "Article", headline: g.title, description: g.desc, author: { "@id": `${SITE_URL}/#org` }, publisher: { "@id": `${SITE_URL}/#org` }, image: `${SITE_URL}/og.png`, mainEntityOfPage: `${SITE_URL}/guides/${g.slug}`, inLanguage: "en-ZA", datePublished: "2026-12-07" }],
+  pages[`guides/${g.slug}.html`] = layout({ path: `/guides/${g.slug}`, title: g.title, desc: g.desc, image: `${SITE_URL}/og/guide-${g.slug}.jpg`,
+    schema: [{ "@type": "Article", headline: g.title, description: g.desc, author: { "@id": `${SITE_URL}/#org` }, publisher: { "@id": `${SITE_URL}/#org` }, image: `${SITE_URL}/og/guide-${g.slug}.jpg`, mainEntityOfPage: `${SITE_URL}/guides/${g.slug}`, inLanguage: "en-ZA", datePublished: "2026-12-07" }],
     body: `
 <div class="wrap"><div class="phero" style="padding-bottom:16px">
   <a class="back" href="/guides">← All guides</a>
@@ -600,26 +600,27 @@ ${band("Want this done for you?", "We plan, create and post your content, and yo
 }
 
 /* ---------- Free page check: an easy first step for visitors ---------- */
-pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free social media page check", desc: `Send ${NAME} your Facebook, Instagram or TikTok page and we'll tell you 3 things to fix to get more customers. Free, no obligation.`, body: `
+pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free social media and website check", desc: `Send ${NAME} your Facebook, Instagram, TikTok or website link and we'll tell you 3 things to fix to get more customers. Free, no obligation.`, body: `
 <section style="padding-top:64px">
   <div class="wrap contact">
     <div class="intro">
       <span class="kicker">Free page check</span>
       <h1 style="font-size:clamp(40px,5vw,62px)">Is your page losing you customers?</h1>
-      <p>Send us your Facebook, Instagram or TikTok link. We'll look at it properly and send you <b>3 things to fix</b> to get more people messaging you. Free, and no obligation.</p>
+      <p>Send us your Facebook, Instagram or TikTok link, or your website. We'll look at it properly and send you <b>3 things to fix</b> to get more people messaging you. Free, and no obligation.</p>
       <h2 style="font-size:22px;margin-top:36px">What we check</h2>
       <ul class="checks">
         <li>${TICK}Your profile picture, cover and bio: do people instantly get what you do?</li>
         <li>${TICK}How easy it is to contact you</li>
         <li>${TICK}How often you post, and what you post</li>
         <li>${TICK}Whether your posts make people stop scrolling</li>
+        <li>${TICK}Your website: how it works on phones, how fast it loads, and whether Google can find it</li>
         <li>${TICK}Quick wins you can do yourself today</li>
       </ul>
       <p style="font-size:16px">You'll hear back within one working day, by WhatsApp or email.</p>
     </div>
     <form class="lead" id="leadForm" novalidate>
       <input type="hidden" name="services" value="Free page check">
-      <div class="fld full"><label for="f-msg">Your page link(s) *</label><textarea id="f-msg" name="message" maxlength="3000" required style="min-height:96px" placeholder="e.g. facebook.com/yourbusiness, tiktok.com/@yourbusiness"></textarea></div>
+      <div class="fld full"><label for="f-msg">Your page or website link(s) *</label><textarea id="f-msg" name="message" maxlength="3000" required style="min-height:96px" placeholder="e.g. facebook.com/yourbusiness, tiktok.com/@yourbusiness, yourbusiness.co.za"></textarea></div>
       <div class="fld"><label for="f-name">Your name *</label><input id="f-name" name="name" autocomplete="name" required maxlength="100"></div>
       <div class="fld"><label for="f-biz">Business name</label><input id="f-biz" name="business" autocomplete="organization" maxlength="120"></div>
       <div class="fld"><label for="f-email">Email *</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>

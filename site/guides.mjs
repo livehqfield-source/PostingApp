@@ -170,4 +170,98 @@ export const GUIDES = [
 <p>HQ Live sets up and runs ads on Facebook, Instagram and TikTok, and reports back in plain language. <a href="/services">See our services</a> or <a href="/contact">book a free strategy call</a>.</p>
 `,
   },
+  {
+    slug: "social-media-post-ideas",
+    title: "10 social media post ideas for small businesses",
+    short: "Never stare at a blank screen again: 10 ideas that work for any business.",
+    desc: "Don't know what to post? 10 easy social media post ideas for small businesses on Facebook, Instagram and TikTok, with examples you can use this week.",
+    read: 5,
+    body: `
+<p>The hardest part of social media is often just deciding what to post. Here are 10 ideas that work for almost any small business. Use them as a menu: pick three a week and you've got a plan.</p>
+
+<h2>1. Answer a question customers always ask</h2>
+<p>Every business gets the same questions again and again. Each one is a post. "How long does delivery take?", "Do you do weekends?", "What's the difference between X and Y?"</p>
+
+<h2>2. Show a before and after</h2>
+<p>A haircut, a cleaned carpet, a renovated room, a logo redesign. Before-and-afters stop people scrolling because they show results instantly.</p>
+
+<h2>3. Go behind the scenes</h2>
+<p>Show how things are made, packed or prepared. Opening up the shop in the morning, a busy lunch rush, a delivery going out. People love seeing what normally happens out of sight.</p>
+
+<h2>4. Introduce your team</h2>
+<p>A photo of a team member with a line about who they are and what they love about the job. People buy from people, and this builds trust fast.</p>
+
+<h2>5. Share a quick tip</h2>
+<p>Teach something small and useful related to what you sell. A bakery: how to keep bread fresh longer. A mechanic: 3 signs your brakes need checking. Tips get saved and shared.</p>
+
+<h2>6. Post a customer review</h2>
+<p>Turn a good review or a kind WhatsApp message into a simple graphic (with the customer's permission). Real customers saying good things convinces people more than anything you say yourself.</p>
+
+<h2>7. Show a product or service in action</h2>
+<p>Don't just show the product; show it being used. A short video of someone using it, wearing it, or enjoying it works much better than a plain photo.</p>
+
+<h2>8. Ask a simple question</h2>
+<p>"Which one would you pick, A or B?" or "What should our next special be?" Easy questions get comments, and comments help your post reach more people.</p>
+
+<h2>9. Share your story</h2>
+<p>Why did you start the business? What was the first sale like? What's been the hardest moment? Your story is something no competitor can copy.</p>
+
+<h2>10. Make a clear offer</h2>
+<p>About one post in four can sell directly: a special, a new product, or limited spots. Say exactly what it is, what it costs or saves, and how to get it ("WhatsApp us on…").</p>
+
+<h2>Turn ideas into a plan</h2>
+<ul>
+  <li>Pick 3 ideas for next week, and the days you'll post them.</li>
+  <li>Take the photos or videos in one go, on a quiet day.</li>
+  <li>Schedule the posts ahead so they go out even when you're busy.</li>
+</ul>
+<p>Want someone to plan, make and post all of this for you? That's what HQ Live does, and you approve every post first. <a href="/contact">Book a free strategy call</a>.</p>
+`,
+  },
+  {
+    slug: "get-more-reviews",
+    title: "How to get more Google and Facebook reviews for your business",
+    short: "Simple ways to ask, and make it easy for happy customers to say yes.",
+    desc: "Reviews help your business show up on Google and win customers' trust. Here's how to get more Google and Facebook reviews, when to ask, and how to reply.",
+    read: 4,
+    body: `
+<p>Reviews are one of the most powerful things a small business can have online. They help you show up higher on Google Maps, and they're the first thing many people check before they contact you. The good news: most happy customers will leave one if you ask the right way.</p>
+
+<h2>Why reviews matter so much</h2>
+<ul>
+  <li><b>Google uses them to rank local businesses.</b> More good reviews help you show up in "near me" searches and on Maps.</li>
+  <li><b>People trust other customers</b> far more than they trust adverts.</li>
+  <li><b>They answer doubts</b> before people even ask: are you reliable, friendly, on time?</li>
+</ul>
+
+<h2>Make it easy</h2>
+<p>Most people don't leave reviews because it's a hassle, not because they're unhappy. Remove every step you can:</p>
+<ul>
+  <li><b>Get your direct review link.</b> In your Google Business Profile, tap "Ask for reviews" to get a short link that opens the review box straight away.</li>
+  <li><b>Save it as a quick reply in WhatsApp Business,</b> so you can send it in two taps.</li>
+  <li><b>Put a QR code</b> at your till, on receipts or on business cards that opens the same link.</li>
+</ul>
+
+<h2>Ask at the right moment</h2>
+<p>The best time to ask is right after a customer is happy: when they thank you, when the job is finished, or when they pick up their order. A simple message works:</p>
+<p><i>"Thanks so much, [name]! If you have a minute, a quick Google review would really help our small business: [link]. Thank you! 🙏"</i></p>
+
+<h2>Reply to every review</h2>
+<ul>
+  <li><b>Thank people for good reviews,</b> using their name and mentioning what they bought or liked.</li>
+  <li><b>Reply calmly to bad reviews.</b> Apologise, offer to fix it, and move the conversation to WhatsApp or phone. Future customers judge how you respond, not just the complaint.</li>
+</ul>
+
+<h2>What not to do</h2>
+<ul>
+  <li>Don't buy reviews or write fake ones. Google and Facebook remove them and can penalise your listing.</li>
+  <li>Don't offer discounts in exchange for reviews; it's against Google's rules.</li>
+  <li>Don't ask only happy customers on a special page and hide the rest. Just ask everyone, honestly.</li>
+</ul>
+
+<h2>Show your reviews off</h2>
+<p>Share your best reviews on social media and your website. A review turned into a simple graphic makes a great post (see our <a href="/guides/social-media-post-ideas">10 post ideas</a>).</p>
+<p>HQ Live can set up your Google Business Profile, your review link and your social media, so more customers find and trust you. <a href="/contact">Get in touch</a>.</p>
+`,
+  },
 ];

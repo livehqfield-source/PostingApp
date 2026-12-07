@@ -316,7 +316,7 @@ test("pages carry search-engine details: canonical link, structured data and dat
   assert.match(html, /"@type":"ProfessionalService"/);
   const faq = await (await app.fetch(new Request("http://localhost/faq"))).text();
   assert.match(faq, /"@type":"FAQPage"/);
-  for (const p of ["/guides", "/guides/how-often-to-post", "/free-page-check"]) assert.equal((await app.fetch(new Request("http://localhost" + p))).status, 200, p);
+  for (const p of ["/guides", "/guides/how-often-to-post", "/guides/get-more-reviews", "/free-page-check", "/og/guide-get-more-reviews.jpg", "/fonts/inter-latin.woff2"]) assert.equal((await app.fetch(new Request("http://localhost" + p))).status, 200, p);
   assert.match(await (await app.fetch(new Request("http://localhost/guides/how-often-to-post"))).text(), /"@type":"Article"/);
   assert.equal((await app.fetch(new Request("http://localhost/guides/nope"))).status, 404);
   const map = await (await app.fetch(new Request("http://localhost/sitemap.xml"))).text();
