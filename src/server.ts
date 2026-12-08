@@ -908,7 +908,7 @@ app.get("/app.html", (c) => c.redirect("/app"));
 // When each page last changed (the deploy that last rebuilt it)
 const lastmod = (p: string) => { try { return statSync(`./public/${p || "index"}.html`).mtime.toISOString().slice(0, 10); } catch { return now().slice(0, 10); } };
 const GUIDE_SLUGS = (() => { try { return readdirSync("./public/guides").filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)); } catch { return []; } })();
-const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "faq", "contact", "client-portal"];
+const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "faq", "contact", "client-portal", "privacy", "terms"];
 const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
 app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (c) => {
@@ -932,6 +932,8 @@ for (const page of ["services", "how-we-work", "client-portal", "packages", "faq
   app.get(`/${page}/`, (c) => c.redirect(`/${page}`, 301));
   app.get(`/${page}.html`, (c) => c.redirect(`/${page}`, 301));
 }
+// Privacy and terms keep working at .html too: TikTok, Google and Meta have those addresses on file.
+for (const page of ["privacy", "terms"]) app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 404));
 

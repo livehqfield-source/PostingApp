@@ -5,7 +5,7 @@ export const GUIDES = [
     slug: "social-media-management-cost",
     title: "How much does social media management cost?",
     short: "What you're paying for, what changes the price, and how to budget.",
-    desc: "What social media management costs depends on how many platforms, how much content and whether ads are included. Here's what changes the price and how to budget as a small business.",
+    desc: "What does social media management cost in South Africa? What changes the price (platforms, content, ads) and how a small business should budget.",
     read: 5,
     body: `
 <p>It's the first question most business owners ask us, and the honest answer is: it depends on what you need. Two businesses can pay very different amounts for "social media management" because they're buying very different things. Here's what actually changes the price, so you can compare quotes properly.</p>
@@ -54,7 +54,7 @@ export const GUIDES = [
     slug: "do-i-need-a-website",
     title: "Do I need a website if I have a Facebook page?",
     short: "Why a Facebook page alone can cost you customers.",
-    desc: "A Facebook page is a great start, but a website helps customers find you on Google, trust you, and contact you. Here's when a small business needs a website, and what it should have.",
+    desc: "A Facebook page is a start, but a website helps customers find you on Google and trust you. When a small business needs one, and what it should have.",
     read: 4,
     body: `
 <p>Lots of small businesses run everything from a Facebook page, and that's a great start. But a page on its own leaves gaps that cost you customers. Here's why a simple website is worth it, and what it needs.</p>
@@ -91,7 +91,7 @@ export const GUIDES = [
     slug: "how-often-to-post",
     title: "How often should a small business post on social media?",
     short: "A simple posting rhythm for Facebook, Instagram and TikTok.",
-    desc: "How often should your business post on Facebook, Instagram and TikTok? A simple, realistic posting schedule for small businesses, and why consistency beats volume.",
+    desc: "How often should you post on Facebook, Instagram and TikTok? A simple, realistic schedule for small businesses, and why consistency beats volume.",
     read: 4,
     body: `
 <p>"How often should I post?" is one of the most common questions we get. The short answer: less than you think, but more regularly than you probably do. Here's a realistic rhythm a small business can keep up.</p>

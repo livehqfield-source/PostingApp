@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const NAME = "HQ Live";
 // How people reach you.
-const FACEBOOK = "https://www.facebook.com/hqlive.agency";
+const FACEBOOK = "https://www.facebook.com/hqlive.agency", YOUTUBE = "https://www.youtube.com/@hqlive.agency";
 const WHATSAPP = "27674072899", WHATSAPP_SHOW = "067 407 2899", EMAIL = "livehqfield@gmail.com";
 const waLink = (msg = `Hi ${NAME}, I'd like to know more about your services.`) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
 const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 01-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>';
@@ -130,7 +130,7 @@ const FAQ = [
 // Structured data so Google understands who HQ Live is (shown in search results and Maps panels)
 const ORG = { "@type": "ProfessionalService", "@id": `${SITE_URL}/#org`, name: NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/hqlive-icon.svg`, image: `${SITE_URL}/og.png`,
   description: "Social media management, content creation, paid ads and website design for businesses.", telephone: "+27674072899", email: EMAIL,
-  areaServed: { "@type": "Country", name: "South Africa" }, sameAs: [FACEBOOK], priceRange: "$$",
+  areaServed: { "@type": "Country", name: "South Africa" }, sameAs: [FACEBOOK, YOUTUBE], priceRange: "R1 000 – R15 000 per month", currenciesAccepted: "ZAR",
   knowsAbout: ["Social media management", "Content creation", "Facebook ads", "Instagram ads", "TikTok ads", "Website design", "Community management"] };
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...o }).replace(/</g, "\\u003c")}</script>`;
 
@@ -200,8 +200,8 @@ ${body}
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/free-page-check">Free page check</a>
-      <a href="/privacy.html">Privacy</a>
-      <a href="/terms.html">Terms</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
       <a href="/app" data-owner hidden>Backend Login</a>
     </nav>
   </div>
@@ -272,7 +272,7 @@ const portalMock = `<div class="appr" aria-label="Example of a post waiting for 
 // ---------- pages ----------
 const pages = {};
 
-pages["index.html"] = layout({ path: "/", desc: `${NAME} is a social media management and website design agency in South Africa. Content, posting, ads, replies, websites and a clear monthly report. Book a free strategy call.`, body: `
+pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African social media and website agency: content, posting, ads, replies, websites and a clear monthly report. Book a free call.`, body: `
 <div class="wrap hero">
   <div>
     <span class="kicker">Social media and website agency · South Africa</span>
@@ -407,7 +407,7 @@ ${netChips}
 ${band("Not sure what you need?", "That's what the free strategy call is for. We'll look at your pages and recommend what will make the biggest difference.")}
 ` });
 
-pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work", desc: `How ${NAME}, a South African social media agency, works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
+pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work: from free strategy call to monthly report", desc: `How ${NAME}, a South African social media agency, works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
 ${phero("How we work", "Simple, clear and on schedule", "From the first call to your monthly report, you always know what we're doing and why. Nothing goes out without your OK.")}
 <section style="padding-top:16px">
   <div class="wrap timeline">
