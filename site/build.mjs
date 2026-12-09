@@ -96,22 +96,22 @@ const NETS = [["ig", "Instagram"], ["fb", "Facebook"], ["tt", "TikTok"], ["yt", 
 
 const FAQ = [
   ["Getting started", [
-    ["How do we get started?", `Fill in the form on our Contact page, or WhatsApp us on ${WHATSAPP_SHOW}, to book a free strategy call. We'll look at your pages, talk through your goals and send you a clear quote.`],
-    ["Is the strategy call really free?", "Yes. There's no cost and no obligation. If we're not the right fit, we'll tell you."],
-    ["What do you need from me?", "Access to your social media pages, your logo and brand colours if you have them, and about 30 minutes for the strategy call. We'll guide you through giving us access safely."],
+    ["How do we get started?", `Fill in the form on our Contact page, or WhatsApp us on ${WHATSAPP_SHOW}, and send us your page links. We'll look at your pages and send you, in writing, what we'd do and a clear quote.`],
+    ["Is the free page check really free?", "Yes. There's no cost and no obligation. If we're not the right fit, we'll tell you."],
+    ["What do you need from me?", "Access to your social media pages, and your logo and brand colours if you have them. We'll guide you through giving us access safely."],
     ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it. We also build websites."],
   ]],
   ["Websites", [
     ["Do you build websites?", "Yes. We design and build websites for businesses: fast, modern, made for phones and set up to be found on Google, with contact forms and WhatsApp buttons."],
     ["Can I get a website without social media management?", "Yes. You can get a website on its own, add one to any package, or start with one and add the other later."],
-    ["How long does a website take, and what does it cost?", "It depends on how many pages and features you need. After a short call we'll send you a clear quote and timeline."],
+    ["How long does a website take, and what does it cost?", "It depends on how many pages and features you need. Tell us what you need and we'll send you a clear quote and timeline in writing."],
     ["Can you help with my domain name and email?", "Yes. We can register your domain (like yourbusiness.co.za), set up hosting and business email, or work with what you already have."],
     ["Can I change my website later?", "Yes. Tell us what to change and we'll update it. If you'd like to make small changes yourself, we can set that up too."],
   ]],
   ["Content and posting", [
     ["Do I have to approve every post?", "You can. Every post waits on your client portal until you approve it or ask for changes. If you'd rather not check each one, tell us and we'll post on schedule."],
     ["Do you create the content, or do I send it?", "Both work. We can create photos, graphics and videos for you, use what you send us, or mix the two."],
-    ["Will the posts sound like my business?", "Yes. We agree your tone of voice in the strategy call, and you can ask for changes on any post before it goes out."],
+    ["Will the posts sound like my business?", "Yes. We agree your tone of voice before we start, and you can ask for changes on any post before it goes out."],
     ["Who replies to comments?", "If replies are part of your package, we do, in your voice and from your own account. Anything that needs you, like a complaint or a big order, we pass straight on."],
   ]],
   ["Ads and results", [
@@ -160,7 +160,7 @@ ${path ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E0B14">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css?v=${CSS_V}">
 ${graph.length ? ld({ "@graph": graph }) : ""}
@@ -215,13 +215,12 @@ ${body}
 `;
 }
 
-const phero = (kicker, h1, p, extra = "") => `<div class="wrap"><div class="phero">
-  <span class="kicker">${kicker}</span>
+const phero = (_label, h1, p, extra = "") => `<div class="wrap"><div class="phero">
   <h1>${h1}</h1>
   <p>${p}</p>${extra}
 </div></div>`;
 
-const band = (h, p, href = "/contact", cta = "Book a free strategy call") => `<section style="padding-top:24px">
+const band = (h, p, href = "/free-page-check", cta = "Get a free page check") => `<section style="padding-top:24px">
   <div class="wrap"><div class="band reveal">
     <div><h2>${h}</h2><p>${p}</p></div>
     <a class="btn" href="${href}">${cta} ${ARROW}</a>
@@ -236,9 +235,9 @@ const netChips = `<div class="wrap">
 </div>`;
 
 const STEPS = [
-  { t: "Free strategy call", when: "Week 1", s: "We learn about your business, your customers and your goals, and look at your pages.",
-    p: "A 30-minute call, on video or in person. We look at your pages together and talk about what you want social media to do for you: more bookings, more sales, or a stronger name.",
-    l: ["A look at your current pages", "Your goals and your customers", "Which platforms make sense", "A clear quote afterwards"] },
+  { t: "Free page check", when: "Week 1", s: "Send us your page links. We look at them and tell you what we'd change.",
+    p: "Send us your Facebook, Instagram, TikTok or website link and tell us what you want: more bookings, more sales, or a stronger name. Within one working day you get our findings and a clear quote, by WhatsApp or email.",
+    l: ["A proper look at your current pages", "Your goals and your customers", "Which platforms make sense", "A clear quote in writing"] },
   { t: "Your content plan", when: "Week 1–2", s: "We build a month of posts and videos on your content calendar.",
     p: "We set up your client portal, agree your look and tone of voice, and create your first month of content.",
     l: ["Your client portal, set up", "Your look and tone of voice", "A month of posts on the calendar", "Content shoot, if your package has one"] },
@@ -256,7 +255,7 @@ const PACKS = [
   { n: "Full service", for: "For brands that want a complete social media team.", l: ["Every platform you need", "Content shoots and YouTube videos", "Full community management", "Ads across all platforms", "Weekly check-ins"] },
 ];
 const packCards = PACKS.map((p) => `<div class="pack${p.hot ? " hot" : ""} reveal">
-        <h3>${p.n}</h3>
+        <h2>${p.n}</h2>
         <p class="for">${p.for}</p>
         <ul>${ticks(p.l)}</ul>
         <a class="btn${p.hot ? " pri" : ""}" href="/contact?package=${encodeURIComponent(p.n)}">Get a quote</a>
@@ -272,17 +271,16 @@ const portalMock = `<div class="appr" aria-label="Example of a post waiting for 
 // ---------- pages ----------
 const pages = {};
 
-pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African social media and website agency: content, posting, ads, replies, websites and a clear monthly report. Book a free call.`, body: `
+pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African social media and website agency: content, posting, ads, replies, websites and a clear monthly report. Get a free page check.`, body: `
 <div class="wrap hero">
   <div>
-    <span class="kicker">Social media and website agency · South Africa</span>
     <h1>Social media that <em>grows</em> your business.</h1>
-    <p class="lead">We plan, create and run your social media, and build websites that turn visitors into customers. You approve, we do the rest, so you can get back to running your business.</p>
+    <p class="lead">We plan, create and run social media for South African businesses, and build websites that turn visitors into customers. You approve, we do the rest, so you can get back to running your business.</p>
     <div class="ctas">
-      <a class="btn acc" href="/contact">Book a free strategy call ${ARROW}</a>
+      <a class="btn acc" href="/free-page-check">Get a free page check ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
     </div>
-    <p class="hint">Not ready for a call? <a href="/free-page-check">Get a free check of your social media pages or website</a>.</p>
+    <p class="hint">Send us your page or website link and we'll tell you 3 things to fix, free. Or <a href="${waLink()}" target="_blank" rel="noopener">WhatsApp us</a>.</p>
     <div class="ticks">
       <span>${TICK}You approve every post</span>
       <span>${TICK}Monthly report in plain language</span>
@@ -291,10 +289,10 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African soci
   </div>
   <div class="stage" aria-label="Example of a content calendar we run for clients">
     <div class="cal">
-      <div class="cal-h">This week's content <span>Mon – Sun</span></div>
+      <div class="cal-h">This week's content</div>
       <div class="days">
         ${[["Mon", [["#7C3AED", "ig", "Reel"]]], ["Tue", [["#16A34A", "tt", "Trend"], ["#7C3AED", "fb", "Offer"]]], ["Wed", [["#0E0B14", "yt", "Video"]]],
-          ["Thu", [["#16A34A", "li", "Story"], ["#0E0B14", "ig", "Tips"]]], ["Fri", [["#7C3AED", "ig", "Carousel"], ["#0E0B14", "tt", "Clip"]]],
+          ["Thu", [["#16A34A", "li", "Story"], ["#0E0B14", "ig", "Tips"]]], ["Fri", [["#7C3AED", "ig", "Promo"], ["#0E0B14", "tt", "Clip"]]],
           ["Sat", [["#16A34A", "fb", "Event"]]], ["Sun", [["#7C3AED", "th", "Recap"]]]]
           .map(([d, ps]) => `<div class="d"><b>${d}</b>${ps.map(([c, k, t]) => `<div class="p" style="--c:${c}">${logo(k)}<span>${t}</span></div>`).join("")}</div>`).join("\n        ")}
       </div>
@@ -310,14 +308,12 @@ ${netChips}
 <section>
   <div class="wrap">
     <div class="sec-h reveal">
-      <span class="kicker">Services</span>
       <h2>Everything your socials need, from one team</h2>
       <p>Pick what you need, or let us handle it all. Every service comes with your client portal and a monthly report.</p>
     </div>
     <div class="grid3">
       ${SOCIAL.map((s) => `<a class="svc reveal" href="/services#${s.id}" style="text-decoration:none">
-        <div class="ico">${icon(s.icon)}</div>
-        <h3>${s.title}</h3>
+        <h3 class="ih">${icon(s.icon)}${s.title}</h3>
         <p>${s.short}</p>
         <span class="more">Learn more</span>
       </a>`).join("\n      ")}
@@ -329,7 +325,6 @@ ${netChips}
   <div class="wrap">
     <div class="webf reveal">
       <div>
-        <span class="kicker">Websites</span>
         <h2>A website that works as hard as your socials</h2>
         <p>Your posts bring people in. Your website turns them into customers. We design and build fast, modern websites that look great on every phone.</p>
         <ul>${ticks(["Custom design in your brand", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Domain, hosting and email help"])}</ul>
@@ -351,7 +346,6 @@ ${netChips}
 <section style="padding-top:24px">
   <div class="wrap">
     <div class="sec-h reveal">
-      <span class="kicker">How we work</span>
       <h2>Simple, clear and on schedule</h2>
     </div>
     <div class="steps">
@@ -365,7 +359,6 @@ ${netChips}
   <div class="wrap">
     <div class="dark reveal">
       <div>
-        <span class="kicker">Client portal</span>
         <h2>See everything we do for you, any time</h2>
         <p>No more chasing emails or WhatsApp threads. Your posts, approvals and results live in one place.</p>
         <ul>
@@ -380,7 +373,7 @@ ${netChips}
   </div>
 </section>
 
-${band("Let's grow your socials.", "Book a free strategy call. We'll look at your pages and tell you honestly what we'd do.")}
+${band("Let's grow your socials.", "Send us your page links. We'll look at them and tell you honestly what we'd do.")}
 ` });
 
 pages["services.html"] = layout({ path: "/services", title: "Social media management and website design services", desc: "Website design, social media management, content creation, Facebook, Instagram and TikTok ads, community management and strategy for South African businesses.", body: `
@@ -390,8 +383,7 @@ ${phero("Services", "Your social media and website, handled", "Pick one service 
   <div class="wrap">
     ${SERVICES.map((s) => `<div class="detail reveal" id="${s.id}">
       <div>
-        <div class="ico">${icon(s.icon)}</div>
-        <h2>${s.title}</h2>
+        <h2 class="ih">${icon(s.icon)}${s.title}</h2>
         <p class="sub">${s.long}</p>
       </div>
       <div>
@@ -404,11 +396,11 @@ ${phero("Services", "Your social media and website, handled", "Pick one service 
   </div>
 </section>
 ${netChips}
-${band("Not sure what you need?", "That's what the free strategy call is for. We'll look at your pages and recommend what will make the biggest difference.")}
+${band("Not sure what you need?", "That's what the free page check is for. We'll look at your pages and recommend what will make the biggest difference.")}
 ` });
 
-pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work: from free strategy call to monthly report", desc: `How ${NAME}, a South African social media agency, works: a free strategy call, your content plan, your approval, then posting and a monthly report.`, body: `
-${phero("How we work", "Simple, clear and on schedule", "From the first call to your monthly report, you always know what we're doing and why. Nothing goes out without your OK.")}
+pages["how-we-work.html"] = layout({ path: "/how-we-work", title: "How we work: from free page check to monthly report", desc: `How ${NAME}, a South African social media agency, works: a free page check, your content plan, your approval, then posting and a monthly report.`, body: `
+${phero("How we work", "Simple, clear and on schedule", "From the first page check to your monthly report, you always know what we're doing and why. Nothing goes out without your OK.")}
 <section style="padding-top:16px">
   <div class="wrap timeline">
     ${STEPS.map((s, i) => `<div class="tl reveal">
@@ -420,15 +412,15 @@ ${phero("How we work", "Simple, clear and on schedule", "From the first call to 
 </section>
 <section style="padding-top:24px">
   <div class="wrap">
-    <div class="sec-h reveal"><span class="kicker">What you can expect</span><h2>Our promises to you</h2></div>
+    <div class="sec-h reveal"><h2>Our promises to you</h2></div>
     <div class="grid3">
-      <div class="svc reveal"><div class="ico">${icon("check")}</div><h3>Nothing posts without your OK</h3><p>Unless you tell us otherwise, every post waits for your approval.</p></div>
-      <div class="svc reveal"><div class="ico">${icon("chat")}</div><h3>Replies within one working day</h3><p>Questions, changes or worries: you'll hear back from us within one working day.</p></div>
-      <div class="svc reveal"><div class="ico">${icon("lock")}</div><h3>Your pages stay yours</h3><p>Your accounts, followers and content always belong to you.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("check")}Nothing posts without your OK</h3><p>Unless you tell us otherwise, every post waits for your approval.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("chat")}Replies within one working day</h3><p>Questions, changes or worries: you'll hear back from us within one working day.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("lock")}Your pages stay yours</h3><p>Your accounts, followers and content always belong to you.</p></div>
     </div>
   </div>
 </section>
-${band("Ready for step one?", "Book your free strategy call. It takes 30 minutes and there's no obligation.")}
+${band("Ready for step one?", "Send us your page links for a free check. It takes two minutes and there's no obligation.")}
 ` });
 
 pages["client-portal.html"] = layout({ path: "/client-portal", title: "Client portal", desc: `${NAME} clients see their content calendar, approve posts and follow results in one place.`, body: `
@@ -438,7 +430,6 @@ ${phero("Client portal", "See everything we do for you, any time", "No more chas
   <div class="wrap">
     <div class="dark reveal">
       <div>
-        <span class="kicker">Approvals</span>
         <h2>Approve posts with one click</h2>
         <p>Every post waits in your portal with its picture or video, caption and posting time. Approve it, or tell us what to change.</p>
         <ul>
@@ -453,17 +444,17 @@ ${phero("Client portal", "See everything we do for you, any time", "No more chas
 </section>
 <section style="padding-top:24px">
   <div class="wrap">
-    <div class="sec-h reveal"><span class="kicker">What's inside</span><h2>Your social media, all in one place</h2></div>
+    <div class="sec-h reveal"><h2>Your social media, all in one place</h2></div>
     <div class="feat">
-      <div class="svc reveal"><div class="ico">${icon("cal")}</div><h3>Content calendar</h3><p>Every post for every platform on one calendar, so you can see the whole month at a glance.</p></div>
-      <div class="svc reveal"><div class="ico">${icon("check")}</div><h3>Approvals</h3><p>Posts waiting for you, in one list. Approve or ask for changes in seconds, from your phone or computer.</p></div>
-      <div class="svc reveal"><div class="ico">${icon("chat")}</div><h3>Comments</h3><p>New comments from all your pages in one place, with the replies we've sent for you.</p></div>
-      <div class="svc reveal"><div class="ico">${icon("chart")}</div><h3>Results</h3><p>Followers, likes and views as they grow, plus your monthly reports to look back on.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("cal")}Content calendar</h3><p>Every post for every platform on one calendar, so you can see the whole month at a glance.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("check")}Approvals</h3><p>Posts waiting for you, in one list. Approve or ask for changes in seconds, from your phone or computer.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("chat")}Comments</h3><p>New comments from all your pages in one place, with the replies we've sent for you.</p></div>
+      <div class="svc reveal"><h3 class="ih">${icon("chart")}Results</h3><p>Followers, likes and views as they grow, plus your monthly reports to look back on.</p></div>
     </div>
   </div>
 </section>
 ${netChips}
-${band("Want your own portal?", "Every client gets one from day one. Book a free strategy call to get started.")}
+${band("Want your own portal?", "Every client gets one from day one. Start with a free page check.")}
 ` });
 
 const YES = '<span class="y" aria-label="Included">✓</span>', NO = '<span class="n" aria-label="Not included">–</span>';
@@ -491,7 +482,7 @@ ${phero("Packages", "Start small or hand it all over", "Every business is differ
 </section>
 <section style="padding-top:24px">
   <div class="wrap">
-    <div class="sec-h reveal"><span class="kicker">Compare</span><h2>What's in each package</h2></div>
+    <div class="sec-h reveal"><h2>What's in each package</h2></div>
     <div class="tablewrap reveal">
       <table class="cmp">
         <thead><tr><th scope="col">Included</th>${PACKS.map((p) => `<th scope="col">${p.n}</th>`).join("")}</tr></thead>
@@ -501,7 +492,7 @@ ${phero("Packages", "Start small or hand it all over", "Every business is differ
       </table>
     </div>
     <p class="reveal" style="color:var(--mute);margin-top:18px">Ad budgets are paid directly to the platforms and aren't part of the package. Need something in between? Ask us: packages can be adjusted.</p>
-    <div class="addon reveal"><div class="ico">${icon("web")}</div><div><h3>Need a website too?</h3><p>Add a website to any package, or get one on its own. We'll quote it separately so you can see exactly what it costs.</p></div><a class="btn" href="/contact?service=Website%20design">Get a website quote</a></div>
+    <div class="addon reveal"><div><h3 class="ih">${icon("web")}Need a website too?</h3><p>Add a website to any package, or get one on its own. We'll quote it separately so you can see exactly what it costs.</p></div><a class="btn" href="/contact?service=Website%20design">Get a website quote</a></div>
   </div>
 </section>
 ${band("Get your quote", "Tell us about your business and we'll send a clear monthly price, usually within one working day.", "/contact", "Get a quote")}
@@ -523,13 +514,12 @@ ${phero("FAQ", "Questions people ask us", `Can't find your answer? WhatsApp us o
 ${band("Still have a question?", "Send it to us and we'll get back to you within one working day.", "/contact", "Ask us")}
 ` });
 
-pages["contact.html"] = layout({ path: "/contact", title: "Contact us: free strategy call", desc: `Book a free social media strategy call with ${NAME}. WhatsApp ${WHATSAPP_SHOW}, email ${EMAIL} or fill in the form.`, body: `
+pages["contact.html"] = layout({ path: "/contact", title: "Contact us", desc: `Tell ${NAME} about your business and get a clear quote. WhatsApp ${WHATSAPP_SHOW}, email ${EMAIL} or fill in the form.`, body: `
 <section style="padding-top:64px">
   <div class="wrap contact">
     <div class="intro">
-      <span class="kicker">Contact</span>
       <h1 style="font-size:clamp(40px,5vw,62px)">Let's grow your socials.</h1>
-      <p>Book a free strategy call. Fill in the form, or WhatsApp or email us. We'll look at your pages and tell you honestly what we'd do.</p>
+      <p>Fill in the form, or WhatsApp or email us. We'll look at your pages and tell you honestly what we'd do.</p>
       <div class="promise">
         <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>We reply within one working day</div>
         <div><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>No obligation, no spam</div>
@@ -542,8 +532,8 @@ pages["contact.html"] = layout({ path: "/contact", title: "Contact us: free stra
       <h2 style="font-size:22px;margin-top:40px">What happens next</h2>
       <ol class="nextsteps">
         <li>We read your message and look at your pages.</li>
-        <li>We contact you to book a 30-minute strategy call.</li>
-        <li>After the call, you get a clear monthly quote.</li>
+        <li>We send you our ideas for your pages, by WhatsApp or email.</li>
+        <li>You get a clear monthly quote, in writing.</li>
       </ol>
     </div>
     <form class="lead" id="leadForm" novalidate>
@@ -559,7 +549,7 @@ pages["contact.html"] = layout({ path: "/contact", title: "Contact us: free stra
       <div class="fld full"><label for="f-msg">Tell us about your business</label><textarea id="f-msg" name="message" maxlength="3000" placeholder="What you sell, who your customers are, and your social media pages if you have them."></textarea></div>
       <div class="hp" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
       <p class="fmsg" id="fmsg" role="status" aria-live="polite"></p>
-      <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Book my free strategy call</button></div>
+      <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Send my request</button></div>
     </form>
   </div>
 </section>
@@ -590,7 +580,7 @@ for (const g of GUIDES) {
 <section style="padding-top:8px">
   <div class="wrap"><article class="prose">${g.body}</article></div>
 </section>
-${band("Want this done for you?", "We plan, create and post your content, and you approve every post. Start with a free strategy call.", "/contact")}
+${band("Want this done for you?", "We plan, create and post your content, and you approve every post. Start with a free page check.")}
 <section>
   <div class="wrap"><h2 style="font-size:26px;margin-bottom:18px">More guides</h2><div class="guides">
     ${others.map((o) => `<a class="gcard" href="/guides/${o.slug}"><h2>${o.title}</h2><p>${o.short}</p><span class="gmeta">${o.read} min read ${ARROW}</span></a>`).join("\n    ")}
@@ -604,7 +594,6 @@ pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free 
 <section style="padding-top:64px">
   <div class="wrap contact">
     <div class="intro">
-      <span class="kicker">Free page check</span>
       <h1 style="font-size:clamp(40px,5vw,62px)">Is your page losing you customers?</h1>
       <p>Send us your Facebook, Instagram or TikTok link, or your website. We'll look at it properly and send you <b>3 things to fix</b> to get more people messaging you. Free, and no obligation.</p>
       <h2 style="font-size:22px;margin-top:36px">What we check</h2>
@@ -635,7 +624,6 @@ pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free 
 
 pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `
 <div class="wrap nf">
-  <span class="kicker">404</span>
   <h1>This page doesn't exist.</h1>
   <p>The link may be old, or the address mistyped. These might help:</p>
   <div class="ctas"><a class="btn pri" href="/">Go to the home page</a><a class="btn" href="/contact">Contact us</a></div>

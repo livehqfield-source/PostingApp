@@ -47,7 +47,7 @@ export const GUIDES = [
   <li>Do I get a monthly report? What's in it?</li>
   <li>Is there a long contract, or can I stop any month?</li>
 </ul>
-<p>At HQ Live, you approve every post, get a plain-language report every month, and there's no long contract. Our <a href="/packages">packages</a> go from a simple starter plan to full service, and we'll give you a clear monthly quote after a free strategy call.</p>
+<p>At HQ Live, you approve every post, get a plain-language report every month, and there's no long contract. Our <a href="/packages">packages</a> go from a simple starter plan to full service, and we'll give you a clear monthly quote after a <a href="/free-page-check">free page check</a>.</p>
 `,
   },
   {
@@ -167,7 +167,7 @@ export const GUIDES = [
   <li>Measure enquiries and sales, not just likes and views.</li>
   <li>Only then increase the budget, or try the other platform.</li>
 </ul>
-<p>HQ Live sets up and runs ads on Facebook, Instagram and TikTok, and reports back in plain language. <a href="/services">See our services</a> or <a href="/contact">book a free strategy call</a>.</p>
+<p>HQ Live sets up and runs ads on Facebook, Instagram and TikTok, and reports back in plain language. <a href="/services">See our services</a> or <a href="/free-page-check">get a free page check</a>.</p>
 `,
   },
   {
@@ -215,7 +215,7 @@ export const GUIDES = [
   <li>Take the photos or videos in one go, on a quiet day.</li>
   <li>Schedule the posts ahead so they go out even when you're busy.</li>
 </ul>
-<p>Want someone to plan, make and post all of this for you? That's what HQ Live does, and you approve every post first. <a href="/contact">Book a free strategy call</a>.</p>
+<p>Want someone to plan, make and post all of this for you? That's what HQ Live does, and you approve every post first. <a href="/free-page-check">Get a free page check</a>.</p>
 `,
   },
   {

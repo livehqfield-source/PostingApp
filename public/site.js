@@ -52,7 +52,7 @@
         name: d.get('name'), business: d.get('business'), email, phone: d.get('phone'), services: d.getAll('services'), message: d.get('message'), website: d.get('website') }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
-      f.innerHTML = '<div class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><h3>Thanks, we\'ve got it!</h3><p>' + (b.dataset.done || 'We\'ll be in touch within one working day to book your free strategy call.') + '</p></div>';
+      f.innerHTML = '<div class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><h3>Thanks, we\'ve got it!</h3><p>' + (b.dataset.done || 'We\'ll reply within one working day by WhatsApp or email.') + '</p></div>';
     } catch (err) {
       msg.className = 'fmsg err'; msg.textContent = err.message; b.disabled = false; b.textContent = label;
     }
