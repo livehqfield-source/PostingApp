@@ -25,6 +25,21 @@ export async function sendMail(to: string, subject: string, html: string, text: 
   }
 }
 
+/** Emails a client from the owner's own Gmail, through a Google Apps Script web app (GMAIL_SCRIPT_URL + GMAIL_SCRIPT_KEY).
+ *  Without it, falls back to Resend, which only reaches other people once a domain is verified there. */
+export const gmailOn = () => Boolean(process.env.GMAIL_SCRIPT_URL && process.env.GMAIL_SCRIPT_KEY);
+export async function sendClientMail(to: string, subject: string, html: string, text: string, replyTo?: string) {
+  if (!gmailOn()) return sendMail(to, subject, html, text, replyTo);
+  const r = await fetch(process.env.GMAIL_SCRIPT_URL!, {
+    method: "POST", headers: { "content-type": "text/plain" }, redirect: "follow",
+    body: JSON.stringify({ key: process.env.GMAIL_SCRIPT_KEY, to, subject, html, text, replyTo: replyTo || "" }),
+  });
+  const body = await r.text();
+  let j: { ok?: boolean; error?: string } = {};
+  try { j = JSON.parse(body); } catch { /* not JSON: a Google error page */ }
+  if (!r.ok || !j.ok) throw new Error(`Gmail script didn't send the email: ${j.error ?? (r.status + " " + body.slice(0, 120))}`);
+}
+
 export function leadEmail(l: LeadMail, appUrl: string, extra?: { html: string; text: string; score?: number }) {
   const rows: [string, string][] = [["Name", l.name], ["Business", l.business], ["Email", l.email], ["Phone", l.phone], ["Needs help with", l.services.join(", ")]];
   const wa = l.phone ? `https://wa.me/${waNumber(l.phone)}` : "";

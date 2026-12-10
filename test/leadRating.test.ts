@@ -20,3 +20,17 @@ test("fixes and client email", () => {
   assert.ok(!m.html.includes("<b>,") && m.html.includes("Sam &amp; Co"));
   assert.ok(!/price|call/i.test(m.text.replace(/automatic|called/gi, "")));
 });
+
+test("client emails go through the Gmail script when it's set up", async () => {
+  const { sendClientMail } = await import("../src/notify.ts");
+  const real = globalThis.fetch, sent: any[] = [];
+  globalThis.fetch = (async (url: any, init: any) => { sent.push({ url: String(url), ...JSON.parse(init.body) }); return new Response(JSON.stringify({ ok: true }), { status: 200 }); }) as typeof fetch;
+  process.env.GMAIL_SCRIPT_URL = "https://script.google.com/macros/s/x/exec"; process.env.GMAIL_SCRIPT_KEY = "k1";
+  try {
+    await sendClientMail("zoe@example.com", "Hi", "<p>Hi</p>", "Hi", "me@example.com");
+    assert.equal(sent[0].url, "https://script.google.com/macros/s/x/exec");
+    assert.equal(sent[0].key, "k1"); assert.equal(sent[0].to, "zoe@example.com"); assert.equal(sent[0].replyTo, "me@example.com");
+    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: false, error: "wrong key" }))) as typeof fetch;
+    await assert.rejects(sendClientMail("zoe@example.com", "Hi", "", "Hi"), /wrong key/);
+  } finally { globalThis.fetch = real; delete process.env.GMAIL_SCRIPT_URL; delete process.env.GMAIL_SCRIPT_KEY; }
+});

@@ -10,7 +10,7 @@ import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./secur
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
-import { alertsOn, alertsTo, esc, leadEmail, sendMail } from "./notify.js";
+import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./notify.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
@@ -222,12 +222,12 @@ async function enquiryEmails(ownerId: string, b: z.infer<typeof Lead>, appUrl: s
     let clientNote = "";
     try {
       const cm = clientEmail(b.name, b.business, links, rating);
-      await sendMail(b.email, cm.subject, cm.html, cm.text, to || undefined);
+      await sendClientMail(b.email, cm.subject, cm.html, cm.text, to || undefined);
       clientNote = `Sent ${b.email} their ${rating ? "rating" : "confirmation"} email.`;
     } catch (e) {
       const msg = (e as Error).message;
       clientNote = /\(403\)|verify a domain|testing emails/i.test(msg)
-        ? `Couldn't email ${b.email} their rating yet: Resend only sends to your own address until you verify your own domain in Resend and set LEADS_FROM in Render. Forward this rating to them for now.`
+        ? `Couldn't email ${b.email} their rating yet: Resend only sends to your own address. Set up the Gmail script (GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY in Render) so clients get it from your Gmail. Forward this rating to them for now.`
         : `Couldn't email ${b.email}: ${msg}`;
       console.error("Client email failed:", (e as Error).message);
     }
