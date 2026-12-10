@@ -25,6 +25,8 @@ The **Games** page in the sidebar breaks down any game from its link, with no AP
 2. Once a day (around 19:17 UTC), a scheduled Claude task (on the owner's Claude subscription) reads the queue with an API key from **Settings → Claude access**, researches each game on the web and posts back a breakdown: quick facts, genre, core loop, mechanics, progression, art and audio, business model, indie profile, reception, why it works, sources, and a build prompt for an original game in the same genre.
 3. Open it on the Games page: copy the build prompt or the breakdown, or download it as Markdown.
 
+**Push to Roblox Studio:** each breakdown also has a Roblox build prompt. The button opens the Claude desktop app (through a `claude://` link) with that prompt filled in. With Roblox Studio's MCP server connected to Claude Desktop, Claude builds the game in the place open in Studio. **Open Roblox Studio** uses the `roblox-studio:` link.
+
 The API the task uses: `GET /api/games/guide` (how to write a breakdown), `GET /api/games/queue`, `POST /api/games/:id/claim`, `POST /api/games/:id/result` with `{ report }` or `{ error }`. The code is in `src/games.ts`.
 
 A Claude Code plugin that writes a spec from a game's source code is in `plugins/games` (`/plugin marketplace add ./plugins/games`, then `/plugin install games@livehq-games`).

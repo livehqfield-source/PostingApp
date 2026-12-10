@@ -5,7 +5,7 @@ process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
-const { parseGameUrl, helperUrls, buildPromptOf, titleOf } = await import("../src/games.ts");
+const { parseGameUrl, helperUrls, buildPromptOf, robloxPromptOf, titleOf } = await import("../src/games.ts");
 const { app } = await import("../src/server.ts");
 
 test("parseGameUrl accepts game links", () => {
@@ -30,6 +30,12 @@ test("buildPromptOf takes the fenced block under Build Prompt", () => {
   const spec = "# Blob — Game Spec\n\n## 13. Open Questions\nNone.\n\n## 14. Build Prompt\n\n```text\nBuild a platformer.\nGOAL\nJump.\n```\n";
   assert.equal(buildPromptOf(spec), "Build a platformer.\nGOAL\nJump.");
   assert.equal(buildPromptOf("# No prompt here"), "");
+  // The Build Prompt heading must not swallow the Roblox one
+  const both = spec + "\n## 14. Roblox Build Prompt\n```text\nBuild it in Roblox.\n```\n";
+  assert.equal(buildPromptOf(both), "Build a platformer.\nGOAL\nJump.");
+  assert.equal(robloxPromptOf(both, "x"), "Build it in Roblox.");
+  assert.match(robloxPromptOf(spec, "Build a platformer."), /Roblox Studio[\s\S]*Build a platformer\.$/);
+  assert.equal(robloxPromptOf("# none", ""), "");
 });
 
 test("games queue: add a link, Claude claims it and posts the breakdown", async () => {
@@ -60,6 +66,7 @@ test("games queue: add a link, Claude claims it and posts the breakdown", async 
   assert.equal(g.json.status, "done");
   assert.equal(g.json.title, "Jail Boss");
   assert.equal(g.json.prompt, "Build an original idle tycoon.");
+  assert.match(g.json.roblox, /Roblox Studio/);
   const add2 = await call("POST", "/api/games", { url: "someone.itch.io/x" }, k);
   await call("POST", `/api/games/${add2.json.id}/claim`, {}, k);
   await call("POST", `/api/games/${add2.json.id}/result`, { error: "Couldn't find the game." }, k);

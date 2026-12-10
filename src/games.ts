@@ -38,6 +38,19 @@ export function buildPromptOf(md: string): string {
   return (m ? m[1] : md.slice(at).replace(/^.*\n/, "")).trim();
 }
 
+/** The Roblox build prompt: the fenced block under "Roblox Build Prompt". Older breakdowns don't have one,
+ * so the general build prompt is wrapped with Roblox Studio instructions instead. */
+export function robloxPromptOf(md: string, general: string): string {
+  const at = md.search(/^#{1,3}\s*(\d+\.\s*)?Roblox Build Prompt/im);
+  const m = at < 0 ? null : /```[a-z]*\n([\s\S]*?)```/.exec(md.slice(at));
+  if (m) return m[1].trim();
+  if (!general) return "";
+  return `Build this game in Roblox Studio, in the place I have open, using your Roblox Studio tools. If no place is open, ask me to open one (a new Baseplate is fine) and wait.
+Adapt it to Roblox: write Luau; server logic in ServerScriptService, shared modules and RemoteEvents in ReplicatedStorage, UI in StarterGui; save progress with DataStoreService; use simple parts as placeholder art; support keyboard, mouse and touch. Build it step by step following the build order, and after each step tell me to press Play to test before you continue.
+
+${general}`;
+}
+
 /** The title from the breakdown's first heading. */
 export function titleOf(md: string, url: string): string {
   return (/^#\s+(.+?)(\s+[—-]\s+Game Breakdown)?\s*$/m.exec(md)?.[1] ?? new URL(url).hostname).slice(0, 120);
@@ -93,5 +106,7 @@ The hook, and 3–5 lessons an indie developer could take from it.
 A bullet list of the links actually used.
 ## 13. Build Prompt
 Exactly one fenced block (\`\`\`text … \`\`\`): a prompt for an AI coding tool to build an ORIGINAL game in the same genre with similar mechanics. Give it a new name, setting, characters and art direction; describe mechanics by genre and rules, never by the original game's name; never copy its levels, story, characters, art, music or branding. Parts: GOAL, CORE LOOP, MECHANICS (with suggested numbers), PROGRESSION, CONTROLS, ART & AUDIO DIRECTION (original), SCREENS, BUILD ORDER (playable core loop with placeholder shapes first, then content, then polish), ACCEPTANCE CHECKLIST of "- [ ]" items.
+## 14. Roblox Build Prompt
+Exactly one fenced block (\`\`\`text … \`\`\`), under 9,000 characters: the same original game adapted for Roblox, written for Claude working inside Roblox Studio through Roblox's Studio MCP tools. It tells Claude to build in the place that is open in Studio (and to ask the user to open one, e.g. a new Baseplate, if none is open), to use Luau, to put server logic in ServerScriptService, shared modules and RemoteEvents in ReplicatedStorage, UI in StarterGui, to save progress with DataStoreService, to build in the BUILD ORDER steps and test each one with Play before moving on, and to use simple parts for placeholder art. Parts: GOAL, CORE LOOP, MECHANICS (with suggested numbers), PROGRESSION, CONTROLS (keyboard, mouse, touch), WORLD & UI, BUILD ORDER, ACCEPTANCE CHECKLIST.
 
 Output only the Markdown document.`;

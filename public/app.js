@@ -677,6 +677,9 @@ async function vGames() {
     return `<div class="head"><div><h1>${esc(g.title || host(g.url))}</h1><p class="sub">From ${src} · ${esc(fmtWhen(g.finished_at || g.created_at))}</p></div>
     <div class="row">${back}<button class="btn" data-act="gcopy" data-w="report">Copy breakdown</button><button class="btn" data-act="gdl">Download .md</button></div></div>
     ${g.error ? `<div class="warn">${esc(g.error)}</div>` : ''}
+    ${g.roblox ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Roblox Studio</h2><div class="row"><a class="btn" href="roblox-studio:">Open Roblox Studio</a><button class="btn pri" data-act="groblox">Push to Roblox Studio</button></div></div>
+    <ol class="steps"><li>Open Roblox Studio with your project, or a new Baseplate.</li><li>Click <b>Push to Roblox Studio</b>. The Claude desktop app opens with the Roblox build prompt filled in.</li><li>Press Enter in Claude. It builds the game in your open place, step by step, and tells you when to press Play to test.</li></ol>
+    <p class="note">One-time setup: install the Claude desktop app, turn on the Studio MCP server in Roblox Studio's settings, and connect it to Claude Desktop (Assistant Settings → MCP Servers → Quick connect). <button class="link" data-act="gcopy" data-w="roblox">Copy the Roblox prompt</button> instead, if the button doesn't open Claude.</p></section>` : ''}
     <section class="panel gsec gmd">${md(g.report.replace(/^#{1,3}\s*(\d+\.\s*)?Build Prompt[\s\S]*$/im, ''))}</section>
     ${g.prompt ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Build prompt</h2><button class="btn pri" data-act="gcopy" data-w="prompt">Copy prompt</button></div>
     <p class="note" style="margin-top:4px">A prompt for building your own original game in the same genre, with similar mechanics. Paste it into your AI tool.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}`;
@@ -871,7 +874,15 @@ const handlers = {
   gback() { ui.game = null; render(); },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
   async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); },
-  async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
+  async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'roblox' ? 'Roblox prompt copied' : el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
+  async groblox() {
+    // Opens the Claude desktop app with the Roblox prompt filled in (claude:// link; the prompt can be up to ~14,000 characters).
+    // The prompt is copied too, in case the link is blocked or cut short.
+    const t = ui.gameDoc?.roblox || ''; if (!t) return;
+    try { await navigator.clipboard.writeText(t); } catch { }
+    location.href = 'claude://claude.ai/new?q=' + encodeURIComponent(t.slice(0, 13500));
+    toast('Opening Claude… The prompt is also copied: paste it if Claude opens empty.');
+  },
   gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
 };

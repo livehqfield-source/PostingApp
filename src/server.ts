@@ -14,7 +14,7 @@ import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
-import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, titleOf } from "./games.js";
+import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, robloxPromptOf, titleOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
@@ -923,9 +923,9 @@ app.get("/api/games/queue", async (c) => {
   return c.json(q.map((g) => ({ ...g, helperLinks: helperUrls(g.url) })));
 });
 app.get("/api/games/:id", async (c) => {
-  const g = await get(`SELECT ${GAME_COLS}, report, prompt FROM game_reports WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
+  const g = await get<{ report: string; prompt: string }>(`SELECT ${GAME_COLS}, report, prompt FROM game_reports WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
   if (!g) throw new HttpError(404, "Game breakdown not found.");
-  return c.json(g);
+  return c.json({ ...g, roblox: robloxPromptOf(g.report, g.prompt) });
 });
 app.post("/api/games", async (c) => {
   const b = z.object({ url: z.string().trim().min(4, "Paste a link to a game").max(500), note: z.string().trim().max(300).default("") }).parse(await c.req.json());
