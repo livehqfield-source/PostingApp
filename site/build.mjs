@@ -357,9 +357,9 @@ ${netChips}
         <a class="browser" href="/work/cafe/" aria-label="Open our example café website">
           <div class="bb"><i></i><i></i><i></i><span>A café website</span></div>
           <img class="shot" src="/img/work/cafe-desktop.webp" width="1200" height="750" alt="Our example café website on a laptop" loading="lazy">
-          <img class="phone-shot" src="/img/work/cafe-phone.webp" width="360" height="720" alt="The same café website on a phone" loading="lazy">
         </a>
-        <figcaption>An example design we made to show our work, not a real client. <a href="/work/cafe/">See it live</a></figcaption>
+        <a class="phone-shot" href="/work/guesthouse/" aria-label="Open our example guesthouse website"><img src="/img/work/guesthouse-phone.webp" width="360" height="720" alt="Our example guesthouse website on a phone" loading="lazy"></a>
+        <figcaption>Example designs we made to show our work, not real clients. See them live: <a href="/work/cafe/">the café</a> and <a href="/work/guesthouse/">the guesthouse</a></figcaption>
       </figure>
     </div>
   </div>

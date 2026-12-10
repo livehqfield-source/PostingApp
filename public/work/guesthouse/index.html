@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" data-type="place" data-radius="soft" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haasvlak: a four-room guesthouse in the Cederberg</title>
+<meta name="description" content="An example website design by HQ Live: a four-room guesthouse in the Cederberg, Western Cape, with breakfast and walks from the door.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Haasvlak: a four-room guesthouse in the Cederberg">
+<meta property="og:description" content="An example website design by HQ Live: a guesthouse in the Cederberg, Western Cape.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#efe9e0">
+<meta name="site-kind" content="other">
+<meta name="page-type" content="place">
+<meta name="page-kind" content="place">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3C8 10 8 22 16 29C24 22 24 10 16 3Z' fill='%232e5b44'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400..600&family=Albert+Sans:wght@400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #efe9e0; --p-surface: #e2d9cb; --p-ink: #22261f; --p-muted: #5a5c53;
+  --p-accent: #2e5b44; --p-accent-ink: #ffffff; --p-action: #2e5b44; --p-action-ink: #ffffff;
+  --p-inv-bg: #22261f; --p-inv-surface: #2e322a; --p-inv-ink: #efe9e0; --p-inv-muted: #a19e96;
+  --p-inv-accent: #efe9e0; --p-inv-accent-ink: #22261f; --p-inv-action: #efe9e0; --p-inv-action-ink: #22261f;
+  --font-display: "Besley", Georgia, serif;
+  --font-text: "Albert Sans", system-ui, sans-serif;
+  --display-weight: 400;
+  --display-tracking: -0.02em;
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/picture-develops/moment.js">
+<style>
+  /* rooms, side: the head as the first cell on the left line, three rooms on span-3 */
+  .room { display: grid; gap: var(--s-2); align-content: start; color: var(--ink); text-decoration: none; }
+  .room__img { display: block; overflow: hidden; aspect-ratio: 4 / 3; margin-bottom: var(--s-4); }
+  .room__img img, .trio img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .room p { margin: 0; }
+  .room .muted { color: var(--muted); }
+  /* the house: the offset trio, three photographs of one height on 5/4/3 columns */
+  .trio { display: grid; grid-template-columns: 5fr 4fr 3fr; gap: var(--s-5); margin-top: var(--s-7); }
+  .trio a { display: block; overflow: hidden; height: min(460px, 50svh); }
+  .booking { background: var(--p-surface); padding: var(--s-7); }
+  .concept-note { font-size: var(--t-small); color: var(--muted); }
+  .concept-note a { color: var(--ink); }
+  @media (max-width: 1023px) {
+    .trio { grid-template-columns: 1fr 1fr; }
+    .trio a { height: auto; aspect-ratio: 1; }
+    .trio a:nth-child(1) { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+    .booking { padding: var(--s-5); }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #rooms .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #rooms .grid > .room { grid-column: auto; }
+    .room__img { aspect-ratio: 2 / 3; }
+  }
+  /* the name set large: room above the capitals so no line is cut */
+  .close__word { line-height: 1.12; flex-shrink: 0; overflow: visible; }
+  @media (max-width: 639px) { .trio { gap: var(--s-4); } .room__img { aspect-ratio: 20 / 19; } }
+</style>
+</head>
+<body>
+<!-- type: place (guesthouse). An example design made by HQ Live; Haasvlak is a coined name, not a real business.
+     deal: hero place (Recipe 3, the Cederberg as the lead), nav nav-split, close close-word (type moment: name), footer footer-visit,
+     rhythm surface-pairs, buttons arrow, mark leaf, rooms side, the house trio, booking form.
+     palette clay-pine: the sandstone of the Cederberg and the green of its fynbos. type besley.
+     moments: picture-develops on the visit photograph. -->
+<header class="nav nav--split">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#rooms">Rooms</a></div>
+      <div class="nav__item"><a class="nav__link" href="#house">The house</a></div>
+      <div class="nav__item"><a class="nav__link" href="#visit">Getting here</a></div>
+    </nav>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="leaf" aria-hidden="true"></span>Haasvlak</a>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#booking">Book a room</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--place" data-enter aria-labelledby="hero-h">
+    <picture class="hero__bg" data-phone-fill>
+      <source media="(max-width: 639px)" srcset="assets/img/photo-f118128810-phone.webp">
+      <img src="assets/img/photo-f118128810-1920.webp" srcset="assets/img/photo-f118128810-960.webp 960w, assets/img/photo-f118128810-1280.webp 1280w, assets/img/photo-f118128810-1920.webp 1920w" sizes="100vw" width="1920" height="1280" alt="A river pool between red sandstone and fynbos in the Cederberg" style="--ly-pos: 50% 60%" fetchpriority="high" data-source="commons" data-subject="landscape">
+    </picture>
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__text">
+        <p class="hero-notice">An example design by <a href="/">HQ Live</a>, not a real guesthouse.</p>
+        <h1 id="hero-h">Four-room guesthouse in the Cederberg</h1>
+        <p class="hero__lead">Breakfast on the stoep and walks from the door. Rooms for two from <span data-assumed>R1,450</span> a night.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#booking">Book a room</a></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="visit" data-place="visit" aria-labelledby="visit-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="visit-h">Getting here</h2></div>
+      <div class="grid grid--top">
+      <div class="visit visit--card span-6">
+        <div class="visit__cols">
+          <div class="visit__col stack-4">
+            <address class="visit__address">Cederberg<br>Western Cape</address>
+            <a class="link" href="https://www.openstreetmap.org/search?query=Cederberg%20Western%20Cape">See the area</a>
+          </div>
+          <div class="visit__col">
+            <dl class="hours" data-assumed><dt>Cape Town</dt><dd>3 hours</dd><dt>Gravel road</dt><dd>14 km</dd></dl>
+          </div>
+        </div>
+        <ul class="visit__rows">
+          <li><span>Check-in</span><span data-assumed>From 14:00</span></li>
+          <li><span>Check-out</span><span data-assumed>By 10:30</span></li>
+        </ul>
+      </div>
+      <figure class="pl-photo span-6 start-7" data-moment="picture-develops" style="--pl-r: 1.1"><img src="assets/img/photo-f137733839-960.webp" srcset="assets/img/photo-f137733839-500.webp 500w, assets/img/photo-f137733839-960.webp 960w" sizes="(max-width: 1023px) 100vw, 50vw" width="960" height="652" alt="A footpath through fynbos and grey boulders under a cloudy sky" loading="lazy" decoding="async" data-source="commons" data-subject="landscape"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="rooms" style="--h: 1; --hm: 2" aria-labelledby="rooms-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="rooms-h">Rooms and prices</h2>
+        <p>Breakfast is in every price.</p>
+      </div>
+      <div class="grid grid--top">
+      <a class="room span-4" href="#booking">
+        <span class="room__img"><img src="assets/img/photo-m61856012-960.webp" width="960" height="640" alt="A striped linen pillow on a white bed with window light behind" loading="lazy" decoding="async" data-source="library-057" data-subject="rooms"></span>
+        <h3 class="t-card">The garden room</h3>
+        <p class="muted">2 guests · double bed · garden side</p>
+        <p>From <span data-assumed>R1,450</span> a night</p>
+      </a>
+      <a class="room span-4" href="#booking">
+        <span class="room__img"><img src="assets/img/photo-m61777177-960.webp" width="960" height="624" alt="Folded wool blankets on a dark wooden table in warm light" loading="lazy" decoding="async" data-source="library-057" data-subject="rooms"></span>
+        <h3 class="t-card">The fireplace room</h3>
+        <p class="muted">2 guests · double bed · wood fire</p>
+        <p>From <span data-assumed>R1,690</span> a night</p>
+      </a>
+      <a class="room span-4" href="#booking">
+        <span class="room__img"><img src="assets/img/photo-m61847874-960.webp" width="960" height="768" alt="Grey linen on a bed against white boarded walls" loading="lazy" decoding="async" data-source="library-057" data-subject="rooms"></span>
+        <h3 class="t-card">The mountain room</h3>
+        <p class="muted">2 guests · king or twin · mountain view</p>
+        <p>From <span data-assumed>R1,980</span> a night</p>
+      </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="house" aria-labelledby="house-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="house-h">Breakfast, books and a wood fire</h2>
+        <p>Farm bread and eggs from <span data-assumed>7:30 to 9:30</span>, a shelf of maps for the walks, and a fire lit every winter evening.</p>
+      </div>
+      <div class="trio">
+        <a href="#booking"><img src="assets/img/photo-m150619721-960.webp" width="960" height="1474" alt="Dark bread in a blue bowl and a block of butter on a dark plate" loading="lazy" decoding="async" data-source="library-057" data-subject="breakfast"></a>
+        <a href="#rooms"><img src="assets/img/photo-d88.webp" width="1280" height="1757" alt="A cream ceramic lamp on a side table in low sun" loading="lazy" decoding="async" data-source="library-057" data-subject="detail"></a>
+        <a href="#rooms"><img src="assets/img/photo-m61777357-960.webp" width="960" height="1278" alt="A window above an unmade bed in grey striped linen" loading="lazy" decoding="async" data-source="library-057" data-subject="detail"></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="booking" aria-labelledby="booking-h">
+    <div class="wrap grid grid--top">
+      <div class="span-12 section-head">
+        <h2 id="booking-h">Send a booking request</h2>
+        <p>We reply within a day with the dates we have free.</p>
+      </div>
+      <div class="booking span-6">
+        <form class="form" action="mailto:stay@haasvlak.example" method="post" enctype="text/plain" data-endpoint="" novalidate>
+          <div class="field"><label for="f-in">Arrival</label>
+            <input id="f-in" name="arrival" type="text" autocomplete="off" required aria-describedby="f-in-err">
+            <p class="field__error" id="f-in-err" hidden>Write the day you arrive.</p></div>
+          <div class="field"><label for="f-out">Departure</label>
+            <input id="f-out" name="departure" type="text" autocomplete="off" required aria-describedby="f-out-err">
+            <p class="field__error" id="f-out-err" hidden>Write the day you leave.</p></div>
+          <div class="field"><label for="f-guests">Guests</label>
+            <input id="f-guests" name="guests" type="text" inputmode="numeric" autocomplete="off" required aria-describedby="f-guests-err">
+            <p class="field__error" id="f-guests-err" hidden>Write how many people, as a number.</p></div>
+          <div class="field"><label for="f-name">Name</label>
+            <input id="f-name" name="name" type="text" autocomplete="name" required aria-describedby="f-name-err">
+            <p class="field__error" id="f-name-err" hidden>Write the name the booking is under.</p></div>
+          <div class="field field--full"><label for="f-email">Email</label>
+            <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="f-email-err">
+            <p class="field__error" id="f-email-err" hidden>Write an email address with an @, like name@example.com.</p></div>
+          <div class="btn-row"><button class="btn btn--primary" type="submit">Send request</button></div>
+          <p class="form__status" role="status" data-form-status></p>
+        </form>
+      </div>
+      <figure class="pl-photo pl-photo--end span-6 start-7" style="--pl-r: 1.333"><img src="assets/img/photo-f75289451.webp" srcset="assets/img/photo-f75289451-500.webp 500w, assets/img/photo-f75289451-960.webp 960w, assets/img/photo-f75289451.webp 1280w" sizes="(max-width: 1023px) 100vw, 50vw" width="1280" height="807" alt="Green veld below a long flat-topped mountain under low cloud" loading="lazy" decoding="async" data-source="commons" data-subject="landscape"></figure>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--visit" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Book a room</h2><p class="t-lead">Rooms for two from <span data-assumed>R1,450</span> a night, breakfast included.</p></div>
+        <a class="btn btn--primary" href="#booking">Book a room<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">Haasvlak</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <address class="footer__address">Cederberg, Western Cape</address>
+          <p><a class="link" href="https://www.openstreetmap.org/search?query=Cederberg%20Western%20Cape">See the area</a></p>
+          <p class="concept-note">An example design by <a href="/">HQ Live</a>. Not a real business. <a href="/free-page-check">Get a free page check</a></p>
+        </div>
+        <div class="span-6 start-7 stack-4">
+          <h3>Arriving and leaving</h3>
+          <dl class="hours" data-assumed><dt>Check-in</dt><dd>From 14:00</dd><dt>Check-out</dt><dd>By 10:30</dd><dt>Breakfast</dt><dd>7:30 to 9:30</dd></dl>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 HQ Live</span>
+        <a class="credits" href="credits.html">Photographs via Wikimedia Commons</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="#booking">Book a room</a>
+</nav>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>
