@@ -22,7 +22,7 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 The **Games** page in the sidebar breaks down any game from its link, with no API credits.
 
 1. Paste a link to the game (App Store, Google Play, Steam, itch.io, Epic, or its own site) and click **Add to Claude's queue**. Optionally say what you want to know most.
-2. Every hour, a scheduled Claude task (on the owner's Claude subscription) reads the queue with an API key from **Settings → Claude access**, researches each game on the web and posts back a breakdown: quick facts, genre, core loop, mechanics, progression, art and audio, business model, indie profile, reception, why it works, sources, and a build prompt for an original game in the same genre.
+2. Once a day (around 19:17 UTC), a scheduled Claude task (on the owner's Claude subscription) reads the queue with an API key from **Settings → Claude access**, researches each game on the web and posts back a breakdown: quick facts, genre, core loop, mechanics, progression, art and audio, business model, indie profile, reception, why it works, sources, and a build prompt for an original game in the same genre.
 3. Open it on the Games page: copy the build prompt or the breakdown, or download it as Markdown.
 
 The API the task uses: `GET /api/games/guide` (how to write a breakdown), `GET /api/games/queue`, `POST /api/games/:id/claim`, `POST /api/games/:id/result` with `{ report }` or `{ error }`. The code is in `src/games.ts`.

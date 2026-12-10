@@ -672,7 +672,7 @@ async function vGames() {
     if (!g) { ui.game = null; return vGames(); }
     ui.gameDoc = g;
     const back = '<button class="btn" data-act="gback">‹ All games</button>', src = `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(host(g.url))}</a>`;
-    if (g.status !== 'done') return `<div class="head"><div><h1>${esc(host(g.url))}</h1><p class="sub">${g.status === 'queued' ? `${src} is waiting in the queue. Claude checks it every hour and writes the breakdown; this page updates by itself.` : g.status === 'working' ? `Claude is researching ${src} and writing the breakdown. It will appear here in a few minutes.` : 'This one didn\'t work.'}</p></div><div class="row">${back}</div></div>
+    if (g.status !== 'done') return `<div class="head"><div><h1>${esc(host(g.url))}</h1><p class="sub">${g.status === 'queued' ? `${src} is waiting in the queue. Claude checks it once a day (around 19:17 UTC) and writes the breakdown; this page updates by itself.` : g.status === 'working' ? `Claude is researching ${src} and writing the breakdown. It will appear here in a few minutes.` : 'This one didn\'t work.'}</p></div><div class="row">${back}</div></div>
     ${g.status !== 'failed' ? '<div class="shim"></div><div class="shim"></div>' : `<div class="warn">${esc(g.error || 'Something went wrong.')}</div><button class="btn pri" data-act="gretry" data-id="${esc(g.id)}">Try again</button>`}`;
     return `<div class="head"><div><h1>${esc(g.title || host(g.url))}</h1><p class="sub">From ${src} · ${esc(fmtWhen(g.finished_at || g.created_at))}</p></div>
     <div class="row">${back}<button class="btn" data-act="gcopy" data-w="report">Copy breakdown</button><button class="btn" data-act="gdl">Download .md</button></div></div>
@@ -682,7 +682,7 @@ async function vGames() {
     <p class="note" style="margin-top:4px">A prompt for building your own original game in the same genre, with similar mechanics. Paste it into your AI tool.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}`;
   }
   const list = await api('GET', '/api/games');
-  return `<div class="head"><div><h1>Games</h1><p class="sub">Paste a link to any game: Steam, itch.io, Google Play, the App Store, Epic or its own site. It goes in a queue, and every hour Claude researches the games waiting and writes a breakdown: genre, core loop, mechanics, art style, how it makes money, the studio and indie story, reception, and a prompt for building your own similar game.</p></div></div>
+  return `<div class="head"><div><h1>Games</h1><p class="sub">Paste a link to any game: Steam, itch.io, Google Play, the App Store, Epic or its own site. It goes in a queue, and once a day (around 19:17 UTC) Claude researches the games waiting and writes a breakdown: genre, core loop, mechanics, art style, how it makes money, the studio and indie story, reception, and a prompt for building your own similar game.</p></div></div>
   <form id="gamef" class="panel tint gsec">
   <div class="g2"><div><label class="f" for="gurl" style="margin-top:0">Game link</label><input type="text" id="gurl" placeholder="https://store.steampowered.com/app/…" maxlength="500" style="width:100%" required></div>
   <div><label class="f" for="gnote" style="margin-top:0">Anything you want to know most? (optional)</label><input type="text" id="gnote" placeholder="e.g. how it makes money, how they launched it" maxlength="300" style="width:100%"></div></div>
@@ -870,7 +870,7 @@ const handlers = {
   gopen(el) { ui.game = el.dataset.id; render(); window.scrollTo(0, 0); },
   gback() { ui.game = null; render(); },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
-  async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up within the hour.'); },
+  async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); },
   async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
   gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
@@ -925,7 +925,7 @@ document.addEventListener('submit', async e => {
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
     } else if (f.id === 'gamef') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
-      try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); f.reset(); await render(); toast('Added to the queue. Claude picks it up within the hour.'); }
+      try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); f.reset(); await render(); toast('Added to the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = "Add to Claude's queue"; } }
     } else if (f.id === 'keyf') {
       const r = await api('POST', '/api/keys', { name: $('#keyn').value }); ui.newKey = r.key; await render(); toast('Key created. Copy it now.');
