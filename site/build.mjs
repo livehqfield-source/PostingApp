@@ -35,6 +35,7 @@ const NAV = [
 const WORK = [
   { id: "cafe", name: "Tsamma Coffee", trade: "Café", where: "Gardens, Cape Town", desc: "An espresso bar with its menu and prices, opening hours and a roastery section. Big photos, a Get directions button on every phone screen." },
   { id: "guesthouse", name: "Haasvlak", trade: "Guesthouse", where: "Cederberg, Western Cape", desc: "A four-room guesthouse with rooms and prices, how to get there, and a booking request form that comes straight to the owner." },
+  { id: "salon", name: "Lumo Hair Studio", trade: "Hair and beauty salon", where: "Morningside, Durban", desc: "A hair, braids and nails studio with a clear price list, opening hours, directions and a one-tap Book an appointment button." },
 ];
 
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';

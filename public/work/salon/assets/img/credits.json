@@ -1,0 +1,95 @@
+{
+ "note": "Credits for the photographs in this folder: photos.mjs credits prints the footer block for the ones the pages use.",
+ "photos": [
+  {
+   "file": "photo-f102145781.webp",
+   "files": [
+    "photo-f102145781-500.webp",
+    "photo-f102145781-960.webp",
+    "photo-f102145781-1280.webp",
+    "photo-f102145781.webp",
+    "photo-f102145781-780x975.webp"
+   ],
+   "id": "f102145781",
+   "alt": "Cutting hair - haircuts",
+   "by": "geehairimages",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Cutting_hair_-_haircuts.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f190080755-960.webp",
+   "files": [
+    "photo-f190080755-500.webp",
+    "photo-f190080755-960.webp"
+   ],
+   "id": "f190080755",
+   "alt": "Hair braiding",
+   "by": "Meritkosy",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Hair_braiding.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f75962493-960.webp",
+   "files": [
+    "photo-f75962493-500.webp",
+    "photo-f75962493-960.webp"
+   ],
+   "id": "f75962493",
+   "alt": "Braiding hair 01",
+   "by": "Xopolino",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Braiding_hair_01.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f141826503.webp",
+   "files": [
+    "photo-f141826503-500.webp",
+    "photo-f141826503-960.webp",
+    "photo-f141826503.webp"
+   ],
+   "id": "f141826503",
+   "alt": "African hair style",
+   "by": "Komavo",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:African_hair_style.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f116670878.webp",
+   "files": [
+    "photo-f116670878-500.webp",
+    "photo-f116670878-960.webp",
+    "photo-f116670878.webp"
+   ],
+   "id": "f116670878",
+   "alt": "Beauty salons in iran 05",
+   "by": "Mostafameraji",
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "page": "https://commons.wikimedia.org/wiki/File:Beauty_salons_in_iran_05.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f102508151.webp",
+   "files": [
+    "photo-f102508151-500.webp",
+    "photo-f102508151-960.webp",
+    "photo-f102508151.webp"
+   ],
+   "id": "f102508151",
+   "alt": "Acrylic nail art with crystal",
+   "by": "Ajls1111",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Acrylic_nail_art_with_crystal.jpg",
+   "source": "Wikimedia Commons"
+  }
+ ]
+}
