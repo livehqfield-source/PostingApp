@@ -23,13 +23,15 @@ const CSS_V = ver("site.css"), JS_V = ver("site.js");
 const NAV = [
   ["/services", "Services"],
   ["/our-work", "Our work"],
+  ["/packages", "Packages"],
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
-  ["/packages", "Packages"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
 ];
+// The header shows only these; the rest are in the phone menu and the footer.
+const TOP = new Set(["/services", "/our-work", "/packages", "/how-we-work", "/contact"]);
 
 // Example designs we built to show our work (public/work/<id>/). Not real clients: every page says so.
 const WORK = [
@@ -144,6 +146,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@conte
 
 function layout({ path, title, desc, body, schema = [], image = `${SITE_URL}/og.png` }) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
+  const topNav = NAV.filter(([href]) => TOP.has(href)).map(([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ");
   const full = title ? `${title} · ${NAME}` : `${NAME} · Social media and website agency in South Africa`;
   const url = `${SITE_URL}${path || "/"}`;
   const crumbs = path && path !== "/" ? [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: title, item: url }] }] : [];
@@ -180,9 +183,10 @@ ${LOGOS}
   <div class="wrap bar">
     <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME} home" width="133" height="28"></a>
     <nav class="main" aria-label="Main">
-      ${nav}
+      ${topNav}
     </nav>
     <div class="logins">
+      <a class="portal" href="/client-portal"${path === "/client-portal" ? ' aria-current="page"' : ""}>Client portal</a>
       <a class="btn acc cl" href="/contact">Get a quote</a>
       <a class="btn pri" href="/app" data-owner hidden>Backend Login</a>
     </div>
