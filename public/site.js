@@ -30,6 +30,45 @@
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 }) : null;
   document.querySelectorAll('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('in')));
 
+  // "Rate your business": scores a business's website and social media 1–5 (server: /api/rate)
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tone = (n) => (n >= 4 ? 'good' : n >= 3 ? 'ok' : 'bad');
+  document.querySelectorAll('form[data-rate]').forEach((rf) => {
+    const out = rf.querySelector('.rate-out'), note = rf.querySelector('.fmsg'), go = rf.querySelector('button[type=submit]');
+    rf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(['name', 'website', 'facebook', 'instagram', 'tiktok'].map((k) => [k, (rf.elements[k].value || '').trim()]));
+      note.className = 'fmsg'; note.textContent = '';
+      if (!d.name) { note.className = 'fmsg err'; note.textContent = 'Please add your business name.'; return rf.elements.name.focus(); }
+      if (!d.website && !d.facebook && !d.instagram && !d.tiktok) { note.className = 'fmsg err'; note.textContent = 'Add your website or at least one social media link.'; return rf.elements.website.focus(); }
+      go.disabled = true; go.textContent = 'Checking… (about 20 seconds)'; out.innerHTML = '';
+      try {
+        const r = await fetch('/api/rate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'We couldn\'t check that. Please try again.');
+        const fixes = [];
+        if (j.website) j.website.checks.filter((c) => !c.ok).forEach((c) => fixes.push(c.tip));
+        else fixes.push('No website, so people who search for you can\'t find much');
+        j.socials.forEach((s) => { if (!s.found) fixes.push('No ' + s.label + ' account found'); else if (s.score <= 2) fixes.push(s.label + ' looks inactive or has a small following'); });
+        const row = (label, score, detail) => `<li><span class="rl">${esc(label)}</span><span class="rs ${score ? tone(score) : 'bad'}">${score ? score + '/5' : '–'}</span><span class="rd">${esc(detail)}</span></li>`;
+        const rows = [row('Website', j.website ? j.website.score : 1, j.website ? (j.website.checks.filter((c) => c.ok).length + ' of ' + j.website.checks.length + ' checks passed') : 'Not added or not found')]
+          .concat(j.socials.map((s) => row(s.label, s.score, s.found ? s.details.join(' · ') : 'No account found')));
+        const links = [d.website, d.facebook, d.instagram, d.tiktok].filter(Boolean).join('\n');
+        const q = new URLSearchParams({ biz: d.name, links, score: String(j.overall) });
+        out.innerHTML = `<div class="score ${tone(j.overall)}"><b>${esc(j.overall)}<small>/5</small></b><span>${esc(j.verdict)}</span></div>
+          <ul class="rrows">${rows.join('')}</ul>
+          ${fixes.length ? `<h3>What to fix first</h3><ol class="rfix">${fixes.slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>Looking good! We can still help you grow from here.</p>'}
+          <a class="btn acc" href="/free-page-check?${q}">Get your fixes, free</a>
+          <p class="small">Social media sites hide some details from automatic checks, so we also look at your pages by hand when you ask for the fixes.</p>`;
+        out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        note.className = 'fmsg err'; note.textContent = err.message;
+      } finally {
+        go.disabled = false; go.textContent = 'Rate my business';
+      }
+    });
+  });
+
   // Enquiry form (Contact page): goes straight into LiveHQ's Leads page
   const f = $('#leadForm');
   if (!f) return;
@@ -38,6 +77,10 @@
   const pack = q.get('package'), svc = q.get('service');
   if (pack && /^[\w ]{1,30}$/.test(pack)) m.value = `I'm interested in the ${pack} package.\n`;
   if (svc) f.querySelectorAll('input[name=services]').forEach((c) => { if (c.value === svc) c.checked = true; });
+  // Coming from "Rate your business": fill in what they already told us
+  const biz = q.get('biz'), links = q.get('links'), score = q.get('score');
+  if (biz && $('#f-biz')) $('#f-biz').value = biz.slice(0, 120);
+  if (links) m.value = links.slice(0, 2000) + (score && /^\d(\.\d)?$/.test(score) ? `\n\n(Our rating tool scored us ${score}/5.)` : '');
 
   f.addEventListener('submit', async (e) => {
     e.preventDefault();

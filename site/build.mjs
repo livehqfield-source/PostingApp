@@ -200,6 +200,7 @@ ${body}
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/free-page-check">Free page check</a>
+      <a href="/rate">Rate your business</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
       <a href="/app" data-owner hidden>Backend Login</a>
@@ -268,6 +269,18 @@ const portalMock = `<div class="appr" aria-label="Example of a post waiting for 
         <div class="act"><span class="yes">Approve</span><span class="no">Request changes</span></div>
       </div>`;
 
+// The free "Rate your business" tool: site.js sends it to /api/rate and shows the score.
+const rateTool = (id = "rateForm") => `<form class="rate reveal" id="${id}" data-rate novalidate>
+      <div class="fld full"><label for="${id}-name">Business name *</label><input id="${id}-name" name="name" required maxlength="120" autocomplete="organization" placeholder="e.g. Mario's Pizza"></div>
+      <div class="fld full"><label for="${id}-web">Website</label><input id="${id}-web" name="website" maxlength="300" inputmode="url" placeholder="e.g. mariospizza.co.za"></div>
+      <div class="fld"><label for="${id}-fb">Facebook page</label><input id="${id}-fb" name="facebook" maxlength="300" inputmode="url" placeholder="facebook.com/…"></div>
+      <div class="fld"><label for="${id}-ig">Instagram</label><input id="${id}-ig" name="instagram" maxlength="300" inputmode="url" placeholder="instagram.com/…"></div>
+      <div class="fld full"><label for="${id}-tt">TikTok</label><input id="${id}-tt" name="tiktok" maxlength="300" inputmode="url" placeholder="tiktok.com/@…"></div>
+      <p class="fmsg" role="status" aria-live="polite"></p>
+      <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Rate my business</button><span class="small">Free. Add your website, your social media links, or both. Takes about 20 seconds.</span></div>
+      <div class="rate-out" aria-live="polite"></div>
+    </form>`;
+
 // ---------- pages ----------
 const pages = {};
 
@@ -280,7 +293,7 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African soci
       <a class="btn acc" href="/free-page-check">Get a free page check ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
     </div>
-    <p class="hint">Send us your page or website link and we'll tell you 3 things to fix, free. Or <a href="${waLink()}" target="_blank" rel="noopener">WhatsApp us</a>.</p>
+    <p class="hint">Or <a href="#rate">rate your business online</a> in 20 seconds, free.</p>
     <div class="ticks">
       <span>${TICK}You approve every post</span>
       <span>${TICK}Monthly report in plain language</span>
@@ -305,7 +318,17 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African soci
 
 ${netChips}
 
-<section>
+<section id="rate">
+  <div class="wrap ratesec">
+    <div class="sec-h reveal">
+      <h2>How does your business look online?</h2>
+      <p>Score your website, Facebook, Instagram and TikTok from 1 to 5, the way a customer sees them. You'll get your score straight away, and we can send you the fixes.</p>
+    </div>
+    ${rateTool("rateHome")}
+  </div>
+</section>
+
+<section style="padding-top:24px">
   <div class="wrap">
     <div class="sec-h reveal">
       <h2>Everything your socials need, from one team</h2>
@@ -618,6 +641,18 @@ pages["free-page-check.html"] = layout({ path: "/free-page-check", title: "Free 
       <p class="fmsg" id="fmsg" role="status" aria-live="polite"></p>
       <div class="fld full"><button class="btn acc" type="submit" style="width:100%" data-done="Thanks! We'll send your 3 fixes within one working day.">Get my free page check</button></div>
     </form>
+  </div>
+</section>
+` });
+
+pages["rate.html"] = layout({ path: "/rate", title: "Rate your business online, free", desc: `Score your website, Facebook, Instagram and TikTok from 1 to 5 in 20 seconds. A free tool from ${NAME}.`, body: `
+<section style="padding-top:64px">
+  <div class="wrap ratesec">
+    <div class="sec-h">
+      <h1 style="font-size:clamp(40px,5vw,62px)">How does your business look online?</h1>
+      <p>Score your website, Facebook, Instagram and TikTok from 1 to 5, the way a customer sees them. You'll get your score straight away, and we can send you the fixes.</p>
+    </div>
+    ${rateTool("rateForm")}
   </div>
 </section>
 ` });

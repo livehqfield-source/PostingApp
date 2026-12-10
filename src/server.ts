@@ -19,6 +19,7 @@ import { importFromNetwork, publishPost, refreshChannels, refreshComments, start
 import { startKeepAlive } from "./keepalive.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
+import { ratePresence } from "./rate.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
 type Env = { Variables: { user: User; viaKey?: boolean } };
@@ -135,7 +136,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || (p === "/api/leads" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -212,6 +213,22 @@ app.post("/api/leads", async (c) => {
     ownerEmail(owner.id).then((to) => sendMail(alertsTo(to), m.subject, m.html, m.text, b.email)).catch((e) => console.error("Lead alert email failed:", e.message));
   }
   return c.json({ ok: true });
+});
+// The free "Rate your online presence" tool on the website. Anyone can use it, a few times per 15 minutes.
+const RateReq = z.object({
+  name: z.string().trim().min(1, "Please add your business name.").max(120),
+  website: z.string().trim().max(300).default(""), facebook: z.string().trim().max(300).default(""),
+  instagram: z.string().trim().max(300).default(""), tiktok: z.string().trim().max(300).default(""),
+}).refine((b) => b.website || b.facebook || b.instagram || b.tiktok, { message: "Add your website or at least one social media link." });
+app.post("/api/rate", async (c) => {
+  const b = RateReq.parse(await c.req.json());
+  throttle("rate:" + (c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim());
+  let result: { overall: number };
+  try { result = (await ratePresence(b)) as { overall: number }; }
+  catch (e) { throw new HttpError(400, (e as Error).message || "We couldn't check that. Check the links and try again."); }
+  const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
+  if (owner) await logActivity(owner.id, `Rating tool: ${b.name}${b.website ? " (" + b.website + ")" : ""} scored ${result.overall}/5`);
+  return c.json(result);
 });
 const ownerEmail = async (workspaceId: string) => (await get<{ email: string }>("SELECT email FROM users WHERE workspace_id=? ORDER BY created_at LIMIT 1", workspaceId))?.email;
 app.get("/api/leads/alerts", async (c) => c.json({ on: alertsOn(), to: alertsTo(await ownerEmail(ws(c))) }));
@@ -908,7 +925,7 @@ app.get("/app.html", (c) => c.redirect("/app"));
 // When each page last changed (the deploy that last rebuilt it)
 const lastmod = (p: string) => { try { return statSync(`./public/${p || "index"}.html`).mtime.toISOString().slice(0, 10); } catch { return now().slice(0, 10); } };
 const GUIDE_SLUGS = (() => { try { return readdirSync("./public/guides").filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)); } catch { return []; } })();
-const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "faq", "contact", "client-portal", "privacy", "terms"];
+const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "rate", "faq", "contact", "client-portal", "privacy", "terms"];
 const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
 app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (c) => {
@@ -927,7 +944,7 @@ app.get("/:file{google[A-Za-z0-9_-]+\\.html}", (c) => {
 });
 
 // The agency website's pages, at clean addresses (/services, /contact, …). Built by site/build.mjs.
-for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact", "guides", "free-page-check", ...GUIDE_SLUGS.map((g) => "guides/" + g)]) {
+for (const page of ["services", "how-we-work", "client-portal", "packages", "faq", "contact", "guides", "free-page-check", "rate", ...GUIDE_SLUGS.map((g) => "guides/" + g)]) {
   app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
   app.get(`/${page}/`, (c) => c.redirect(`/${page}`, 301));
   app.get(`/${page}.html`, (c) => c.redirect(`/${page}`, 301));

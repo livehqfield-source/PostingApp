@@ -306,3 +306,24 @@ footer{padding-bottom:96px}
 .detail h2.ih svg{width:32px;height:32px}
 /* Fewer lonely last words */
 p,li{text-wrap:pretty}
+/* Rate your business */
+.ratesec{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:start}
+form.rate{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+form.rate .fld input{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);min-height:48px}
+form.rate .fld input:focus{border-color:var(--ink);outline:none}
+.small{display:block;margin-top:8px;font-size:14px;color:var(--mute)}
+.rate-out{grid-column:1/-1}
+.rate-out:empty{display:none}
+.rate-out .score{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;background:var(--paper);margin-top:4px}
+.rate-out .score b{font:700 46px/1 'Space Grotesk',sans-serif}
+.rate-out .score small{font-size:20px;color:var(--mute)}
+.rate-out .score span{font-weight:600;font-size:18px}
+.rate-out .score.bad b{color:#B91C1C}.rate-out .score.ok b{color:#A16207}.rate-out .score.good b{color:var(--ok)}
+.rrows{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column}
+.rrows li{display:grid;grid-template-columns:90px 52px minmax(0,1fr);gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.rl{font-weight:600}.rs{font-weight:700}.rs.bad{color:#B91C1C}.rs.ok{color:#A16207}.rs.good{color:var(--ok)}
+.rd{color:var(--mute);font-size:15px}
+.rate-out h3{font-size:20px;margin:22px 0 8px}
+.rfix{margin:0 0 20px;padding-left:22px}.rfix li{margin:6px 0}
+@media (max-width:980px){.ratesec{grid-template-columns:minmax(0,1fr);gap:8px}}
+@media (max-width:600px){form.rate{grid-template-columns:minmax(0,1fr);padding:22px}.rrows li{grid-template-columns:80px 44px minmax(0,1fr)}}
