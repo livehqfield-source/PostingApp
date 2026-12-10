@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sports Game hub</title>
+<meta name="claude:search" content="A web game hub for football games: sign in, build a game library, and play arcade games like a penalty shootout and keepy uppy in the browser. Each player has a profile with a gamer tag, and their best scores and play counts are saved. Looks like a floodlit night stadium, similar to a small Steam-style launcher or arcade portal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Inter:wght@400;600;700&display=swap">
+<style>
+/* VOICE occasion: a game hub, loud but tidy, like a stadium at night
+   IDEA a floodlit stadium: pitch-green fields, chalk lines, red-card accent, scoreboard lettering
+   PICTURE the hero "continue playing" card with large drawn cover art; games themselves are canvases
+   COLOUR night pitch #0b1a13 ground, pitch #1d6b3a, chalk #f4f7f2, red card #ef3b36
+   TYPE Big Shoulders Display 900 + Inter
+   LAYOUT top bar; hero cover art wide with title in its corner; library row; all-games grid; phone stacks */
+:root{color-scheme:dark;--bg:#0b1a13;--bg2:#10251b;--pitch:#1d6b3a;--line:#2a4a39;--ink:#f4f7f2;--mute:#a9bdb1;--red:#ef3b36;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.disp{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(34px,6vw,56px)}h2{font-size:30px;margin-bottom:14px}h3{font-size:24px}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:18px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;font-size:24px;white-space:nowrap}
+nav{display:flex;gap:4px;flex:1;overflow-x:auto}
+nav a{text-decoration:none;padding:10px 14px;border-radius:8px;color:var(--mute);font-weight:600;white-space:nowrap}
+nav a.on{color:var(--ink);background:var(--bg2)}
+nav a:hover{color:var(--ink)}
+.me{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;border:2px solid rgba(255,255,255,.25)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--bg2)}
+.btn:disabled{background:var(--line);color:var(--mute);cursor:default;filter:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main.wrap{padding-top:28px;padding-bottom:60px}
+.hero{position:relative;border-radius:18px;overflow:hidden;min-height:clamp(300px,42vw,440px);display:flex;align-items:flex-end;background:var(--pitch)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .cap{position:relative;padding:clamp(20px,4vw,40px);max-width:560px;background:linear-gradient(90deg,rgba(6,16,11,.88),rgba(6,16,11,.55) 70%,transparent);border-radius:0 18px 0 0}
+.hero p{color:#dfe8e2;margin:10px 0 18px}
+.kick{font-weight:700;color:var(--gold);margin-bottom:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+section{margin-top:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .art{aspect-ratio:16/9;position:relative;background:var(--pitch)}
+.card .art svg{position:absolute;inset:0;width:100%;height:100%}
+.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.card .row{margin-top:auto;padding-top:6px}
+.tag{font-size:13px;font-weight:700;color:var(--mute)}
+.soon{position:absolute;top:10px;left:10px;background:var(--gold);color:#1a1a1a;font-weight:700;font-size:13px;padding:3px 10px;border-radius:6px}
+.stats{display:flex;gap:16px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:24px}
+.prof{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:20px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 20px}
+.sw button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:var(--ink)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px}
+.big div{background:var(--bg);border-radius:12px;padding:14px}
+.big b{display:block;font-family:"Big Shoulders Display",Impact,sans-serif;font-size:40px;line-height:1}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;margin-top:18px}
+.stage{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:16/10;background:#08140e;touch-action:manipulation;user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,14,10,.72);text-align:center;padding:20px}
+.ov[hidden]{display:none}
+.ov .disp{font-size:clamp(36px,7vw,64px)}
+.side .big{grid-template-columns:1fr 1fr}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-size:14px}
+@media(max-width:760px){.prof,.play{grid-template-columns:minmax(0,1fr)}.me span{display:none}}
+@media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 10px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="logo" href="#home"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#f4f7f2"/><path d="M15 8l5 3.6-1.9 5.9h-6.2L10 11.6z" fill="#0b1a13"/><path d="M15 2v6M20 11.6l7-2M18.1 17.5l4 6M11.9 17.5l-4 6M10 11.6l-7-2" stroke="#0b1a13" stroke-width="1.6"/></svg><b>The Sports Game</b></a>
+  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#profile">Profile</a></nav>
+  <a class="me" href="#profile" id="me"></a>
+</div></header>
+<main class="wrap" id="view"></main>
+<footer><div class="wrap"><span id="mode">Loading your account…</span> Penalty Shootout and Keepy Uppy are playable now; the quiz games are placeholders until they are built.</div></footer>
+<div class="toast" id="toast"></div>
+<script>
+{
+const GAMES=[
+ {id:'penalties',title:'Penalty Shootout',tag:'Arcade · 1 player',blurb:'Five kicks against a keeper who guesses. Pick your spot and beat him.',how:'Tap or click inside the goal to shoot. Corners are harder to save, but aim off target and you miss.',unit:'goals',play:true},
+ {id:'keepy',title:'Keepy Uppy',tag:'Arcade · 1 player',blurb:'Tap the ball to keep it off the grass. How many touches can you do?',how:'Tap or click the ball to kick it up. Hit it off-centre to send it sideways. Let it touch the grass and it is over.',unit:'touches',play:true},
+ {id:'hol',title:'Higher or Lower: Football',tag:'Quiz · from the Shorts series',blurb:'The daily Higher or Lower Shorts, as a game you can play yourself.',play:false},
+ {id:'club',title:'Guess the Club',tag:'Quiz',blurb:'Name the club from a zoomed-in badge, then zoom out for a clue.',play:false},
+];
+const COLORS=['#ef3b36','#1d6b3a','#2f6fe0','#8a3ffc','#e0782f','#0f9d9a','#c2185b','#5d6b62'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G=id=>GAMES.find(g=>g.id===id);
+const LKEY='tsg-hub-v1';
+let acct={mode:'guest',uid:null,profile:{tag:'Player 1',color:COLORS[0]},lib:{}};
+let col=null,booted=false;
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY)||'{}');if(d.profile)acct.profile=d.profile;if(d.lib)acct.lib=d.lib}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({profile:acct.profile,lib:acct.lib}))}catch(e){}}
+const queue={};
+function save(key,data){
+  if(acct.mode!=='account'){saveLocal();return}
+  queue[key]=(queue[key]||Promise.resolve()).then(()=>data===null?col.doc(key).delete():col.doc(key).set(data)).catch(()=>toast('Could not save. Check your connection.'));
+}
+const saveProfile=()=>save('profile',{kind:'profile',...acct.profile});
+const saveGame=id=>save('g-'+id,acct.lib[id]?{kind:'game',gid:id,...acct.lib[id]}:null);
+
+/* ---- cover art ---- */
+function cover(id){
+  const s='<svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';
+  const ball=(x,y,r)=>`<g transform="translate(${x} ${y})"><ellipse cx="${r*.3}" cy="${r*1.05}" rx="${r*.9}" ry="${r*.22}" fill="#000" opacity=".3"/><circle r="${r}" fill="#f4f7f2"/><path d="M0 ${-r*.45}l${r*.43} ${r*.31}-${r*.16} ${r*.5}h-${r*.54}l-${r*.16}-${r*.5}z" fill="#14231b"/><path d="M${-r*.6} ${-r*.6}a${r} ${r} 0 0 1 ${r*1.2} 0" stroke="#fff" stroke-width="${r*.12}" fill="none" opacity=".7"/></g>`;
+  const lights=`<defs><radialGradient id="fl${id}" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="400" height="225" fill="url(#fl${id})"/>`;
+  const stripes=(c1,c2,y0)=>Array.from({length:8},(_,i)=>`<rect x="${i*50}" y="${y0}" width="50" height="${225-y0}" fill="${i%2?c1:c2}"/>`).join('');
+  if(id==='penalties'){
+    const net=Array.from({length:17},(_,i)=>`<path d="M${70+i*16} 40v118" stroke="#fff" stroke-opacity=".25"/>`).join('')+Array.from({length:8},(_,i)=>`<path d="M70 ${40+i*16}h260" stroke="#fff" stroke-opacity=".25"/>`).join('');
+    return s+`<rect width="400" height="225" fill="#0d2418"/>${lights}${stripes('#1d6b3a','#227a43',158)}${net}<path d="M66 160V36h268v124" fill="none" stroke="#f4f7f2" stroke-width="8"/><path d="M0 160h400" stroke="#f4f7f2" stroke-width="3"/><g transform="translate(228 70) rotate(-28)"><rect x="-12" y="0" width="24" height="52" rx="10" fill="#ffd23f"/><circle cy="-10" r="11" fill="#e8b98f"/><rect x="-40" y="6" width="30" height="10" rx="5" fill="#ffd23f"/><rect x="10" y="6" width="30" height="10" rx="5" fill="#ffd23f"/><rect x="-10" y="48" width="9" height="34" rx="4" fill="#14231b"/><rect x="2" y="48" width="9" height="34" rx="4" fill="#14231b"/></g>${ball(118,66,15)}${ball(200,200,12)}</svg>`;
+  }
+  if(id==='keepy'){
+    return s+`<rect width="400" height="225" fill="#0a1d2e"/><circle cx="40" cy="18" r="7" fill="#fff"/><circle cx="360" cy="18" r="7" fill="#fff"/>${lights}${stripes('#1d6b3a','#227a43',178)}<path d="M150 70q50 -70 100 0" stroke="#f4f7f2" stroke-dasharray="6 8" stroke-width="3" fill="none" opacity=".6"/>${ball(200,76,26)}<path d="M168 178l14-40 26 4-6 36z" fill="#ef3b36"/><path d="M196 180c10-10 30-12 44-4 4 3 2 8-4 8h-40z" fill="#f4f7f2"/><text x="300" y="150" font-family="Big Shoulders Display,Impact" font-weight="900" font-size="64" fill="#ffd23f">27</text></svg>`;
+  }
+  if(id==='hol'){
+    return s+`<rect width="200" height="225" fill="#2f6fe0"/><rect x="200" width="200" height="225" fill="#ef3b36"/><path d="M100 70l40 50h-80z" fill="#f4f7f2"/><path d="M300 150l40-50h-80z" fill="#f4f7f2"/><circle cx="200" cy="112" r="34" fill="#0b1a13"/><text x="200" y="124" text-anchor="middle" font-family="Big Shoulders Display,Impact" font-weight="900" font-size="34" fill="#f4f7f2">VS</text></svg>`;
+  }
+  return s+`<rect width="400" height="225" fill="#3b2a6b"/>${lights}<path d="M200 30l70 20v60c0 40-30 64-70 80-40-16-70-40-70-80V50z" fill="#f4f7f2"/><path d="M200 46l54 16v48c0 30-22 50-54 63-32-13-54-33-54-63V62z" fill="#8a3ffc"/><text x="200" y="138" text-anchor="middle" font-family="Big Shoulders Display,Impact" font-weight="900" font-size="72" fill="#f4f7f2">?</text></svg>`;
+}
+
+/* ---- views ---- */
+function ago(t){if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';return Math.round(h/24)+' d ago'}
+function card(g){
+  const own=acct.lib[g.id];
+  const btns=!g.play?`<button class="btn" disabled>Coming soon</button>`:own?`<a class="btn" href="#play-${g.id}">Play</a>`:`<button class="btn" data-add="${g.id}">Add to library</button><a class="btn ghost" href="#play-${g.id}">Try it</a>`;
+  return `<article class="card"><div class="art">${cover(g.id)}${g.play?'':'<span class="soon">Coming soon</span>'}</div><div class="body"><span class="tag">${g.tag}</span><h3>${g.title}</h3><p>${g.blurb}</p>${own?`<div class="stats"><span>Best <b>${own.best||0}</b></span><span>Played <b>${own.plays||0}</b></span></div>`:''}<div class="row">${btns}</div></div></article>`;
+}
+function home(){
+  const ids=Object.keys(acct.lib).filter(G);
+  const last=ids.sort((a,b)=>(acct.lib[b].last||0)-(acct.lib[a].last||0))[0];
+  const g=G(last&&acct.lib[last].last?last:'penalties');const own=acct.lib[g.id];
+  return `<div class="hero">${cover(g.id)}<div class="cap"><div class="kick">${own&&own.last?'Continue playing':'Featured · free to play'}</div><h1>${g.title}</h1><p>${g.blurb}${own?` Your best: ${own.best||0} ${g.unit}.`:''}</p><div class="row"><a class="btn" href="#play-${g.id}">Play now</a>${own?'':`<button class="btn ghost" data-add="${g.id}">Add to library</button>`}</div></div></div>
+  <section><h2>All games</h2><div class="grid">${GAMES.map(card).join('')}</div></section>`;
+}
+function library(){
+  const ids=Object.keys(acct.lib).filter(G);
+  return `<h1>Your library</h1><p class="note">${ids.length} game${ids.length===1?'':'s'} · ${acct.mode==='account'?'saved to your account':'saved in this browser'}</p>
+  <section style="margin-top:20px">${ids.length?`<div class="grid">${ids.map(id=>{const g=G(id),r=acct.lib[id];return `<article class="card"><div class="art">${cover(id)}</div><div class="body"><h3>${g.title}</h3><div class="stats"><span>Best <b>${r.best||0}</b> ${g.unit}</span><span>Played <b>${r.plays||0}</b></span><span>Last <b>${ago(r.last)}</b></span></div><div class="row"><a class="btn" href="#play-${id}">Play</a><button class="btn ghost" data-rm="${id}">Remove</button></div></div></article>`}).join('')}</div>`:`<div class="empty"><h3>Nothing here yet</h3><p>Add games from the store and they will show up here with your scores.</p><a class="btn" href="#home">Browse games</a></div>`}</section>`;
+}
+function profile(){
+  const p=acct.profile,ids=Object.keys(acct.lib).filter(G);
+  const plays=ids.reduce((a,id)=>a+(acct.lib[id].plays||0),0);
+  return `<h1>Profile</h1><div class="prof"><form class="panel" id="pf"><label for="tag">Gamer tag</label><input type="text" id="tag" maxlength="20" value="${esc(p.tag)}"><label style="margin-top:18px">Colour</label><div class="sw">${COLORS.map(c=>`<button type="button" data-col="${c}" aria-label="Colour ${c}" class="${c===p.color?'on':''}" style="background:${c}"></button>`).join('')}</div><button class="btn" type="submit">Save profile</button></form>
+  <div class="panel"><div class="row" style="margin-bottom:16px"><div class="av" style="width:56px;height:56px;font-size:22px;background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div><div><h3>${esc(p.tag)}</h3><span class="note">${acct.mode==='account'?'Signed in with your Claude account':'Guest: saved in this browser only'}</span></div></div><div class="big"><div><b>${ids.length}</b>games owned</div><div><b>${plays}</b>total plays</div></div></div></div>`;
+}
+function playView(g){
+  const r=acct.lib[g.id]||{};
+  return `<a href="#home" class="note">← Back to store</a><h1 style="margin-top:8px">${g.title}</h1><div class="play"><div class="stage" id="stage"><canvas id="cv"></canvas><div class="ov" id="ov"><div><div class="disp" id="ovt">${g.title}</div><p id="ovp" style="max-width:420px;margin:10px auto 18px">${g.how}</p><button class="btn" id="go">Start</button></div></div></div>
+  <aside class="side"><div class="big"><div><b id="sc">0</b>${g.unit}</div><div><b id="bs">${r.best||0}</b>best</div></div><p class="note" style="margin-top:14px">${g.how}</p>${acct.lib[g.id]?'':`<p class="note">Playing adds this game to your library.</p>`}</aside></div>`;
+}
+
+let game=null;
+function render(){
+  const h=location.hash.slice(1)||'home';
+  stopGame();
+  let html;
+  if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
+  else html=h==='library'?library():h==='profile'?profile():home();
+  $('#view').innerHTML=html;
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
+  const p=acct.profile;
+  $('#me').innerHTML=`<span>${esc(p.tag)}</span><div class="av" style="background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div>`;
+  $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
+  if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
+}
+function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]');if(a){addGame(a.dataset.add);render();return}
+  const r=e.target.closest('[data-rm]');if(r){delete acct.lib[r.dataset.rm];saveGame(r.dataset.rm);toast('Removed from library');render();return}
+  const c=e.target.closest('[data-col]');if(c){acct.profile.color=c.dataset.col;document.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b===c))}
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();const t=$('#tag').value.trim().slice(0,20);if(!t){toast('Pick a gamer tag');return}acct.profile.tag=t;saveProfile();toast('Profile saved');render()});
+addEventListener('hashchange',render);
+
+/* ---- game engine ---- */
+let raf=0,ro=null;
+function stopGame(){cancelAnimationFrame(raf);raf=0;if(ro){ro.disconnect();ro=null}game=null}
+function startStage(g){
+  const cv=$('#cv'),st=$('#stage'),ctx=cv.getContext('2d');let W=0,H=0;
+  const size=()=>{const r=st.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);if(game)game.resize(W,H)};
+  ro=new ResizeObserver(size);ro.observe(st);size();
+  const make=g.id==='penalties'?penalties:keepy;
+  game=make(ctx,W,H,s=>{$('#sc').textContent=s},s=>finish(g,s));
+  let t0=performance.now();
+  const loop=t=>{const dt=Math.min(.05,(t-t0)/1000);t0=t;if(game){game.step(dt);game.draw()}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
+  const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  cv.addEventListener('pointerdown',e=>{if(game&&game.live)game.tap(...pt(e))});
+  cv.addEventListener('pointermove',e=>{if(game&&game.hover)game.hover(...pt(e))});
+  $('#go').onclick=()=>{$('#ov').hidden=true;$('#sc').textContent=0;game.start()};
+}
+function finish(g,s){
+  addGame(g.id);const r=acct.lib[g.id],nb=s>(r.best||0);
+  r.plays=(r.plays||0)+1;r.best=Math.max(r.best||0,s);r.last=Date.now();saveGame(g.id);
+  $('#bs').textContent=r.best;$('#ovt').textContent=s+' '+g.unit;$('#ovp').textContent=nb?'New personal best!':'Your best is '+r.best+' '+g.unit+'.';$('#go').textContent='Play again';$('#ov').hidden=false;
+}
+function drawBall(c,x,y,r){c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(x+r*.2,y+r*1.1,r*.9,r*.25,0,0,7);c.fill();c.fillStyle='#f4f7f2';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle='#14231b';c.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;c.lineTo(x+Math.cos(a)*r*.42,y+Math.sin(a)*r*.42)}c.fill()}
+function grass(c,W,H,y){for(let i=0;i<10;i++){c.fillStyle=i%2?'#1d6b3a':'#227a43';c.fillRect(i*W/10,y,W/10+1,H-y)}}
+function sky(c,W,H){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1d2e');g.addColorStop(1,'#123a2a');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='rgba(255,255,255,.9)';[[.08,.07],[.92,.07]].forEach(([a,b])=>{c.beginPath();c.arc(W*a,H*b,5,0,7);c.fill()})}
+
+function penalties(c,W,H,onScore,onEnd){
+  let shot=0,goals=0,phase='aim',t=0,aim=null,kp=null,res='',mouse=null,seq=[];
+  const geo=()=>({gx:W*.17,gw:W*.66,gy:H*.16,gh:H*.44,bx:W/2,by:H*.86,r:Math.max(8,H*.04)});
+  const o={live:false,resize(w,h){W=w;H=h},start(){shot=0;goals=0;seq=[];phase='aim';o.live=true},hover(x,y){mouse=[x,y]},
+  tap(x,y){if(phase!=='aim')return;const{gx,gw,gy,gh}=geo();aim=[x,y];const kx=gx+gw*(.12+Math.random()*.76),ky=gy+gh*(.3+Math.random()*.6);kp=[kx,ky];
+    const off=x<gx||x>gx+gw||y<gy||y>gy+gh;const saved=!off&&Math.hypot(x-kx,(y-ky)*1.3)<gw*.17;res=off?'Missed':saved?'Saved':'Goal!';phase='fly';t=0},
+  step(dt){if(phase==='fly'){t+=dt/.55;if(t>=1){t=1;phase='show';if(res==='Goal!'){goals++;onScore(goals)}seq.push(res==='Goal!')}}else if(phase==='show'){t+=dt;if(t>1.9){shot++;if(shot>=5){phase='done';o.live=false;onEnd(goals)}else{phase='aim';aim=null;kp=null}}}},
+  draw(){const{gx,gw,gy,gh,bx,by,r}=geo();sky(c,W,H);grass(c,W,H,gy+gh);
+    c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=1;for(let x=gx;x<=gx+gw;x+=gw/18){c.beginPath();c.moveTo(x,gy);c.lineTo(x,gy+gh);c.stroke()}for(let y=gy;y<=gy+gh;y+=gh/8){c.beginPath();c.moveTo(gx,y);c.lineTo(gx+gw,y);c.stroke()}
+    c.strokeStyle='#f4f7f2';c.lineWidth=Math.max(4,W*.01);c.beginPath();c.moveTo(gx,gy+gh);c.lineTo(gx,gy);c.lineTo(gx+gw,gy);c.lineTo(gx+gw,gy+gh);c.stroke();
+    c.lineWidth=2;c.beginPath();c.moveTo(0,gy+gh);c.lineTo(W,gy+gh);c.moveTo(W*.08,H);c.lineTo(W*.22,gy+gh);c.moveTo(W*.92,H);c.lineTo(W*.78,gy+gh);c.stroke();
+    const k=phase==='aim'||!kp?[gx+gw/2,gy+gh*.62]:[gx+gw/2+(kp[0]-gx-gw/2)*Math.min(1,t*1.4),gy+gh*.62+(kp[1]-gy-gh*.62)*Math.min(1,t*1.4)];
+    const ang=kp&&phase!=='aim'?Math.max(-1.2,Math.min(1.2,(kp[0]-gx-gw/2)/(gw*.3)))*Math.min(1,t*1.4):0;
+    c.save();c.translate(k[0],k[1]);c.rotate(ang);const s=gh*.3;c.fillStyle='#ffd23f';c.fillRect(-s*.22,-s*.5,s*.44,s*.9);c.fillRect(-s*.75,-s*.45,s*.5,s*.16);c.fillRect(s*.25,-s*.45,s*.5,s*.16);c.fillStyle='#e8b98f';c.beginPath();c.arc(0,-s*.68,s*.2,0,7);c.fill();c.fillStyle='#14231b';c.fillRect(-s*.2,s*.38,s*.16,s*.6);c.fillRect(s*.04,s*.38,s*.16,s*.6);c.restore();
+    let p=[bx,by],rr=r;if(aim&&phase!=='aim'){const e=1-(1-Math.min(t,1))**2;p=[bx+(aim[0]-bx)*e,by+(aim[1]-by)*e-Math.sin(e*Math.PI)*H*.05];rr=r*(1-.35*e)}
+    drawBall(c,p[0],p[1],rr);
+    if(phase==='aim'&&mouse&&o.live){c.strokeStyle='#ffd23f';c.lineWidth=2;c.beginPath();c.arc(mouse[0],mouse[1],12,0,7);c.moveTo(mouse[0]-18,mouse[1]);c.lineTo(mouse[0]+18,mouse[1]);c.moveTo(mouse[0],mouse[1]-18);c.lineTo(mouse[0],mouse[1]+18);c.stroke()}
+    for(let i=0;i<5;i++){c.fillStyle=i<seq.length?(seq[i]?'#3ddc84':'#ef3b36'):'rgba(255,255,255,.25)';c.beginPath();c.arc(W/2+(i-2)*26,H*.07,8,0,7);c.fill()}
+    if(phase==='show'){c.font=`900 ${Math.round(H*.13)}px "Big Shoulders Display",Impact`;c.textAlign='center';c.lineWidth=6;c.strokeStyle='#0b1a13';c.strokeText(res,W/2,gy+gh*.5);c.fillStyle=res==='Goal!'?'#f4f7f2':'#ef3b36';c.fillText(res,W/2,gy+gh*.5)}
+    if(phase==='aim'&&o.live){c.font='600 15px Inter,sans-serif';c.textAlign='center';c.fillStyle='#f4f7f2';c.fillText(`Kick ${shot+1} of 5: tap the goal`,W/2,H*.97)}}
+  };return o;
+}
+function keepy(c,W,H,onScore,onEnd){
+  let b,n=0,trail=[];
+  const R=()=>Math.max(16,Math.min(W,H)*.07);
+  const reset=()=>{b={x:W/2,y:H*.45,vx:0,vy:0}};reset();
+  const o={live:false,resize(w,h){W=w;H=h},start(){reset();n=0;b.vy=-H*.6;o.live=true},
+  tap(x,y){const r=R();if(Math.hypot(x-b.x,y-b.y)>r*1.7)return;b.vy=-H*(1.05+Math.min(n,40)*.006);b.vx=(b.x-x)/r*W*.45+(Math.random()-.5)*W*.1;n++;onScore(n)},
+  step(dt){if(!o.live)return;const r=R();b.vy+=H*(1.9+Math.min(n,40)*.02)*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.995;if(b.x<r){b.x=r;b.vx=Math.abs(b.vx)}if(b.x>W-r){b.x=W-r;b.vx=-Math.abs(b.vx)}if(b.y<r){b.y=r;b.vy=Math.abs(b.vy)*.5}
+    trail.push([b.x,b.y]);if(trail.length>8)trail.shift();if(b.y+r>H*.82){b.y=H*.82-r;o.live=false;onEnd(n)}},
+  draw(){sky(c,W,H);grass(c,W,H,H*.82);c.fillStyle='rgba(255,255,255,.08)';c.font=`900 ${Math.round(H*.45)}px "Big Shoulders Display",Impact`;c.textAlign='center';c.fillText(n,W/2,H*.62);
+    trail.forEach((p,i)=>{c.fillStyle=`rgba(255,255,255,${i*.03})`;c.beginPath();c.arc(p[0],p[1],R()*(.4+i*.06),0,7);c.fill()});drawBall(c,b.x,b.y,R())}
+  };return o;
+}
+
+/* ---- accounts ---- */
+loadLocal();render();
+(async()=>{
+  try{
+    const use=window.claude&&window.claude.use;if(!use)throw 0;
+    const db=await window.claude.use('db');const user=await window.claude.use('user');if(!db||!user)throw 0;
+    const uid=await user.id();if(!uid)throw 0;
+    col=db.collection('data/users/'+uid);
+    const snap=await Promise.race([col.get(),new Promise((_,j)=>setTimeout(()=>j(0),10000))]);
+    const lib={};let prof=null;
+    snap.docs.forEach(d=>{const v=d.data();if(v.kind==='profile')prof={tag:v.tag,color:v.color};else if(v.kind==='game'&&v.gid)lib[v.gid]={plays:v.plays||0,best:v.best||0,last:v.last||0,added:v.added||0}});
+    if(!prof){let name='';try{name=((await user.me())||{}).name||''}catch(e){}prof={tag:(name.split(' ')[0]||acct.profile.tag).slice(0,20),color:acct.profile.color}}
+    acct={mode:'account',uid,profile:prof,lib};
+  }catch(e){acct.mode='guest'}
+  booted=true;render();
+})();
+}
+</script>
+</body>
+</html>

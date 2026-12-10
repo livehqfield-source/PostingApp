@@ -689,6 +689,9 @@ async function vGames() {
   }
   const list = await api('GET', '/api/games');
   return `<div class="head"><div><h1>Game store</h1><p class="sub">Paste a link to any game: Steam, itch.io, Google Play, the App Store, Epic or its own site. It goes in a queue, and once a day (around 19:17 UTC) Claude researches the games waiting and writes a breakdown: genre, core loop, mechanics, art style, how it makes money, the studio and indie story, reception, and a prompt for building your own similar game.</p></div></div>
+  <section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Game hub</h2><a class="btn pri" href="/hub/" target="_blank" rel="noopener">Open full screen</a></div>
+  <p class="note" style="margin-top:4px">Your own games, ready to play: a store, a library and saved best scores. Anyone can play at <a href="/hub/" target="_blank" rel="noopener">/hub/</a>. Libraries and scores are saved in each player's browser.</p>
+  <iframe src="/hub/" title="Game hub" loading="lazy" style="display:block;width:100%;height:min(80vh,720px);border:0;border-radius:12px;margin-top:12px;background:#0b1a13"></iframe></section>
   <form id="gamef" class="panel tint gsec">
   <div class="g2"><div><label class="f" for="gurl" style="margin-top:0">Game link</label><input type="text" id="gurl" placeholder="https://store.steampowered.com/app/…" maxlength="500" style="width:100%" required></div>
   <div><label class="f" for="gnote" style="margin-top:0">Anything you want to know most? (optional)</label><input type="text" id="gnote" placeholder="e.g. how it makes money, how they launched it" maxlength="300" style="width:100%"></div></div>

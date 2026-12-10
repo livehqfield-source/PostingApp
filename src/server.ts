@@ -49,7 +49,8 @@ app.use("*", async (c, next) => {
   if (/^\/(fonts|og)\//.test(c.req.path) && c.res.status === 200) c.header("Cache-Control", "public, max-age=31536000, immutable");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
-  c.header("X-Frame-Options", "DENY");
+  // The game hub (public/hub/) is shown inside the Game store page, so only it may be framed, and only by this site
+  c.header("X-Frame-Options", c.req.path.startsWith("/hub/") ? "SAMEORIGIN" : "DENY");
 });
 
 // CSRF guard: state-changing API calls must be JSON, which a cross-site form can't send.
@@ -1068,6 +1069,8 @@ for (const page of ["services", "our-work", "how-we-work", "client-portal", "pac
 // Privacy and terms keep working at .html too: TikTok, Google and Meta have those addresses on file.
 for (const page of ["privacy", "terms"]) app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
 // Example designs (public/work/<name>/): their files are relative, so the address needs its closing slash
+// The game hub (public/hub/): its links are relative to the folder, so the address needs its closing slash
+app.get("/hub", (c) => c.redirect("/hub/", 301));
 app.get("/work/:name{[a-z0-9-]+}", (c) => c.redirect(`/work/${c.req.param("name")}/`, 301));
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 404));
