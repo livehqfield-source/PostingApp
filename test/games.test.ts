@@ -5,7 +5,7 @@ process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
-const { parseGameUrl, helperUrls, buildPromptOf } = await import("../src/games.ts");
+const { parseGameUrl, helperUrls, buildPromptOf, titleOf } = await import("../src/games.ts");
 const { app } = await import("../src/server.ts");
 
 test("parseGameUrl accepts game links", () => {
@@ -20,9 +20,10 @@ test("parseGameUrl accepts game links", () => {
 
 test("helperUrls adds Steam store data", () => {
   const h = helperUrls("https://store.steampowered.com/app/1145360/Hades/");
-  assert.equal(h.length, 3);
+  assert.equal(h.length, 2);
   assert.match(h[0], /appdetails\?appids=1145360/);
   assert.deepEqual(helperUrls("https://someone.itch.io/my-game"), []);
+  assert.deepEqual(helperUrls("https://apps.apple.com/us/app/some-game/id1508490923"), ["https://itunes.apple.com/lookup?id=1508490923&country=us"]);
 });
 
 test("buildPromptOf takes the fenced block under Build Prompt", () => {
@@ -31,7 +32,7 @@ test("buildPromptOf takes the fenced block under Build Prompt", () => {
   assert.equal(buildPromptOf("# No prompt here"), "");
 });
 
-test("games API needs a login and Claude", async () => {
+test("games queue: add a link, Claude claims it and posts the breakdown", async () => {
   const call = async (method: string, path: string, body?: unknown, cookie = "") => {
     const res = await app.fetch(new Request("http://localhost" + path, { method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body) }));
     return { status: res.status, json: await res.json().catch(() => null), cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") };
@@ -39,11 +40,31 @@ test("games API needs a login and Claude", async () => {
   assert.equal((await call("GET", "/api/games")).status, 401);
   const s = await call("POST", "/api/auth/signup", { name: "Gia", email: "gia@example.com", password: "correct horse" });
   assert.equal(s.status, 200);
-  const list = await call("GET", "/api/games", undefined, s.cookie);
-  assert.equal(list.status, 200);
-  assert.deepEqual(list.json, []);
-  const post = await call("POST", "/api/games", { url: "https://someone.itch.io/my-game" }, s.cookie);
-  assert.equal(post.status, 400);
-  assert.match(post.json.error, /ANTHROPIC_API_KEY|AI features/);
-  assert.equal((await call("GET", "/api/games/gm_nope", undefined, s.cookie)).status, 404);
+  const k = s.cookie;
+  assert.equal((await call("POST", "/api/games", { url: "not a link" }, k)).status, 400);
+  const add = await call("POST", "/api/games", { url: "https://apps.apple.com/us/app/some-game/id1508490923", note: "how it makes money" }, k);
+  assert.equal(add.status, 200);
+  assert.equal(add.json.status, "queued");
+  const q = await call("GET", "/api/games/queue", undefined, k);
+  assert.equal(q.json.length, 1);
+  assert.equal(q.json[0].note, "how it makes money");
+  assert.equal(q.json[0].helperLinks.length, 1);
+  assert.match((await call("GET", "/api/games/guide", undefined, k)).json.guide, /Build Prompt/);
+  const id = q.json[0].id;
+  assert.equal((await call("POST", `/api/games/${id}/claim`, {}, k)).status, 200);
+  assert.equal((await call("POST", `/api/games/${id}/claim`, {}, k)).status, 409); // only once
+  assert.equal((await call("GET", "/api/games/queue", undefined, k)).json.length, 0);
+  const report = "# Jail Boss — Game Breakdown\n> Run a jail.\n\n## 1. Genre\nIdle tycoon. " + "Details. ".repeat(40) + "\n\n## 13. Build Prompt\n```text\nBuild an original idle tycoon.\n```\n";
+  assert.equal((await call("POST", `/api/games/${id}/result`, { report }, k)).status, 200);
+  const g = await call("GET", `/api/games/${id}`, undefined, k);
+  assert.equal(g.json.status, "done");
+  assert.equal(g.json.title, "Jail Boss");
+  assert.equal(g.json.prompt, "Build an original idle tycoon.");
+  const add2 = await call("POST", "/api/games", { url: "someone.itch.io/x" }, k);
+  await call("POST", `/api/games/${add2.json.id}/claim`, {}, k);
+  await call("POST", `/api/games/${add2.json.id}/result`, { error: "Couldn't find the game." }, k);
+  assert.equal((await call("GET", `/api/games/${add2.json.id}`, undefined, k)).json.status, "failed");
+  await call("POST", `/api/games/${add2.json.id}/retry`, {}, k);
+  assert.equal((await call("GET", "/api/games/queue", undefined, k)).json.length, 1);
+  assert.equal((await call("GET", "/api/games/gm_nope", undefined, k)).status, 404);
 });

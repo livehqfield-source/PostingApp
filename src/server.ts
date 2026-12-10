@@ -14,7 +14,7 @@ import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
-import { analyzeGame, describeError, parseGameUrl } from "./games.js";
+import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, titleOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
@@ -906,13 +906,21 @@ app.post("/api/ai/variant", async (c) => {
 });
 
 /* ---------------- Games (breakdown of a game from its link) ---------------- */
+// A pasted link waits in a queue ('queued'). A scheduled Claude task, using an API key from
+// Settings → Claude access, claims it ('working'), researches the game and posts the breakdown ('done').
 const GAME_COLS = "id, url, note, status, title, error, created_at, finished_at";
-// A breakdown takes a few minutes (Claude reads the page and searches the web), so it runs in the
-// background and the page checks back. One the server lost track of (it restarted) fails after 20 minutes.
-const staleGames = (w: string) => run("UPDATE game_reports SET status='failed', error='The server restarted while writing this. Try again.', finished_at=? WHERE workspace_id=? AND status='working' AND created_at < ?", now(), w, new Date(Date.now() - 20 * 60_000).toISOString());
+// A claim the task never finished (it stopped part-way) goes back in the queue after 3 hours.
+const requeueStale = (w: string) => run("UPDATE game_reports SET status='queued' WHERE workspace_id=? AND status='working' AND finished_at < ?", w, new Date(Date.now() - 3 * 3600_000).toISOString());
 app.get("/api/games", async (c) => {
-  await staleGames(ws(c));
+  await requeueStale(ws(c));
   return c.json(await all(`SELECT ${GAME_COLS} FROM game_reports WHERE workspace_id=? ORDER BY created_at DESC LIMIT 100`, ws(c)));
+});
+// For the scheduled Claude task: how to write a breakdown, and the links waiting.
+app.get("/api/games/guide", (c) => c.json({ guide: BREAKDOWN_GUIDE }));
+app.get("/api/games/queue", async (c) => {
+  await requeueStale(ws(c));
+  const q = await all<{ id: string; url: string; note: string }>("SELECT id, url, note FROM game_reports WHERE workspace_id=? AND status='queued' ORDER BY created_at LIMIT 10", ws(c));
+  return c.json(q.map((g) => ({ ...g, helperLinks: helperUrls(g.url) })));
 });
 app.get("/api/games/:id", async (c) => {
   const g = await get(`SELECT ${GAME_COLS}, report, prompt FROM game_reports WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
@@ -920,25 +928,39 @@ app.get("/api/games/:id", async (c) => {
   return c.json(g);
 });
 app.post("/api/games", async (c) => {
-  await aiOn(c);
-  if (!claudeConfigured()) throw new HttpError(400, "Games needs Claude. Add ANTHROPIC_API_KEY in the server's settings on Render.");
   const b = z.object({ url: z.string().trim().min(4, "Paste a link to a game").max(500), note: z.string().trim().max(300).default("") }).parse(await c.req.json());
   const url = parseGameUrl(b.url);
-  if (!url) throw new HttpError(400, "That doesn't look like a link. Paste the game's page, e.g. from Steam, itch.io or an app store.");
-  if (((await get<{ n: number }>("SELECT COUNT(*) AS n FROM game_reports WHERE workspace_id=? AND status='working'", ws(c)))?.n ?? 0) >= 3)
-    throw new HttpError(429, "Three games are already being analyzed. Wait for one to finish.");
-  const id = newId("gm"), w = ws(c);
-  await run("INSERT INTO game_reports (id, workspace_id, url, note, status, created_at) VALUES (?,?,?,?,'working',?)", id, w, url, b.note, now());
-  void (async () => {
-    try {
-      const r = await analyzeGame(url, b.note);
-      await run("UPDATE game_reports SET status='done', title=?, report=?, prompt=?, error=?, finished_at=? WHERE id=?", r.title, r.report, r.prompt, r.warning ?? null, now(), id);
-      await logActivity(w, `Game breakdown written: ${r.title}`);
-    } catch (err) {
-      await run("UPDATE game_reports SET status='failed', error=?, finished_at=? WHERE id=?", describeError(err), now(), id).catch(() => {});
-    }
-  })();
-  return c.json({ id, url, status: "working" });
+  if (!url) throw new HttpError(400, "That doesn't look like a link. Paste the game's page, e.g. from the App Store, Google Play, Steam or itch.io.");
+  if (((await get<{ n: number }>("SELECT COUNT(*) AS n FROM game_reports WHERE workspace_id=? AND status IN ('queued','working')", ws(c)))?.n ?? 0) >= 20)
+    throw new HttpError(429, "20 games are already waiting. Let Claude catch up first.");
+  const id = newId("gm");
+  await run("INSERT INTO game_reports (id, workspace_id, url, note, status, created_at) VALUES (?,?,?,?,'queued',?)", id, ws(c), url, b.note, now());
+  return c.json({ id, url, status: "queued" });
+});
+// Claude takes a queued link, so two runs never work on the same one.
+app.post("/api/games/:id/claim", async (c) => {
+  const r = await run("UPDATE game_reports SET status='working', error=NULL, finished_at=? WHERE id=? AND workspace_id=? AND status='queued'", now(), c.req.param("id"), ws(c));
+  if (!r.changes) throw new HttpError(409, "That link isn't waiting in the queue.");
+  return c.json({ ok: true });
+});
+// Claude sends the finished breakdown (Markdown), or an error if it couldn't research the game.
+app.post("/api/games/:id/result", async (c) => {
+  const b = z.object({ report: z.string().trim().min(200, "The breakdown is too short").max(200_000).optional(), error: z.string().trim().max(500).optional() })
+    .refine((x) => x.report || x.error, "Send report or error").parse(await c.req.json());
+  const g = await get<{ url: string }>("SELECT url FROM game_reports WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!g) throw new HttpError(404, "Game breakdown not found.");
+  if (b.report) {
+    const title = titleOf(b.report, g.url);
+    await run("UPDATE game_reports SET status='done', title=?, report=?, prompt=?, error=NULL, finished_at=? WHERE id=?", title, b.report, buildPromptOf(b.report), now(), c.req.param("id"));
+    await logActivity(ws(c), `Game breakdown ready: ${title}`);
+  } else {
+    await run("UPDATE game_reports SET status='failed', error=?, finished_at=? WHERE id=?", b.error!, now(), c.req.param("id"));
+  }
+  return c.json({ ok: true });
+});
+app.post("/api/games/:id/retry", async (c) => {
+  await run("UPDATE game_reports SET status='queued', error=NULL WHERE id=? AND workspace_id=? AND status='failed'", c.req.param("id"), ws(c));
+  return c.json({ ok: true });
 });
 app.delete("/api/games/:id", async (c) => {
   await run("DELETE FROM game_reports WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));

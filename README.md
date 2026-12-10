@@ -19,13 +19,13 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 
 ## Games
 
-The **Games** page in the sidebar breaks down any game from its link.
+The **Games** page in the sidebar breaks down any game from its link, with no API credits.
 
-1. Paste a link to the game: Steam, itch.io, Google Play, the App Store, Epic, or the game's own site. Optionally say what you want to know most.
-2. Claude reads the page, searches the web for the rest, and writes a breakdown: quick facts (developer, publisher, release, platforms, price, engine, reviews), genre and comparable games, core loop, mechanics, progression, controls, art and audio, setting, business model, the indie profile (studio size, funding, launch path, community), reception, why it works, and its sources.
-3. It ends with a **build prompt** for an original game in the same genre with similar mechanics. Copy the prompt or the breakdown, or download it as Markdown.
+1. Paste a link to the game (App Store, Google Play, Steam, itch.io, Epic, or its own site) and click **Add to Claude's queue**. Optionally say what you want to know most.
+2. Every hour, a scheduled Claude task (on the owner's Claude subscription) reads the queue with an API key from **Settings → Claude access**, researches each game on the web and posts back a breakdown: quick facts, genre, core loop, mechanics, progression, art and audio, business model, indie profile, reception, why it works, sources, and a build prompt for an original game in the same genre.
+3. Open it on the Games page: copy the build prompt or the breakdown, or download it as Markdown.
 
-It takes 2 to 5 minutes and runs in the background. It needs `ANTHROPIC_API_KEY` and AI turned on in Settings. The code is in `src/games.ts`.
+The API the task uses: `GET /api/games/guide` (how to write a breakdown), `GET /api/games/queue`, `POST /api/games/:id/claim`, `POST /api/games/:id/result` with `{ report }` or `{ error }`. The code is in `src/games.ts`.
 
 A Claude Code plugin that writes a spec from a game's source code is in `plugins/games` (`/plugin marketplace add ./plugins/games`, then `/plugin install games@livehq-games`).
 
