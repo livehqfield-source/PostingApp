@@ -22,12 +22,19 @@ const CSS_V = ver("site.css"), JS_V = ver("site.js");
 
 const NAV = [
   ["/services", "Services"],
+  ["/our-work", "Our work"],
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
   ["/packages", "Packages"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
+];
+
+// Example designs we built to show our work (public/work/<id>/). Not real clients: every page says so.
+const WORK = [
+  { id: "cafe", name: "Tsamma Coffee", trade: "Café", where: "Gardens, Cape Town", desc: "An espresso bar with its menu and prices, opening hours and a roastery section. Big photos, a Get directions button on every phone screen." },
+  { id: "guesthouse", name: "Haasvlak", trade: "Guesthouse", where: "Cederberg, Western Cape", desc: "A four-room guesthouse with rooms and prices, how to get there, and a booking request form that comes straight to the owner." },
 ];
 
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
@@ -175,7 +182,6 @@ ${LOGOS}
       ${nav}
     </nav>
     <div class="logins">
-      <a class="soc" href="${FACEBOOK}" target="_blank" rel="noopener" aria-label="HQ Live on Facebook">${logo("fb", "")}</a>
       <a class="btn acc cl" href="/contact">Get a quote</a>
       <a class="btn pri" href="/app" data-owner hidden>Backend Login</a>
     </div>
@@ -184,7 +190,6 @@ ${LOGOS}
   <nav class="drawer" id="drawer" aria-label="Menu">
     <a href="/"${path === "/" ? ' aria-current="page"' : ""}>Home</a>
     ${nav}
-    <a href="${FACEBOOK}" target="_blank" rel="noopener">Facebook</a>
   </nav>
 </header>
 
@@ -196,7 +201,8 @@ ${body}
   <div class="wrap">
     <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME}" width="104" height="22"></a>
     <span>© <span id="yr">2026</span> ${NAME}</span>
-    <span class="fc"><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="${FACEBOOK}" target="_blank" rel="noopener">Facebook</a></span>
+    <span class="fc"><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a></span>
+    <span class="socials"><a class="soc" href="${FACEBOOK}" target="_blank" rel="noopener" aria-label="HQ Live on Facebook">${logo("fb", "")}</a><a class="soc" href="${YOUTUBE}" target="_blank" rel="noopener" aria-label="HQ Live on YouTube">${logo("yt", "")}</a></span>
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/free-page-check">Free page check</a>
@@ -654,6 +660,24 @@ pages["rate.html"] = layout({ path: "/rate", title: "Rate your business online, 
     ${rateTool("rateForm")}
   </div>
 </section>
+` });
+
+pages["our-work.html"] = layout({ path: "/our-work", title: "Our work: example websites", desc: `Websites designed and built by ${NAME}. See the example designs live, on your phone or computer.`, body: `
+<section style="padding-top:64px">
+  <div class="wrap">
+    <div class="sec-h">
+      <h1 style="font-size:clamp(40px,5vw,62px)">Websites we've built</h1>
+      <p>Example designs we made to show what your website could look like. They're not real businesses, so you can click around freely. Each one is built for phones first.</p>
+    </div>
+    <div class="worklist">
+      ${WORK.map((w) => `<a class="workcard reveal" href="/work/${w.id}/">
+        <span class="wimg"><img src="/img/work/${w.id}-desktop.webp" width="1200" height="750" alt="The ${w.trade.toLowerCase()} example website on a computer" loading="lazy"><img class="wph" src="/img/work/${w.id}-phone.webp" width="360" height="720" alt="" loading="lazy"></span>
+        <span class="wtx"><small>${w.trade} · ${w.where}</small><b>${w.name}</b><span>${w.desc}</span><span class="more">See it live</span></span>
+      </a>`).join("\n      ")}
+    </div>
+  </div>
+</section>
+${band("Want a website like these?", "Tell us about your business and we'll send you a free page check and a clear quote.")}
 ` });
 
 pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `
