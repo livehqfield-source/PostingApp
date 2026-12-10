@@ -7,7 +7,7 @@ export interface LeadMail { name: string; business: string; email: string; phone
 export const alertsOn = () => Boolean(process.env.RESEND_API_KEY);
 export const alertsTo = (fallback?: string) => (process.env.LEADS_EMAIL || fallback || "").trim();
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const waNumber = (phone: string) => { const d = phone.replace(/\D/g, ""); return d.startsWith("0") ? "27" + d.slice(1) : d; };
 
 export async function sendMail(to: string, subject: string, html: string, text: string, replyTo?: string) {
@@ -25,15 +25,16 @@ export async function sendMail(to: string, subject: string, html: string, text: 
   }
 }
 
-export function leadEmail(l: LeadMail, appUrl: string) {
+export function leadEmail(l: LeadMail, appUrl: string, extra?: { html: string; text: string; score?: number }) {
   const rows: [string, string][] = [["Name", l.name], ["Business", l.business], ["Email", l.email], ["Phone", l.phone], ["Needs help with", l.services.join(", ")]];
   const wa = l.phone ? `https://wa.me/${waNumber(l.phone)}` : "";
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E0B14;max-width:560px">
 <h2 style="margin:0 0 12px">New enquiry from ${esc(l.name)}</h2>
 <table style="border-collapse:collapse">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#575166">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>
+${extra ? extra.html : ""}
 ${l.message ? `<p style="white-space:pre-wrap;background:#F7F5FB;border-radius:10px;padding:12px 14px">${esc(l.message)}</p>` : ""}
-<p>${wa ? `<a href="${wa}" style="background:#25D366;color:#0E0B14;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold">WhatsApp ${esc(l.name)}</a> &nbsp; ` : ""}<a href="mailto:${esc(l.email)}" style="color:#6D28D9">Reply by email</a> &nbsp; <a href="${appUrl}/app#leads" style="color:#6D28D9">Open Leads</a></p>
+<p>${wa ? `<a href="${wa}" style="background:#25D366;color:#0E0B14;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold">WhatsApp ${esc(l.name)}</a> &nbsp; ` : ""}<a href="mailto:${esc(l.email)}" style="color:#15803D">Reply by email</a> &nbsp; <a href="${appUrl}/app#leads" style="color:#15803D">Open Leads</a></p>
 </div>`;
-  const text = `New enquiry from ${l.name}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${l.message}\n\n${wa ? "WhatsApp: " + wa + "\n" : ""}Leads: ${appUrl}/app#leads`;
-  return { subject: `New enquiry: ${l.name}${l.business ? " (" + l.business + ")" : ""}`, html, text };
+  const text = `New enquiry from ${l.name}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${extra ? extra.text + "\n\n" : ""}${l.message}\n\n${wa ? "WhatsApp: " + wa + "\n" : ""}Leads: ${appUrl}/app#leads`;
+  return { subject: `New enquiry: ${l.name}${l.business ? " (" + l.business + ")" : ""}${extra?.score ? ` - scored ${extra.score}/5` : ""}`, html, text };
 }

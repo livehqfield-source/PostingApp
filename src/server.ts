@@ -10,7 +10,7 @@ import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./secur
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
-import { alertsOn, alertsTo, leadEmail, sendMail } from "./notify.js";
+import { alertsOn, alertsTo, esc, leadEmail, sendMail } from "./notify.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
@@ -20,6 +20,7 @@ import { startKeepAlive } from "./keepalive.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 import { ratePresence } from "./rate.js";
+import { clientEmail, findLinks, rateLinks, ratingHtml, ratingText } from "./leadRating.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
 type Env = { Variables: { user: User; viaKey?: boolean } };
@@ -208,12 +209,37 @@ app.post("/api/leads", async (c) => {
   await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
     newId("ld"), owner.id, b.name, b.business, b.email, b.phone, b.services.join(", "), b.message, now());
   await logActivity(owner.id, `New website enquiry from ${b.name}${b.business ? " (" + b.business + ")" : ""}`);
-  if (alertsOn()) { // email the owner; a failed email never loses the enquiry, it's already saved
-    const m = leadEmail(b, siteUrl(c));
-    ownerEmail(owner.id).then((to) => sendMail(alertsTo(to), m.subject, m.html, m.text, b.email)).catch((e) => console.error("Lead alert email failed:", e.message));
-  }
+  if (alertsOn()) void enquiryEmails(owner.id, b, siteUrl(c)); // after the reply; a failed email never loses the enquiry, it's already saved
   return c.json({ ok: true });
 });
+// Rates the links in the enquiry, emails the client their rating, then emails the owner the lot.
+async function enquiryEmails(ownerId: string, b: z.infer<typeof Lead>, appUrl: string) {
+  try {
+    const to = alertsTo(await ownerEmail(ownerId));
+    const links = findLinks(`${b.message}\n${b.business}`);
+    const { rating, error } = await rateLinks(b.business || b.name, links);
+    if (rating) await logActivity(ownerId, `Enquiry from ${b.name}: rated ${rating.overall}/5`);
+    let clientNote = "";
+    try {
+      const cm = clientEmail(b.name, b.business, links, rating);
+      await sendMail(b.email, cm.subject, cm.html, cm.text, to || undefined);
+      clientNote = `Sent ${b.email} their ${rating ? "rating" : "confirmation"} email.`;
+    } catch (e) {
+      const msg = (e as Error).message;
+      clientNote = /\(403\)|verify a domain|testing emails/i.test(msg)
+        ? `Couldn't email ${b.email} their rating yet: Resend only sends to your own address until you verify your own domain in Resend and set LEADS_FROM in Render. Forward this rating to them for now.`
+        : `Couldn't email ${b.email}: ${msg}`;
+      console.error("Client email failed:", (e as Error).message);
+    }
+    const parts = [rating ? ratingHtml(rating, links, { allChecks: true, fixCount: 20 }) : error ? `<p style="color:#B91C1C">Couldn't rate their links: ${esc(error)}</p>` : `<p style="color:#555">No website or social links in the enquiry, so no rating.</p>`,
+      `<p style="font-size:13px;color:#555">${esc(clientNote)}</p>`];
+    const text = [rating ? ratingText(rating, links, { allChecks: true, fixCount: 20 }) : error ? `Couldn't rate their links: ${error}` : "No links in the enquiry, so no rating.", clientNote].join("\n\n");
+    const m = leadEmail(b, appUrl, { html: parts.join("\n"), text, score: rating?.overall });
+    await sendMail(to, m.subject, m.html, m.text, b.email);
+  } catch (e) {
+    console.error("Lead alert email failed:", (e as Error).message);
+  }
+}
 // The free "Rate your online presence" tool on the website. Anyone can use it, a few times per 15 minutes.
 const RateReq = z.object({
   name: z.string().trim().min(1, "Please add your business name.").max(120),

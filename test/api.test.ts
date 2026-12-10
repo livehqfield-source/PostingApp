@@ -246,17 +246,23 @@ test("each website enquiry is emailed to the owner when alerts are switched on",
     assert.equal(al.to, "ana@example.com");
     assert.equal((await pub("POST", "/api/leads", { name: "Zoe <b>", business: "Zoe's Bakery", email: "zoe@example.com", phone: "067 000 0000", services: ["Website design"], message: "Need a site" })).status, 200);
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(sent.length, 1);
-    assert.deepEqual(sent[0].to, ["ana@example.com"]);
-    assert.equal(sent[0].reply_to, "zoe@example.com");
-    assert.equal(sent[0].auth, "Bearer re_test");
-    assert.match(sent[0].subject, /New enquiry: Zoe <b> \(Zoe's Bakery\)/);
-    assert.match(sent[0].html, /Zoe &lt;b&gt;/);
-    assert.match(sent[0].html, /wa\.me\/27670000000/);
+    assert.equal(sent.length, 2);
+    // the client gets a confirmation, replies go to the owner
+    assert.deepEqual(sent[0].to, ["zoe@example.com"]);
+    assert.equal(sent[0].reply_to, "ana@example.com");
+    assert.match(sent[0].text, /HQ Live/);
+    const o = sent[1];
+    assert.deepEqual(o.to, ["ana@example.com"]);
+    assert.equal(o.reply_to, "zoe@example.com");
+    assert.equal(o.auth, "Bearer re_test");
+    assert.match(o.subject, /New enquiry: Zoe <b> \(Zoe's Bakery\)/);
+    assert.match(o.html, /Zoe &lt;b&gt;/);
+    assert.match(o.html, /wa\.me\/27670000000/);
+    assert.match(o.html, /Sent zoe@example\.com their confirmation email/);
     process.env.LEADS_EMAIL = "alerts@example.com";
     const t = await owner("POST", "/api/leads/alerts/test", {});
     assert.equal(t.status, 200);
-    assert.deepEqual(sent[1].to, ["alerts@example.com"]);
+    assert.deepEqual(sent[2].to, ["alerts@example.com"]);
   } finally { globalThis.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.LEADS_EMAIL; }
   assert.equal((await owner("POST", "/api/leads/alerts/test", {})).status, 400);
 });
