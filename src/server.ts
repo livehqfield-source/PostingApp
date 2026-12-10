@@ -14,7 +14,7 @@ import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
-import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, robloxPromptOf, titleOf } from "./games.js";
+import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, starterPlace, titleOf, universeOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
@@ -923,9 +923,9 @@ app.get("/api/games/queue", async (c) => {
   return c.json(q.map((g) => ({ ...g, helperLinks: helperUrls(g.url) })));
 });
 app.get("/api/games/:id", async (c) => {
-  const g = await get<{ report: string; prompt: string }>(`SELECT ${GAME_COLS}, report, prompt FROM game_reports WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
+  const g = await get<{ report: string; prompt: string; roblox: string | null }>(`SELECT ${GAME_COLS}, report, prompt, roblox FROM game_reports WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
   if (!g) throw new HttpError(404, "Game breakdown not found.");
-  return c.json({ ...g, roblox: robloxPromptOf(g.report, g.prompt) });
+  return c.json({ ...g, roblox: robloxPromptOf(g.report, g.prompt), place: g.roblox ? JSON.parse(g.roblox) : null });
 });
 app.post("/api/games", async (c) => {
   const b = z.object({ url: z.string().trim().min(4, "Paste a link to a game").max(500), note: z.string().trim().max(300).default("") }).parse(await c.req.json());
@@ -957,6 +957,31 @@ app.post("/api/games/:id/result", async (c) => {
     await run("UPDATE game_reports SET status='failed', error=?, finished_at=? WHERE id=?", b.error!, now(), c.req.param("id"));
   }
   return c.json({ ok: true });
+});
+// The Roblox project this game is built in: paste its Roblox link once, and Push opens it in Studio.
+app.put("/api/games/:id/roblox", async (c) => {
+  const b = z.object({ link: z.string().trim().max(500) }).parse(await c.req.json());
+  if (!(await get("SELECT 1 FROM game_reports WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c)))) throw new HttpError(404, "Game breakdown not found.");
+  if (!b.link) {
+    await run("UPDATE game_reports SET roblox=NULL WHERE id=?", c.req.param("id"));
+    return c.json({ place: null });
+  }
+  const p = parseRobloxLink(b.link);
+  if (!p) throw new HttpError(400, "Paste your game's Roblox link, e.g. https://www.roblox.com/games/123456789/My-Game");
+  if (!p.universeId) {
+    try { p.universeId = await universeOf(p.placeId); } catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Couldn't look that place up on Roblox."); }
+  }
+  await run("UPDATE game_reports SET roblox=? WHERE id=?", JSON.stringify(p), c.req.param("id"));
+  return c.json({ place: p });
+});
+// A starter place file for a game with no Roblox project yet. Opening it starts the project in Studio.
+app.get("/api/games/:id/starter.rbxlx", async (c) => {
+  const g = await get<{ title: string; url: string; report: string; prompt: string }>("SELECT title, url, report, prompt FROM game_reports WHERE id=? AND workspace_id=? AND status='done'", c.req.param("id"), ws(c));
+  if (!g) throw new HttpError(404, "Game breakdown not found.");
+  const title = g.title || "Game";
+  c.header("Content-Disposition", `attachment; filename="${placeFileName(title)}"`);
+  c.header("Content-Type", "application/xml; charset=utf-8");
+  return c.body(starterPlace(title, robloxPromptOf(g.report, g.prompt)));
 });
 app.post("/api/games/:id/retry", async (c) => {
   await run("UPDATE game_reports SET status='queued', error=NULL WHERE id=? AND workspace_id=? AND status='failed'", c.req.param("id"), ws(c));

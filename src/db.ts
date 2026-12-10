@@ -95,6 +95,8 @@ export const ready: Promise<void> = (async () => {
   await db.execute("CREATE INDEX IF NOT EXISTS site_visits_at ON site_visits(at)");
   // Games: breakdowns Claude wrote from a game's link (see games.ts)
   await db.execute("CREATE TABLE IF NOT EXISTS game_reports (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, url TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', report TEXT NOT NULL DEFAULT '', prompt TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, finished_at TEXT)");
+  // The Roblox place a game breakdown is being built in (JSON {placeId, universeId}), set on the Games page.
+  try { await db.execute("ALTER TABLE game_reports ADD COLUMN roblox TEXT"); } catch { /* already there */ }
 })();
 
 export const now = () => new Date().toISOString();

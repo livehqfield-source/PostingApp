@@ -45,7 +45,7 @@ export function robloxPromptOf(md: string, general: string): string {
   const m = at < 0 ? null : /```[a-z]*\n([\s\S]*?)```/.exec(md.slice(at));
   if (m) return m[1].trim();
   if (!general) return "";
-  return `Build this game in Roblox Studio, in the place I have open, using your Roblox Studio tools. If no place is open, ask me to open one (a new Baseplate is fine) and wait.
+  return `Build this game in Roblox Studio, using your Roblox Studio tools, in the place that is open: it is this game's project, opened for you by LiveHQ. If Studio has no place open yet, wait for me to finish opening it.
 Adapt it to Roblox: write Luau; server logic in ServerScriptService, shared modules and RemoteEvents in ReplicatedStorage, UI in StarterGui; save progress with DataStoreService; use simple parts as placeholder art; support keyboard, mouse and touch. Build it step by step following the build order, and after each step tell me to press Play to test before you continue.
 
 ${general}`;
@@ -107,6 +107,61 @@ A bullet list of the links actually used.
 ## 13. Build Prompt
 Exactly one fenced block (\`\`\`text … \`\`\`): a prompt for an AI coding tool to build an ORIGINAL game in the same genre with similar mechanics. Give it a new name, setting, characters and art direction; describe mechanics by genre and rules, never by the original game's name; never copy its levels, story, characters, art, music or branding. Parts: GOAL, CORE LOOP, MECHANICS (with suggested numbers), PROGRESSION, CONTROLS, ART & AUDIO DIRECTION (original), SCREENS, BUILD ORDER (playable core loop with placeholder shapes first, then content, then polish), ACCEPTANCE CHECKLIST of "- [ ]" items.
 ## 14. Roblox Build Prompt
-Exactly one fenced block (\`\`\`text … \`\`\`), under 9,000 characters: the same original game adapted for Roblox, written for Claude working inside Roblox Studio through Roblox's Studio MCP tools. It tells Claude to build in the place that is open in Studio (and to ask the user to open one, e.g. a new Baseplate, if none is open), to use Luau, to put server logic in ServerScriptService, shared modules and RemoteEvents in ReplicatedStorage, UI in StarterGui, to save progress with DataStoreService, to build in the BUILD ORDER steps and test each one with Play before moving on, and to use simple parts for placeholder art. Parts: GOAL, CORE LOOP, MECHANICS (with suggested numbers), PROGRESSION, CONTROLS (keyboard, mouse, touch), WORLD & UI, BUILD ORDER, ACCEPTANCE CHECKLIST.
+Exactly one fenced block (\`\`\`text … \`\`\`), under 9,000 characters: the same original game adapted for Roblox, written for Claude working inside Roblox Studio through Roblox's Studio MCP tools. It tells Claude to build in the place that is open in Studio (LiveHQ opens the game's project in Studio before this prompt is sent), to use Luau, to put server logic in ServerScriptService, shared modules and RemoteEvents in ReplicatedStorage, UI in StarterGui, to save progress with DataStoreService, to build in the BUILD ORDER steps and test each one with Play before moving on, and to use simple parts for placeholder art. Parts: GOAL, CORE LOOP, MECHANICS (with suggested numbers), PROGRESSION, CONTROLS (keyboard, mouse, touch), WORLD & UI, BUILD ORDER, ACCEPTANCE CHECKLIST.
 
 Output only the Markdown document.`;
+
+/* ---------------- Roblox Studio ---------------- */
+export interface RobloxPlace { placeId: string; universeId: string }
+
+/** Reads a place from a Roblox link: roblox.com/games/<placeId>/…, a Creator Hub link
+ * (…/experiences/<universeId>/places/<placeId>…), or a bare place ID. universeId is "" when the link doesn't say. */
+export function parseRobloxLink(input: string): RobloxPlace | null {
+  const s = input.trim();
+  const hub = /experiences\/(\d{3,20})\/places\/(\d{3,20})/i.exec(s);
+  if (hub) return { placeId: hub[2], universeId: hub[1] };
+  const game = /roblox\.com\/(?:[a-z-]+\/)?games\/(\d{3,20})/i.exec(s) ?? /[?&]placeId=(\d{3,20})/i.exec(s) ?? /^(\d{3,20})$/.exec(s);
+  return game ? { placeId: game[1], universeId: "" } : null;
+}
+
+/** Looks up the experience (universe) a place belongs to, with Roblox's public API. */
+export async function universeOf(placeId: string): Promise<string> {
+  const res = await fetch(`https://apis.roblox.com/universes/v1/places/${placeId}/universe`, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(res.status === 404 ? "Roblox doesn't know that place. Check the link." : `Roblox answered ${res.status}.`);
+  const id = ((await res.json()) as { universeId?: number | null }).universeId;
+  if (!id) throw new Error("That place isn't part of a published experience yet. Publish it from Studio first.");
+  return String(id);
+}
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Wraps text in a Lua long string that can't be closed early by the text itself. */
+function luaLong(text: string): string {
+  let eq = "=";
+  while (text.includes("]" + eq + "]")) eq += "=";
+  return `[${eq}[\n${text}\n]${eq}]`;
+}
+const cdata = (s: string) => "<![CDATA[" + s.replace(/\]\]>/g, "]]]]><![CDATA[>") + "]]>";
+
+/** A starter Roblox place file (.rbxlx) for a game that has no project yet: a baseplate, a spawn point,
+ * and the game's design and build prompt saved as ReplicatedStorage.GameDesign, so it opens in Studio ready to build. */
+export function starterPlace(title: string, prompt: string): string {
+  const cf = (y: number) => `<CoordinateFrame name="CFrame"><X>0</X><Y>${y}</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>`;
+  const v3 = (name: string, x: number, y: number, z: number) => `<Vector3 name="${name}"><X>${x}</X><Y>${y}</Y><Z>${z}</Z></Vector3>`;
+  const design = `-- ${title.replace(/[\r\n]+/g, " ")}: the design and build prompt from LiveHQ Games.\n-- Claude reads this while it builds the game in this place.\nreturn ${luaLong(prompt)}\n`;
+  return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string></Properties>
+<Item class="Part" referent="RBX2"><Properties><string name="Name">Baseplate</string><bool name="Anchored">true</bool><bool name="Locked">true</bool>${v3("size", 512, 16, 512)}${cf(-8)}</Properties></Item>
+<Item class="SpawnLocation" referent="RBX3"><Properties><string name="Name">SpawnLocation</string><bool name="Anchored">true</bool>${v3("size", 12, 1, 12)}${cf(0.5)}</Properties></Item>
+</Item>
+<Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties>
+<Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">GameDesign</string><ProtectedString name="Source">${cdata(design)}</ProtectedString></Properties></Item>
+</Item>
+<Item class="ServerScriptService" referent="RBX6"><Properties><string name="Name">ServerScriptService</string></Properties></Item>
+<Item class="StarterGui" referent="RBX7"><Properties><string name="Name">StarterGui</string></Properties></Item>
+<Item class="Lighting" referent="RBX8"><Properties><string name="Name">Lighting</string></Properties></Item>
+</roblox>
+`;
+}
+
+/** A file name for the starter place. */
+export const placeFileName = (title: string) => (title.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "game") + ".rbxlx";

@@ -24,6 +24,7 @@ const firstOfMonth = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const ui = { view: 'calendar', brand: 'all', ws: mon(new Date()), ms: firstOfMonth(new Date()), cal: store.get('cal', 'month'), q: '', d: null, range: 30, ap: null, links: {}, posts: [], best: [], explain: false,
   c: { src: '', plats: ['yt', 'ig', 'li', 'x'], tone: 'Friendly', brandId: '', out: [], busy: false, engine: '', warning: '' } };
 
+const placeName = t => ((t || '').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'game') + '.rbxlx';
 async function api(method, path, body) {
   const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
   let j = null;
@@ -677,9 +678,11 @@ async function vGames() {
     return `<div class="head"><div><h1>${esc(g.title || host(g.url))}</h1><p class="sub">From ${src} · ${esc(fmtWhen(g.finished_at || g.created_at))}</p></div>
     <div class="row">${back}<button class="btn" data-act="gcopy" data-w="report">Copy breakdown</button><button class="btn" data-act="gdl">Download .md</button></div></div>
     ${g.error ? `<div class="warn">${esc(g.error)}</div>` : ''}
-    ${g.roblox ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Roblox Studio</h2><div class="row"><a class="btn" href="roblox-studio:">Open Roblox Studio</a><button class="btn pri" data-act="groblox">Push to Roblox Studio</button></div></div>
-    <ol class="steps"><li>Open Roblox Studio with your project, or a new Baseplate.</li><li>Click <b>Push to Roblox Studio</b>. The Claude desktop app opens with the Roblox build prompt filled in.</li><li>Press Enter in Claude. It builds the game in your open place, step by step, and tells you when to press Play to test.</li></ol>
-    <p class="note">One-time setup: install the Claude desktop app, turn on the Studio MCP server in Roblox Studio's settings, and connect it to Claude Desktop (Assistant Settings → MCP Servers → Quick connect). <button class="link" data-act="gcopy" data-w="roblox">Copy the Roblox prompt</button> instead, if the button doesn't open Claude.</p></section>` : ''}
+    ${g.roblox ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Roblox Studio</h2><button class="btn pri" data-act="groblox">Push to Roblox Studio</button></div>
+    <p class="note" style="margin-top:4px">${g.place ? `Project: <a href="https://www.roblox.com/games/${esc(g.place.placeId)}" target="_blank" rel="noopener">place ${esc(g.place.placeId)}</a>. Push opens it in Roblox Studio, then opens Claude with the build prompt. <button class="link" data-act="gplace" data-clear="1">Unlink</button>` : `No Roblox project yet. Push downloads a new project file for this game (<b>${esc(placeName(g.title))}</b>): open it and Roblox Studio starts the project, with the game's design already inside. Then Claude opens with the build prompt.`}</p>
+    <form id="gplacef" class="row" style="margin-top:8px"><input type="text" id="gplace" placeholder="${g.place ? 'Link a different Roblox game' : 'Already published it? Paste its Roblox link'}: https://www.roblox.com/games/…" maxlength="500" style="flex:1;min-width:220px"><button class="btn">${g.place ? 'Change' : 'Link project'}</button></form>
+    <ol class="steps"><li>Click <b>Push to Roblox Studio</b>.${g.place ? ' Roblox Studio opens your project.' : ' Open the downloaded <b>.rbxlx</b> file: Roblox Studio opens it as the game\'s project. In Studio, use File → Publish to Roblox, then paste its link above so next time Push opens it directly.'}</li><li>The Claude desktop app opens with the Roblox build prompt filled in. Press Enter, and Claude builds the game in the open project step by step, telling you when to press Play to test.</li></ol>
+    <p class="note">One-time setup: install the Claude desktop app, turn on the Studio MCP server in Roblox Studio's settings, and connect it to Claude Desktop (Assistant Settings → MCP Servers → Quick connect). If Claude doesn't open, <button class="link" data-act="gclaude">open Claude with the prompt</button> or <button class="link" data-act="gcopy" data-w="roblox">copy the Roblox prompt</button>.</p></section>` : ''}
     <section class="panel gsec gmd">${md(g.report.replace(/^#{1,3}\s*(\d+\.\s*)?Build Prompt[\s\S]*$/im, ''))}</section>
     ${g.prompt ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Build prompt</h2><button class="btn pri" data-act="gcopy" data-w="prompt">Copy prompt</button></div>
     <p class="note" style="margin-top:4px">A prompt for building your own original game in the same genre, with similar mechanics. Paste it into your AI tool.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}`;
@@ -876,12 +879,28 @@ const handlers = {
   async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); },
   async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'roblox' ? 'Roblox prompt copied' : el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
   async groblox() {
-    // Opens the Claude desktop app with the Roblox prompt filled in (claude:// link; the prompt can be up to ~14,000 characters).
-    // The prompt is copied too, in case the link is blocked or cut short.
-    const t = ui.gameDoc?.roblox || ''; if (!t) return;
-    try { await navigator.clipboard.writeText(t); } catch { }
-    location.href = 'claude://claude.ai/new?q=' + encodeURIComponent(t.slice(0, 13500));
-    toast('Opening Claude… The prompt is also copied: paste it if Claude opens empty.');
+    // 1) Start the project in Roblox Studio: the linked place (roblox-studio: link, edit mode), or a new starter place file to open.
+    // 2) Then open the Claude desktop app with the Roblox prompt filled in (claude:// link). The prompt is copied too.
+    const g = ui.gameDoc; if (!g?.roblox) return;
+    try { await navigator.clipboard.writeText(g.roblox); } catch { }
+    if (g.place) {
+      location.href = `roblox-studio:1+launchmode:edit+task:EditPlace+placeId:${g.place.placeId}+universeId:${g.place.universeId}`;
+      toast('Opening your project in Roblox Studio… Claude opens next.');
+    } else {
+      const a = document.createElement('a'); a.href = '/api/games/' + encodeURIComponent(g.id) + '/starter.rbxlx'; a.download = placeName(g.title);
+      document.body.append(a); a.click(); a.remove();
+      toast('Project file downloading: open it to start the project in Roblox Studio. Claude opens next.');
+    }
+    setTimeout(() => handlers.gclaude(), 3000);
+  },
+  gclaude() { const t = ui.gameDoc?.roblox || ''; if (t) location.href = 'claude://claude.ai/new?q=' + encodeURIComponent(t.slice(0, 13500)); },
+  async gplace(el) {
+    const id = ui.gameDoc?.id; if (!id) return;
+    if (el.dataset.clear && !confirm('Unlink this Roblox project? Push will make a new project file instead.')) return;
+    const link = el.dataset.clear ? '' : (document.getElementById('gplace')?.value || '').trim();
+    if (!el.dataset.clear && !link) { toast('Paste your game\'s Roblox link first.'); return; }
+    const r = await api('PUT', '/api/games/' + encodeURIComponent(id) + '/roblox', { link });
+    await render(); toast(r.place ? 'Project linked. Push now opens it in Roblox Studio.' : 'Project unlinked');
   },
   gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
@@ -934,6 +953,8 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'gplacef') {
+      await handlers.gplace({ dataset: {} });
     } else if (f.id === 'gamef') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
       try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); f.reset(); await render(); toast('Added to the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); }
