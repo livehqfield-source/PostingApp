@@ -14,7 +14,7 @@ import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
-import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, starterPlace, titleOf, universeOf } from "./games.js";
+import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, rootPlaceOf, starterPlace, titleOf, universeOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
@@ -968,7 +968,9 @@ app.put("/api/games/:id/roblox", async (c) => {
   }
   const p = parseRobloxLink(b.link);
   if (!p) throw new HttpError(400, "Paste your game's Roblox link, e.g. https://www.roblox.com/games/123456789/My-Game");
-  if (!p.universeId) {
+  if (!p.placeId) {
+    try { p.placeId = await rootPlaceOf(p.universeId); } catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Couldn't look that experience up on Roblox."); }
+  } else if (!p.universeId) {
     try { p.universeId = await universeOf(p.placeId); } catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Couldn't look that place up on Roblox."); }
   }
   await run("UPDATE game_reports SET roblox=? WHERE id=?", JSON.stringify(p), c.req.param("id"));

@@ -80,6 +80,7 @@ import { parseRobloxLink, placeFileName, starterPlace } from "../src/games.js";
 test("roblox links and starter place", () => {
   assert.deepEqual(parseRobloxLink("https://www.roblox.com/games/920587237/Adopt-Me"), { placeId: "920587237", universeId: "" });
   assert.deepEqual(parseRobloxLink("https://create.roblox.com/dashboard/creations/experiences/383310974/places/920587237/configure"), { placeId: "920587237", universeId: "383310974" });
+  assert.deepEqual(parseRobloxLink("https://create.roblox.com/dashboard/creations/experiences/10783784981/overview"), { placeId: "", universeId: "10783784981" });
   assert.deepEqual(parseRobloxLink("920587237"), { placeId: "920587237", universeId: "" });
   assert.equal(parseRobloxLink("https://example.com/x"), null);
   const x = starterPlace("Moonlock <Menagerie>", "build it ]] ]=] ]]> now");

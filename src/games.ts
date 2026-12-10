@@ -115,13 +115,25 @@ Output only the Markdown document.`;
 export interface RobloxPlace { placeId: string; universeId: string }
 
 /** Reads a place from a Roblox link: roblox.com/games/<placeId>/…, a Creator Hub link
- * (…/experiences/<universeId>/places/<placeId>…), or a bare place ID. universeId is "" when the link doesn't say. */
+ * (…/experiences/<universeId>/places/<placeId>… or just …/experiences/<universeId>/…), or a bare place ID.
+ * placeId or universeId is "" when the link doesn't say. */
 export function parseRobloxLink(input: string): RobloxPlace | null {
   const s = input.trim();
   const hub = /experiences\/(\d{3,20})\/places\/(\d{3,20})/i.exec(s);
   if (hub) return { placeId: hub[2], universeId: hub[1] };
+  const exp = /experiences\/(\d{3,20})/i.exec(s);
+  if (exp) return { placeId: "", universeId: exp[1] };
   const game = /roblox\.com\/(?:[a-z-]+\/)?games\/(\d{3,20})/i.exec(s) ?? /[?&]placeId=(\d{3,20})/i.exec(s) ?? /^(\d{3,20})$/.exec(s);
   return game ? { placeId: game[1], universeId: "" } : null;
+}
+
+/** Looks up an experience's start place, with Roblox's public API (for Creator Hub links that name only the experience). */
+export async function rootPlaceOf(universeId: string): Promise<string> {
+  const res = await fetch(`https://games.roblox.com/v1/games?universeIds=${universeId}`, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Roblox answered ${res.status}.`);
+  const id = ((await res.json()) as { data?: { rootPlaceId?: number }[] }).data?.[0]?.rootPlaceId;
+  if (!id) throw new Error("Roblox doesn't know that experience. Check the link.");
+  return String(id);
 }
 
 /** Looks up the experience (universe) a place belongs to, with Roblox's public API. */
