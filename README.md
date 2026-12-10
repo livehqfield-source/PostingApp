@@ -17,6 +17,18 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
   - Without a key, a basic built-in writer is used.
 - **Sample data:** one click loads two sample brands with a month of history, and one click removes them.
 
+## Games
+
+The **Games** page in the sidebar turns a game's GitHub repo into a full game spec.
+
+1. Paste the repo (`owner/repo` or a github.com link), and optionally the AI tool the prompt is for.
+2. LiveHQ reads the code from GitHub, and Claude writes `GAME_SPEC.md`: concept, core loop, controls, mechanics with the real numbers from the code, entities, scoring, levels, screens, art and audio, tech stack and file structure.
+3. It ends with a **build prompt** to paste into an AI tool. Copy it, copy the whole spec, or download `GAME_SPEC.md`.
+
+It takes 2 to 5 minutes and runs in the background. It needs `ANTHROPIC_API_KEY` and AI turned on in Settings. Public repos need nothing else; for private repos, add a `GITHUB_TOKEN` (a fine-grained token with read access to Contents). The code is in `src/games.ts`.
+
+The same workflow is a Claude Code plugin in `plugins/games` (`/plugin marketplace add ./plugins/games`, then `/plugin install games@livehq-games`).
+
 ## Platforms
 
 ### YouTube setup

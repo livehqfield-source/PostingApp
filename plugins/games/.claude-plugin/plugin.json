@@ -1,0 +1,14 @@
+{
+  "name": "games",
+  "version": "0.1.0",
+  "description": "Reads a game's GitHub repo or local folder, writes a full GAME_SPEC.md (what the game is, mechanics, controls, levels, UI, tech stack, structure) and a ready-to-paste build prompt for an AI coding agent.",
+  "keywords": [
+    "game",
+    "game design",
+    "spec",
+    "prompt",
+    "game design document",
+    "repo analysis"
+  ],
+  "license": "MIT"
+}

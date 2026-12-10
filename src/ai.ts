@@ -6,9 +6,9 @@ import { PLATFORMS, platform } from "./platforms/index.js";
 // AI is optional. Without ANTHROPIC_API_KEY the app still works: drafts come from
 // a simple built-in writer, and every post can be written by hand.
 export const claudeConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-const MODEL = process.env.LIVEHQ_MODEL ?? "claude-opus-5-5";
+export const MODEL = process.env.LIVEHQ_MODEL ?? "claude-opus-5-5";
 let client: Anthropic | null = null;
-const claude = () => (client ??= new Anthropic());
+export const claude = () => (client ??= new Anthropic());
 
 export type Tone = "Friendly" | "Professional" | "Playful";
 export interface Draft { platform: string; text: string }

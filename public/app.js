@@ -83,8 +83,8 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['games', 'Games'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0, leadCount = 0;
 async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
@@ -661,6 +661,38 @@ function brandConn(b, live, wait) {
   </section>`;
 }
 
+/* ---------- Games ---------- */
+// Paste a game's GitHub repo; Claude reads the code and writes GAME_SPEC.md plus a build prompt.
+const GS = { working: ['s-publishing', 'Writing…'], done: ['s-scheduled', 'Ready'], failed: ['s-failed', 'Failed'] };
+async function vGames() {
+  if (ui.game) {
+    const g = await api('GET', '/api/games/' + encodeURIComponent(ui.game)).catch(() => null);
+    if (!g) { ui.game = null; return vGames(); }
+    ui.gameDoc = g;
+    const back = '<button class="btn" data-act="gback">‹ All games</button>';
+    if (g.status !== 'done') return `<div class="head"><div><h1>${esc(g.repo)}</h1><p class="sub">${g.status === 'working' ? 'Claude is reading the code and writing the spec. This usually takes 2 to 5 minutes; this page updates by itself.' : 'This one didn\'t work.'}</p></div><div class="row">${back}</div></div>
+    ${g.status === 'working' ? '<div class="shim"></div><div class="shim"></div>' : `<div class="warn">${esc(g.error || 'Something went wrong.')}</div><button class="btn pri" data-act="gretry" data-repo="${esc(g.repo)}" data-target="${esc(g.target)}">Try again</button>`}`;
+    return `<div class="head"><div><h1>${esc(g.title || g.repo)}</h1><p class="sub">From <a href="https://github.com/${esc(g.repo)}" target="_blank" rel="noopener">github.com/${esc(g.repo)}</a> · ${esc(fmtWhen(g.finished_at || g.created_at))}${g.target ? ' · prompt for ' + esc(g.target) : ''}</p></div>
+    <div class="row">${back}<button class="btn" data-act="gdl">Download GAME_SPEC.md</button></div></div>
+    ${g.error ? `<div class="warn">${esc(g.error)}</div>` : ''}
+    ${g.prompt ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Build prompt</h2><button class="btn pri" data-act="gcopy" data-w="prompt">Copy prompt</button></div>
+    <p class="note" style="margin-top:4px">Paste this into your AI tool to build the game.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}
+    <section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Full game spec</h2><button class="btn" data-act="gcopy" data-w="spec">Copy spec</button></div><pre class="gpre">${esc(g.spec)}</pre></section>`;
+  }
+  const list = await api('GET', '/api/games');
+  const blocked = !aiOn() ? 'AI is turned off for this workspace. Turn it on in Settings to use Games.' : !ME.ai.claude ? 'Games needs Claude: add ANTHROPIC_API_KEY in the server\'s environment on Render.' : '';
+  return `<div class="head"><div><h1>Games</h1><p class="sub">Paste a game's GitHub repo. Claude reads the code and writes a full game spec (mechanics, controls, levels, screens, tech) plus a build prompt you can paste into an AI tool.</p></div></div>
+  <form id="gamef" class="panel tint gsec">
+  <div class="g2"><div><label class="f" for="grepo" style="margin-top:0">GitHub repo</label><input type="text" id="grepo" placeholder="owner/repo or https://github.com/owner/repo" maxlength="300" style="width:100%" required></div>
+  <div><label class="f" for="gtarget" style="margin-top:0">Prompt for (optional)</label><input type="text" id="gtarget" placeholder="Any AI tool, e.g. Claude Code" maxlength="60" style="width:100%"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit"${blocked ? ' disabled' : ''}>Write the game spec</button></div>
+  <p class="note">${blocked ? esc(blocked) : 'For your own games, or original games in a genre. Public repos work as they are; for private ones, add a GITHUB_TOKEN on the server.'}</p></form>
+  ${list.length ? `<div class="conn">${list.map(g => `<div class="cc"><div class="h">🎮 ${esc(g.title || g.repo)} <span class="pill ${GS[g.status][0]}">${GS[g.status][1]}</span></div>
+    <p>${esc(g.repo)} · ${esc(ago(g.created_at))}${g.target ? ' · for ' + esc(g.target) : ''}</p>${g.status === 'failed' && g.error ? `<p style="color:var(--redink)">${esc(g.error)}</p>` : ''}
+    <div class="row">${g.status === 'failed' ? `<button class="btn sm pri" data-act="gretry" data-repo="${esc(g.repo)}" data-target="${esc(g.target)}">Try again</button>` : `<button class="btn sm${g.status === 'done' ? ' pri' : ''}" data-act="gopen" data-id="${esc(g.id)}">${g.status === 'done' ? 'Open' : 'View progress'}</button>`}<button class="btn sm" data-act="gdel" data-id="${esc(g.id)}">Delete</button></div></div>`).join('')}</div>`
+    : '<div class="empty">No game specs yet. Paste a repo above to write the first one.</div>'}`;
+}
+
 /* ---------- Settings ---------- */
 async function vSet() {
   const hasDemo = BRANDS.some(b => b.demo);
@@ -690,7 +722,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, games: vGames, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -711,13 +743,14 @@ function route() {
   const h = location.hash.slice(1);
   ui.view = VIEWS[h] && (h !== 'compose' || aiOn()) ? h : 'calendar';
   if (ui.view !== 'settings') ui.newKey = null; // a new key is only shown once
+  if (ui.view !== 'games') ui.game = null;
   closeD(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (ME) route(); });
 
 /* Auto update: every 30 seconds (and when you come back to the tab) the page fetches the latest posts,
    videos, comments and approvals, and redraws only if something changed. It waits while you're editing. */
-const AUTO_VIEWS = ['leads', 'website', 'calendar', 'comments', 'approvals', 'connections', 'analytics'];
+const AUTO_VIEWS = ['leads', 'website', 'calendar', 'comments', 'approvals', 'connections', 'analytics', 'games'];
 let autoBusy = false;
 async function autoRefresh() {
   if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;
@@ -814,6 +847,12 @@ const handlers = {
   async dphotox() { syncD(); if (ui.photoUrl) URL.revokeObjectURL(ui.photoUrl); ui.photo = null; ui.photoUrl = null; ui.dropPhoto = !!(ui.d && ui.d.image); drawer(); },
   async keydel(el) { if (!confirm('Remove this key? Anything using it stops working straight away.')) return; await api('DELETE', '/api/keys/' + encodeURIComponent(el.dataset.id)); ui.newKey = null; await render(); toast('Key removed'); },
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
+  gopen(el) { ui.game = el.dataset.id; render(); window.scrollTo(0, 0); },
+  gback() { ui.game = null; render(); },
+  async gdel(el) { if (!confirm('Delete this game spec?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Game spec deleted'); },
+  async gretry(el) { const r = await api('POST', '/api/games', { repo: el.dataset.repo, target: el.dataset.target || '' }); ui.game = r.id; await render(); toast('Writing the spec again…'); },
+  async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Spec copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
+  gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.spec], { type: 'text/markdown' })); a.download = 'GAME_SPEC.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
 };
 document.addEventListener('click', async e => {
@@ -864,6 +903,10 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'gamef') {
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
+      try { const r = await api('POST', '/api/games', { repo: $('#grepo').value, target: $('#gtarget').value }); ui.game = r.id; await render(); toast('Writing the spec for ' + r.repo + '…'); }
+      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Write the game spec'; } }
     } else if (f.id === 'keyf') {
       const r = await api('POST', '/api/keys', { name: $('#keyn').value }); ui.newKey = r.key; await render(); toast('Key created. Copy it now.');
     } else if (f.id === 'pwf') {

@@ -1,0 +1,13 @@
+{
+  "name": "livehq-games",
+  "owner": {
+    "name": "LiveHQ"
+  },
+  "plugins": [
+    {
+      "name": "games",
+      "source": "./",
+      "description": "Turn a game repo into a GAME_SPEC.md and a ready-to-paste build prompt."
+    }
+  ]
+}

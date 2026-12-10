@@ -93,6 +93,8 @@ export const ready: Promise<void> = (async () => {
   // Website visitor stats (no cookies, no IP addresses): see siteStats.ts
   await db.execute("CREATE TABLE IF NOT EXISTS site_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL, visitor TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS site_visits_at ON site_visits(at)");
+  // Games: game specs Claude wrote from a GitHub repo (see games.ts)
+  await db.execute("CREATE TABLE IF NOT EXISTS game_specs (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, repo TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', spec TEXT NOT NULL DEFAULT '', prompt TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, finished_at TEXT)");
 })();
 
 export const now = () => new Date().toISOString();

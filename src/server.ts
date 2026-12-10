@@ -14,6 +14,7 @@ import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
+import { describeError, parseRepo, writeGameSpec } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, startScheduler, tick } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
@@ -902,6 +903,46 @@ app.post("/api/ai/variant", async (c) => {
     return c.json({ text: r.drafts[0].text, engine: r.engine });
   }
   return c.json({ text: basicDraft(b.source, b.platform, b.tone, b.variant), engine: "basic" });
+});
+
+/* ---------------- Games (game specs from a GitHub repo) ---------------- */
+const GAME_COLS = "id, repo, target, status, title, error, created_at, finished_at";
+// A spec takes a few minutes, so it's written in the background and the page checks back.
+// One the server lost track of (it restarted part-way) shows as failed after 20 minutes.
+const staleGames = (w: string) => run("UPDATE game_specs SET status='failed', error='The server restarted while writing this. Try again.', finished_at=? WHERE workspace_id=? AND status='working' AND created_at < ?", now(), w, new Date(Date.now() - 20 * 60_000).toISOString());
+app.get("/api/games", async (c) => {
+  await staleGames(ws(c));
+  return c.json(await all(`SELECT ${GAME_COLS} FROM game_specs WHERE workspace_id=? ORDER BY created_at DESC LIMIT 100`, ws(c)));
+});
+app.get("/api/games/:id", async (c) => {
+  const g = await get(`SELECT ${GAME_COLS}, spec, prompt FROM game_specs WHERE id=? AND workspace_id=?`, c.req.param("id"), ws(c));
+  if (!g) throw new HttpError(404, "Game spec not found.");
+  return c.json(g);
+});
+app.post("/api/games", async (c) => {
+  await aiOn(c);
+  if (!claudeConfigured()) throw new HttpError(400, "Games needs Claude. Add ANTHROPIC_API_KEY in the server's settings on Render.");
+  const b = z.object({ repo: z.string().trim().min(3, "Paste a GitHub repo").max(300), target: z.string().trim().max(60).default("") }).parse(await c.req.json());
+  const r = parseRepo(b.repo);
+  if (!r) throw new HttpError(400, "That doesn't look like a GitHub repo. Use owner/repo or a github.com link.");
+  if (((await get<{ n: number }>("SELECT COUNT(*) AS n FROM game_specs WHERE workspace_id=? AND status='working'", ws(c)))?.n ?? 0) >= 2)
+    throw new HttpError(429, "Two specs are already being written. Wait for one to finish.");
+  const id = newId("gm"), w = ws(c), name = `${r.owner}/${r.repo}`;
+  await run("INSERT INTO game_specs (id, workspace_id, repo, target, status, created_at) VALUES (?,?,?,?,'working',?)", id, w, name, b.target, now());
+  void (async () => {
+    try {
+      const res = await writeGameSpec(r, b.target);
+      await run("UPDATE game_specs SET status='done', title=?, spec=?, prompt=?, error=?, finished_at=? WHERE id=?", res.title, res.spec, res.prompt, res.warning ?? null, now(), id);
+      await logActivity(w, `Game spec written for ${name}`);
+    } catch (err) {
+      await run("UPDATE game_specs SET status='failed', error=?, finished_at=? WHERE id=?", describeError(err), now(), id).catch(() => {});
+    }
+  })();
+  return c.json({ id, repo: name, status: "working" });
+});
+app.delete("/api/games/:id", async (c) => {
+  await run("DELETE FROM game_specs WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  return c.json({ ok: true });
 });
 
 /* ---------------- Analytics ---------------- */
