@@ -678,7 +678,7 @@ async function vGames() {
     return `<div class="head"><div><h1>${esc(g.title || host(g.url))}</h1><p class="sub">From ${src} · ${esc(fmtWhen(g.finished_at || g.created_at))}</p></div>
     <div class="row">${back}<button class="btn" data-act="gcopy" data-w="report">Copy breakdown</button><button class="btn" data-act="gdl">Download .md</button></div></div>
     ${g.error ? `<div class="warn">${esc(g.error)}</div>` : ''}
-    ${g.roblox ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Roblox Studio</h2><button class="btn pri" data-act="groblox">Push to Roblox Studio</button></div>
+    ${g.roblox ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Roblox Studio</h2><div class="row"><button class="btn" data-act="gclaude">Open Claude with prompt</button><button class="btn" data-act="gcopy" data-w="roblox">Copy prompt</button><button class="btn pri" data-act="groblox">Push to Roblox Studio</button></div></div>
     <p class="note" style="margin-top:4px">${g.place ? `Project: <a href="https://www.roblox.com/games/${esc(g.place.placeId)}" target="_blank" rel="noopener">place ${esc(g.place.placeId)}</a>. Push opens it in Roblox Studio, then opens Claude with the build prompt. <button class="link" data-act="gplace" data-clear="1">Unlink</button>` : `No Roblox project yet. Push downloads a new project file for this game (<b>${esc(placeName(g.title))}</b>): open it and Roblox Studio starts the project, with the game's design already inside. Then Claude opens with the build prompt.`}</p>
     <form id="gplacef" class="row" style="margin-top:8px"><input type="text" id="gplace" placeholder="${g.place ? 'Link a different Roblox game' : 'Already published it? Paste its Roblox or Creator Hub link'}" maxlength="500" style="flex:1;min-width:220px"><button class="btn">${g.place ? 'Change' : 'Link project'}</button></form>
     <ol class="steps"><li>Click <b>Push to Roblox Studio</b>.${g.place ? ' Roblox Studio opens your project.' : ' Click the downloaded <b>.rbxlx</b> file in your browser\'s downloads list: Roblox Studio opens it as the game\'s project. Browsers never open downloads on their own, but in Chrome or Edge you can choose <b>Always open files of this type</b> in that file\'s menu in the downloads list, and from then on Push opens it straight away. In Studio, use File → Publish to Roblox, then paste its link above so next time Push opens it directly.'}</li><li>The Claude desktop app opens with the Roblox build prompt filled in. Press Enter, and Claude builds the game in the open project step by step, telling you when to press Play to test.</li></ol>
@@ -893,7 +893,7 @@ const handlers = {
     }
     setTimeout(() => handlers.gclaude(), 3000);
   },
-  gclaude() { const t = ui.gameDoc?.roblox || ''; if (t) location.href = 'claude://claude.ai/new?q=' + encodeURIComponent(t.slice(0, 13500)); },
+  async gclaude() { const t = ui.gameDoc?.roblox || ''; if (!t) return; try { await navigator.clipboard.writeText(t); } catch { } toast('Opening Claude… The prompt is also copied: paste it with Ctrl+V if Claude opens empty.'); location.href = 'claude://claude.ai/new?q=' + encodeURIComponent(t.slice(0, 13500)); },
   async gplace(el) {
     const id = ui.gameDoc?.id; if (!id) return;
     if (el.dataset.clear && !confirm('Unlink this Roblox project? Push will make a new project file instead.')) return;
