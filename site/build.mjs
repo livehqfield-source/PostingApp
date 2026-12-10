@@ -206,8 +206,7 @@ ${body}
   <div class="wrap">
     <a class="logo" href="/"><img src="/hqlive-logo.svg" alt="${NAME}" width="104" height="22"></a>
     <span>© <span id="yr">2026</span> ${NAME}</span>
-    <span class="fc"><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a></span>
-    <span class="socials"><a class="soc" href="${FACEBOOK}" target="_blank" rel="noopener" aria-label="HQ Live on Facebook">${logo("fb", "")}</a><a class="soc" href="${YOUTUBE}" target="_blank" rel="noopener" aria-label="HQ Live on YouTube">${logo("yt", "")}</a></span>
+    <span class="socials"><a class="soc" href="${waLink()}" target="_blank" rel="noopener" aria-label="WhatsApp HQ Live">${logo("wa", "")}</a><a class="soc" href="mailto:${EMAIL}" aria-label="Email HQ Live">${logo("gm", "")}</a><a class="soc" href="${FACEBOOK}" target="_blank" rel="noopener" aria-label="HQ Live on Facebook">${logo("fb", "")}</a><a class="soc" href="${YOUTUBE}" target="_blank" rel="noopener" aria-label="HQ Live on YouTube">${logo("yt", "")}</a></span>
     <nav aria-label="Footer">
       ${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n      ")}
       <a href="/free-page-check">Free page check</a>
