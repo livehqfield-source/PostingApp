@@ -308,3 +308,9 @@ button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}butt
 .gsec{margin-bottom:16px}
 .gsec h2{margin:0}
 .gpre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0 0;max-height:70vh;overflow:auto}
+.gmd{line-height:1.6}
+.gmd h2{margin:22px 0 8px}.gmd h2:first-child{margin-top:0}.gmd h3,.gmd h4{margin:16px 0 6px}
+.gmd p{margin:0 0 10px}.gmd ul,.gmd ol{margin:0 0 10px;padding-left:22px}.gmd li{margin:3px 0}
+.gmd blockquote{margin:0 0 14px;padding:8px 14px;border-left:3px solid var(--line);color:var(--mute);font-size:17px}
+.gmd code{font-size:13px;background:var(--card);padding:1px 5px;border-radius:5px}
+.gtab{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:14px}.gtab th,.gtab td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}.gtab th{width:160px;background:var(--card);font-weight:600}

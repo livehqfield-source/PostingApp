@@ -662,35 +662,57 @@ function brandConn(b, live, wait) {
 }
 
 /* ---------- Games ---------- */
-// Paste a game's GitHub repo; Claude reads the code and writes GAME_SPEC.md plus a build prompt.
-const GS = { working: ['s-publishing', 'Writing…'], done: ['s-scheduled', 'Ready'], failed: ['s-failed', 'Failed'] };
+// Paste a game's link; Claude reads the page, searches the web and writes a breakdown:
+// genre, core loop, mechanics, art, business model, the indie side, reception, plus a build prompt.
+const GS = { working: ['s-publishing', 'Analyzing…'], done: ['s-scheduled', 'Ready'], failed: ['s-failed', 'Failed'] };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 async function vGames() {
   if (ui.game) {
     const g = await api('GET', '/api/games/' + encodeURIComponent(ui.game)).catch(() => null);
     if (!g) { ui.game = null; return vGames(); }
     ui.gameDoc = g;
-    const back = '<button class="btn" data-act="gback">‹ All games</button>';
-    if (g.status !== 'done') return `<div class="head"><div><h1>${esc(g.repo)}</h1><p class="sub">${g.status === 'working' ? 'Claude is reading the code and writing the spec. This usually takes 2 to 5 minutes; this page updates by itself.' : 'This one didn\'t work.'}</p></div><div class="row">${back}</div></div>
-    ${g.status === 'working' ? '<div class="shim"></div><div class="shim"></div>' : `<div class="warn">${esc(g.error || 'Something went wrong.')}</div><button class="btn pri" data-act="gretry" data-repo="${esc(g.repo)}" data-target="${esc(g.target)}">Try again</button>`}`;
-    return `<div class="head"><div><h1>${esc(g.title || g.repo)}</h1><p class="sub">From <a href="https://github.com/${esc(g.repo)}" target="_blank" rel="noopener">github.com/${esc(g.repo)}</a> · ${esc(fmtWhen(g.finished_at || g.created_at))}${g.target ? ' · prompt for ' + esc(g.target) : ''}</p></div>
-    <div class="row">${back}<button class="btn" data-act="gdl">Download GAME_SPEC.md</button></div></div>
+    const back = '<button class="btn" data-act="gback">‹ All games</button>', src = `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(host(g.url))}</a>`;
+    if (g.status !== 'done') return `<div class="head"><div><h1>${esc(host(g.url))}</h1><p class="sub">${g.status === 'working' ? `Claude is reading ${src} and searching the web for the rest. This usually takes 2 to 5 minutes; this page updates by itself.` : 'This one didn\'t work.'}</p></div><div class="row">${back}</div></div>
+    ${g.status === 'working' ? '<div class="shim"></div><div class="shim"></div>' : `<div class="warn">${esc(g.error || 'Something went wrong.')}</div><button class="btn pri" data-act="gretry" data-url="${esc(g.url)}" data-note="${esc(g.note)}">Try again</button>`}`;
+    return `<div class="head"><div><h1>${esc(g.title || host(g.url))}</h1><p class="sub">From ${src} · ${esc(fmtWhen(g.finished_at || g.created_at))}</p></div>
+    <div class="row">${back}<button class="btn" data-act="gcopy" data-w="report">Copy breakdown</button><button class="btn" data-act="gdl">Download .md</button></div></div>
     ${g.error ? `<div class="warn">${esc(g.error)}</div>` : ''}
+    <section class="panel gsec gmd">${md(g.report.replace(/^#{1,3}\s*(\d+\.\s*)?Build Prompt[\s\S]*$/im, ''))}</section>
     ${g.prompt ? `<section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Build prompt</h2><button class="btn pri" data-act="gcopy" data-w="prompt">Copy prompt</button></div>
-    <p class="note" style="margin-top:4px">Paste this into your AI tool to build the game.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}
-    <section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Full game spec</h2><button class="btn" data-act="gcopy" data-w="spec">Copy spec</button></div><pre class="gpre">${esc(g.spec)}</pre></section>`;
+    <p class="note" style="margin-top:4px">A prompt for building your own original game in the same genre, with similar mechanics. Paste it into your AI tool.</p><pre class="gpre">${esc(g.prompt)}</pre></section>` : ''}`;
   }
   const list = await api('GET', '/api/games');
   const blocked = !aiOn() ? 'AI is turned off for this workspace. Turn it on in Settings to use Games.' : !ME.ai.claude ? 'Games needs Claude: add ANTHROPIC_API_KEY in the server\'s environment on Render.' : '';
-  return `<div class="head"><div><h1>Games</h1><p class="sub">Paste a game's GitHub repo. Claude reads the code and writes a full game spec (mechanics, controls, levels, screens, tech) plus a build prompt you can paste into an AI tool.</p></div></div>
+  return `<div class="head"><div><h1>Games</h1><p class="sub">Paste a link to any game: Steam, itch.io, Google Play, the App Store, Epic or its own site. Claude reads it, searches the web, and tells you the genre, core loop, mechanics, art style, price, the studio and the indie story behind it, and how it was received.</p></div></div>
   <form id="gamef" class="panel tint gsec">
-  <div class="g2"><div><label class="f" for="grepo" style="margin-top:0">GitHub repo</label><input type="text" id="grepo" placeholder="owner/repo or https://github.com/owner/repo" maxlength="300" style="width:100%" required></div>
-  <div><label class="f" for="gtarget" style="margin-top:0">Prompt for (optional)</label><input type="text" id="gtarget" placeholder="Any AI tool, e.g. Claude Code" maxlength="60" style="width:100%"></div></div>
-  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit"${blocked ? ' disabled' : ''}>Write the game spec</button></div>
-  <p class="note">${blocked ? esc(blocked) : 'For your own games, or original games in a genre. Public repos work as they are; for private ones, add a GITHUB_TOKEN on the server.'}</p></form>
-  ${list.length ? `<div class="conn">${list.map(g => `<div class="cc"><div class="h">🎮 ${esc(g.title || g.repo)} <span class="pill ${GS[g.status][0]}">${GS[g.status][1]}</span></div>
-    <p>${esc(g.repo)} · ${esc(ago(g.created_at))}${g.target ? ' · for ' + esc(g.target) : ''}</p>${g.status === 'failed' && g.error ? `<p style="color:var(--redink)">${esc(g.error)}</p>` : ''}
-    <div class="row">${g.status === 'failed' ? `<button class="btn sm pri" data-act="gretry" data-repo="${esc(g.repo)}" data-target="${esc(g.target)}">Try again</button>` : `<button class="btn sm${g.status === 'done' ? ' pri' : ''}" data-act="gopen" data-id="${esc(g.id)}">${g.status === 'done' ? 'Open' : 'View progress'}</button>`}<button class="btn sm" data-act="gdel" data-id="${esc(g.id)}">Delete</button></div></div>`).join('')}</div>`
-    : '<div class="empty">No game specs yet. Paste a repo above to write the first one.</div>'}`;
+  <div class="g2"><div><label class="f" for="gurl" style="margin-top:0">Game link</label><input type="text" id="gurl" placeholder="https://store.steampowered.com/app/…" maxlength="500" style="width:100%" required></div>
+  <div><label class="f" for="gnote" style="margin-top:0">Anything you want to know most? (optional)</label><input type="text" id="gnote" placeholder="e.g. how it makes money, how they launched it" maxlength="300" style="width:100%"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit"${blocked ? ' disabled' : ''}>Break down this game</button></div>
+  ${blocked ? `<p class="note">${esc(blocked)}</p>` : ''}</form>
+  ${list.length ? `<div class="conn">${list.map(g => `<div class="cc"><div class="h">🎮 ${esc(g.title || host(g.url))} <span class="pill ${GS[g.status][0]}">${GS[g.status][1]}</span></div>
+    <p>${esc(host(g.url))} · ${esc(ago(g.created_at))}</p>${g.status === 'failed' && g.error ? `<p style="color:var(--redink)">${esc(g.error)}</p>` : ''}
+    <div class="row">${g.status === 'failed' ? `<button class="btn sm pri" data-act="gretry" data-url="${esc(g.url)}" data-note="${esc(g.note)}">Try again</button>` : `<button class="btn sm${g.status === 'done' ? ' pri' : ''}" data-act="gopen" data-id="${esc(g.id)}">${g.status === 'done' ? 'Open' : 'View progress'}</button>`}<button class="btn sm" data-act="gdel" data-id="${esc(g.id)}">Delete</button></div></div>`).join('')}</div>`
+    : '<div class="empty">No games yet. Paste a game\'s link above.</div>'}`;
+}
+/** Small, safe Markdown renderer for breakdowns: headings, tables, lists, quotes, code, bold, italics, links. Everything is escaped first. */
+function md(src) {
+  const inl = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, a, h) => `<a href="${h}" target="_blank" rel="noopener">${a}</a>`)
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, p, h) => `${p}<a href="${h}" target="_blank" rel="noopener">${h}</a>`);
+  const L = src.replace(/\r/g, '').split('\n'), out = [];
+  for (let i = 0; i < L.length;) {
+    const l = L[i];
+    if (/^```/.test(l)) { const c = []; i++; while (i < L.length && !/^```/.test(L[i])) c.push(L[i++]); i++; out.push(`<pre class="gpre">${esc(c.join('\n'))}</pre>`); continue; }
+    const h = /^(#{1,4})\s+(.*)$/.exec(l); if (h) { const n = Math.min(h[1].length + 1, 4); out.push(`<h${n}>${inl(h[2])}</h${n}>`); i++; continue; }
+    if (/^\s*\|/.test(l)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]); const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map(cells).filter(r => r.some(Boolean));
+      out.push(`<table class="gtab">${body.map(r => `<tr>${r.map((x, k) => k === 0 && r.length === 2 ? `<th>${inl(x)}</th>` : `<td>${inl(x)}</td>`).join('')}</tr>`).join('')}</table>`); continue; }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) { const ol = /^\s*\d+\./.test(l), it = []; while (i < L.length && /^\s*([-*]|\d+\.)\s+/.test(L[i])) it.push(L[i++].replace(/^\s*([-*]|\d+\.)\s+(\[[ x]\]\s*)?/, '')); out.push(`<${ol ? 'ol' : 'ul'}>${it.map(x => `<li>${inl(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`); continue; }
+    if (/^>\s?/.test(l)) { const q = []; while (i < L.length && /^>\s?/.test(L[i])) q.push(L[i++].replace(/^>\s?/, '')); out.push(`<blockquote>${inl(q.join(' '))}</blockquote>`); continue; }
+    if (!l.trim()) { i++; continue; }
+    const p = []; while (i < L.length && L[i].trim() && !/^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/.test(L[i])) p.push(L[i++]); out.push(`<p>${inl(p.join(' '))}</p>`);
+  }
+  return out.join('');
 }
 
 /* ---------- Settings ---------- */
@@ -849,10 +871,10 @@ const handlers = {
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   gopen(el) { ui.game = el.dataset.id; render(); window.scrollTo(0, 0); },
   gback() { ui.game = null; render(); },
-  async gdel(el) { if (!confirm('Delete this game spec?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Game spec deleted'); },
-  async gretry(el) { const r = await api('POST', '/api/games', { repo: el.dataset.repo, target: el.dataset.target || '' }); ui.game = r.id; await render(); toast('Writing the spec again…'); },
-  async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Spec copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
-  gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.spec], { type: 'text/markdown' })); a.download = 'GAME_SPEC.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+  async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
+  async gretry(el) { const r = await api('POST', '/api/games', { url: el.dataset.url, note: el.dataset.note || '' }); ui.game = r.id; await render(); toast('Analyzing the game again…'); },
+  async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },
+  gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
 };
 document.addEventListener('click', async e => {
@@ -905,8 +927,8 @@ document.addEventListener('submit', async e => {
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
     } else if (f.id === 'gamef') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
-      try { const r = await api('POST', '/api/games', { repo: $('#grepo').value, target: $('#gtarget').value }); ui.game = r.id; await render(); toast('Writing the spec for ' + r.repo + '…'); }
-      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Write the game spec'; } }
+      try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); ui.game = r.id; await render(); toast('Analyzing ' + host(r.url) + '…'); }
+      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Break down this game'; } }
     } else if (f.id === 'keyf') {
       const r = await api('POST', '/api/keys', { name: $('#keyn').value }); ui.newKey = r.key; await render(); toast('Key created. Copy it now.');
     } else if (f.id === 'pwf') {

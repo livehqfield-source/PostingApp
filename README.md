@@ -19,15 +19,15 @@ Plan, approve and publish social posts for every brand you manage, at one flat p
 
 ## Games
 
-The **Games** page in the sidebar turns a game's GitHub repo into a full game spec.
+The **Games** page in the sidebar breaks down any game from its link.
 
-1. Paste the repo (`owner/repo` or a github.com link), and optionally the AI tool the prompt is for.
-2. LiveHQ reads the code from GitHub, and Claude writes `GAME_SPEC.md`: concept, core loop, controls, mechanics with the real numbers from the code, entities, scoring, levels, screens, art and audio, tech stack and file structure.
-3. It ends with a **build prompt** to paste into an AI tool. Copy it, copy the whole spec, or download `GAME_SPEC.md`.
+1. Paste a link to the game: Steam, itch.io, Google Play, the App Store, Epic, or the game's own site. Optionally say what you want to know most.
+2. Claude reads the page, searches the web for the rest, and writes a breakdown: quick facts (developer, publisher, release, platforms, price, engine, reviews), genre and comparable games, core loop, mechanics, progression, controls, art and audio, setting, business model, the indie profile (studio size, funding, launch path, community), reception, why it works, and its sources.
+3. It ends with a **build prompt** for an original game in the same genre with similar mechanics. Copy the prompt or the breakdown, or download it as Markdown.
 
-It takes 2 to 5 minutes and runs in the background. It needs `ANTHROPIC_API_KEY` and AI turned on in Settings. Public repos need nothing else; for private repos, add a `GITHUB_TOKEN` (a fine-grained token with read access to Contents). The code is in `src/games.ts`.
+It takes 2 to 5 minutes and runs in the background. It needs `ANTHROPIC_API_KEY` and AI turned on in Settings. The code is in `src/games.ts`.
 
-The same workflow is a Claude Code plugin in `plugins/games` (`/plugin marketplace add ./plugins/games`, then `/plugin install games@livehq-games`).
+A Claude Code plugin that writes a spec from a game's source code is in `plugins/games` (`/plugin marketplace add ./plugins/games`, then `/plugin install games@livehq-games`).
 
 ## Platforms
 

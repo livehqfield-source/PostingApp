@@ -21,9 +21,6 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-      # Games page: only needed to read private GitHub repos
-      - key: GITHUB_TOKEN
-        sync: false
       # YouTube: from your Google Cloud project's OAuth client (optional)
       - key: GOOGLE_CLIENT_ID
         sync: false
