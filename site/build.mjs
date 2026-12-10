@@ -353,15 +353,14 @@ ${netChips}
         <ul>${ticks(["Custom design in your brand", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Domain, hosting and email help"])}</ul>
         <div class="ctas"><a class="btn acc" href="/contact?service=Website%20design">Get a website quote ${ARROW}</a><a class="btn" href="/services#websites">More about websites</a></div>
       </div>
-      <div class="browser" aria-label="Example of a website we build">
-        <div class="bb"><i></i><i></i><i></i><span>yourbusiness.co.za</span></div>
-        <div class="bs">
-          <div class="bnav"><b></b><span></span><span></span><span></span><em></em></div>
-          <div class="bhero"><div><b></b><b class="s"></b><span></span><em></em></div><div class="bimg"></div></div>
-          <div class="bcards"><i></i><i></i><i></i></div>
-        </div>
-        <div class="phone"><div class="pn"></div><div class="pimg"></div><b></b><b class="s"></b><em>Book now</em><span class="wa">WhatsApp us</span></div>
-      </div>
+      <figure class="work">
+        <a class="browser" href="/work/cafe/" aria-label="Open our example café website">
+          <div class="bb"><i></i><i></i><i></i><span>A café website</span></div>
+          <img class="shot" src="/img/work/cafe-desktop.webp" width="1200" height="750" alt="Our example café website on a laptop" loading="lazy">
+          <img class="phone-shot" src="/img/work/cafe-phone.webp" width="360" height="720" alt="The same café website on a phone" loading="lazy">
+        </a>
+        <figcaption>An example design we made to show our work, not a real client. <a href="/work/cafe/">See it live</a></figcaption>
+      </figure>
     </div>
   </div>
 </section>

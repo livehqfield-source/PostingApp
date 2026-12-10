@@ -4,3 +4,6 @@ data/
 *.zip
 startup-error.log
 hosting-test/started.log
+
+public/work/*/.taste-skill/
+public/work/*/shots/

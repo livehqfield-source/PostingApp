@@ -977,6 +977,8 @@ for (const page of ["services", "how-we-work", "client-portal", "packages", "faq
 }
 // Privacy and terms keep working at .html too: TikTok, Google and Meta have those addresses on file.
 for (const page of ["privacy", "terms"]) app.get(`/${page}`, serveStatic({ path: `./public/${page}.html` }));
+// Example designs (public/work/<name>/): their files are relative, so the address needs its closing slash
+app.get("/work/:name{[a-z0-9-]+}", (c) => c.redirect(`/work/${c.req.param("name")}/`, 301));
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 404));
 
