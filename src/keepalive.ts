@@ -8,7 +8,7 @@ const DEFAULT_MINUTES = process.env.PASSENGER_APP_ENV ? 4 : 10;
 const EVERY_MS = Number(process.env.KEEP_ALIVE_MINUTES ?? DEFAULT_MINUTES) * 60_000;
 
 export function keepAliveUrl(): string | null {
-  const base = process.env.KEEP_ALIVE_URL ?? process.env.RENDER_EXTERNAL_URL ?? process.env.PUBLIC_URL;
+  const base = process.env.KEEP_ALIVE_URL ?? process.env.RENDER_EXTERNAL_URL ?? process.env.PUBLIC_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : undefined);
   if (!base || process.env.KEEP_ALIVE === "off") return null;
   const url = base.replace(/\/$/, "");
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url)) return null; // nothing to keep awake locally

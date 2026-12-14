@@ -28,7 +28,7 @@ type User = { id: string; workspace_id: string; email: string; name: string };
 type Env = { Variables: { user: User; viaKey?: boolean } };
 export const app = new Hono<Env>();
 const PROD = process.env.NODE_ENV === "production";
-const BASE_URL = (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? "").replace(/\/$/, "");
+const BASE_URL = (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "")).replace(/\/$/, "");
 const SESSION_DAYS = 30;
 const COLORS = ["#b5651d", "#1d4ed8", "#0f766e", "#c2410c", "#be185d", "#4d7c0f", "#334155"];
 
