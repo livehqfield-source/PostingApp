@@ -133,7 +133,7 @@ export function draftEmail(p: Pick<ProspectRow, "name" | "kind" | "town" | "area
         ...close].join("\n"),
     };
   }
-  const fx = fixes(rating, true).slice(0, 3);
+  const fx = fixes(rating, true).slice(0, 3).map((f) => f.trim().replace(/[.!]?$/, "."));
   return {
     subject: `${p.name}: your online presence scored ${rating.overall}/5`,
     body: [`Hi ${p.name} team,`, "",

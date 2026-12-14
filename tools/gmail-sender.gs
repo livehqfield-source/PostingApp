@@ -1,10 +1,11 @@
-// HQ Live: sends the website's "free page check" emails to clients from your own Gmail.
+// HQ Live: sends emails from your own Gmail: the website's "free page check" emails, and the emails you approve in Leads > Find clients.
 // Set up once:
 // 1. Go to script.google.com > New project, delete what's there and paste this file.
 // 2. Change KEY below to a long password only you know (letters and numbers, no spaces).
 // 3. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone. Deploy, then allow access.
 // 4. Copy the Web app URL (ends in /exec).
-// 5. In Render > Environment add GMAIL_SCRIPT_URL = that URL and GMAIL_SCRIPT_KEY = the same password as KEY.
+// 5. In Cloudflare > Workers & Pages > hqlive > Settings > Variables and Secrets, add two secrets:
+//    GMAIL_SCRIPT_URL = that URL and GMAIL_SCRIPT_KEY = the same password as KEY.
 const KEY = 'CHANGE-THIS-TO-YOUR-OWN-PASSWORD';
 
 function doPost(e) {
