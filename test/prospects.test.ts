@@ -94,3 +94,11 @@ test("all kinds: one search, each place gets its own kind", async () => {
   const kinds = (await call("GET", "/api/prospects")).json.prospects.map((p: any) => p.kind);
   assert.ok(kinds.every((k: string) => k === "hair salons"));
 });
+
+test("a website the check couldn't read: no score and no claims about it", () => {
+  const d = draftEmail({ name: "Soma", kind: "beauty", town: "Cape Town", area: "Sea Point, Cape Town" }, null, "https://hq.example", true);
+  assert.match(d.body, /beauty salons in Sea Point, Cape Town\./);
+  assert.doesNotMatch(d.body, /scored|isn't loading|couldn't find a website/);
+  assert.match(d.body, /monthly posting service/);
+  assert.match(d.body, /no thanks/);
+});

@@ -74,12 +74,16 @@ export async function findProspects(workspaceId: string, townName: string, kindI
   if (!data) throw new Error(`Couldn't search OpenStreetMap right now (${last}). Try again in a minute.`);
   const rows: Stmt[] = [];
   let found = 0;
+  // A website shared by two or more places is a chain or franchise.
+  const sites = new Map<string, number>();
+  for (const el of data.elements ?? []) { const d = domainOf(firstOf(el.tags ?? {}, ["website", "contact:website", "url"])); if (d) sites.set(d, (sites.get(d) ?? 0) + 1); }
   for (const el of data.elements ?? []) {
     const t = el.tags ?? {};
     if (!t.name || t.brand || t["brand:wikidata"]) continue; // no name, or a chain
     let website = firstOf(t, ["website", "contact:website", "url"]);
     if (!website && !firstOf(t, ["email", "contact:email"])) continue; // no way to write to them
     const kid = kindOf(t); if (!kid) continue;
+    if (website && ((sites.get(domainOf(website)) ?? 0) > 1 || /\/(stores?|branch(es)?|locations?|outlets?)\//i.test(website))) continue; // a chain
     found++;
     if (website && !/^https?:\/\//i.test(website)) website = "https://" + website;
     if (/facebook\.com|instagram\.com/i.test(website)) website = ""; // a social page, not a website
@@ -103,20 +107,21 @@ function pickEmail(found: string[], website: string) {
 }
 
 /** The email for one business, from its check. Plain text; the owner can edit it before sending. */
-export function draftEmail(p: Pick<ProspectRow, "name" | "kind" | "town" | "area">, rating: Rating | null, siteUrl: string, broken = false) {
-  const kind = KINDS[p.kind]?.[0] ?? "businesses", where = p.area && p.area !== p.town ? `${p.area}, ${p.town}` : p.town;
+export function draftEmail(p: Pick<ProspectRow, "name" | "kind" | "town" | "area">, rating: Rating | null, siteUrl: string, unreadable = false) {
+  const kind = KINDS[p.kind]?.[0] ?? "businesses", where = !p.area ? p.town : p.area.includes(p.town) ? p.area : `${p.area}, ${p.town}`;
   const close = [
     `If you'd like the full report, or to hear how this would work for ${p.name}, just reply to this email.`, "",
     "Kind regards,", "HQ Live", siteUrl, "",
     "This is a once-off email. If you'd rather not hear from us, reply \"no thanks\" and we won't contact you again.",
   ];
-  if (broken) {
+  if (unreadable) { // the check couldn't read the website properly, so the email makes no claims about it
     return {
-      subject: `${p.name}: your website isn't loading`,
+      subject: `${p.name}: more customers from your social pages`,
       body: [`Hi ${p.name} team,`, "",
-        `I came across ${p.name} while looking at ${kind} in ${where}, and tried to open your website, but it didn't load. People who search for you online may think you've closed.`, "",
-        "HQ Live builds simple, fast websites for local businesses, and our monthly posting service keeps your social pages active every week, so customers can always find you.", "",
-        ...close].join("\n"),
+        `I came across ${p.name} while looking at ${kind} in ${where}.`, "",
+        "HQ Live helps local businesses stay visible online. Our monthly posting service plans, writes and posts on your social pages every week, so they stay active and bring in customers while you run the business.", "",
+        `We also do a free check of your website and social pages, with a list of quick fixes. If you'd like yours, or to hear how the posting service would work for ${p.name}, just reply to this email.`, "",
+        ...close.slice(2)].join("\n"),
     };
   }
   if (!rating) {
@@ -133,7 +138,7 @@ export function draftEmail(p: Pick<ProspectRow, "name" | "kind" | "town" | "area
     subject: `${p.name}: your online presence scored ${rating.overall}/5`,
     body: [`Hi ${p.name} team,`, "",
       `I came across ${p.name} while looking at ${kind} in ${where}, and ran our free online presence check on your business. It scored ${rating.overall} out of 5 (${rating.verdict.toLowerCase()}).`, "",
-      "The main things holding it back:", ...fx.map((f, i) => `${i + 1}. ${f}`), "",
+      "What stood out:", ...fx.map((f, i) => `${i + 1}. ${f}`), "",
       "These are quick wins. HQ Live helps local businesses with exactly this: our monthly posting service plans, writes and posts on your social pages every week, so they stay active and bring in customers.", "",
       ...close].join("\n"),
   };
@@ -156,7 +161,10 @@ export async function checkProspects(rate: Rate, n: number, siteUrl: string) {
           new Promise<never>((_, no) => setTimeout(() => no(new Error("the website took too long")), 45_000))]);
         rating = r;
         emails = [...(r.emails ?? []), ...emails];
-        if (r.website && r.website.checks.length === 1 && !r.website.checks[0].ok) error = "The website didn't load.";
+        if (r.website && r.website.checks.length === 1 && !r.website.checks[0].ok) error = "The check couldn't load the website.";
+        // A page with no title, no phone layout and no contact details is almost always one built by scripts
+        // that the check can't read, not a bad website: don't quote its score.
+        else if (r.website && ["Mobile friendly", "Has a page title", "Shows contact details"].every((l) => r.website!.checks.some((c) => c.label === l && !c.ok))) error = "The check couldn't read this website properly.";
       } catch (e) { error = (e as Error).message; }
     }
     const email = pickEmail(emails, p.website);
@@ -164,6 +172,7 @@ export async function checkProspects(rate: Rate, n: number, siteUrl: string) {
     if (!email) status = "no_email";
     else if (rating && rating.overall >= 4.2) status = "strong"; // already doing well: not who we're looking for
     else { status = "ready"; draft = draftEmail(p, error ? null : rating, siteUrl, !!(error && p.website)); }
+    if (error && p.website) rating = null; // its numbers aren't reliable
     await run("UPDATE prospects SET status=?, email=?, overall=?, rating=?, subject=?, body=?, error=?, checked_at=? WHERE id=?",
       status, email, rating?.overall ?? null, rating ? JSON.stringify(rating) : null, draft.subject, draft.body, error, now(), p.id);
   }
