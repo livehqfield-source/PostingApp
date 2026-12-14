@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { compress } from "hono/compress";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
@@ -39,6 +40,9 @@ app.onError((err, c) => {
   return c.json({ error: "Something went wrong on our side." }, 500);
 });
 
+// Send pages, styles, scripts and data compressed (about a fifth of the size); photos and videos are already compressed
+app.use("*", compress());
+
 app.use("*", async (c, next) => {
   await next();
   // Pages are always checked for a newer version, so changes show up straight away.
@@ -47,6 +51,8 @@ app.use("*", async (c, next) => {
   if (c.req.method === "GET" && !c.res.headers.has("Cache-Control") && (type.startsWith("text/html") || (/javascript|text\/css/.test(type) && !c.req.query("v")))) c.header("Cache-Control", "no-cache");
   // Fonts and share pictures never change at the same address: let browsers keep them for a year
   if (/^\/(fonts|og)\//.test(c.req.path) && c.res.status === 200) c.header("Cache-Control", "public, max-age=31536000, immutable");
+  // Photos and icons: let browsers keep them for a week, so a returning visitor doesn't download them again
+  else if (c.req.method === "GET" && c.res.status === 200 && !c.res.headers.has("Cache-Control") && /\.(webp|jpe?g|png|svg|ico|woff2)$/.test(c.req.path)) c.header("Cache-Control", "public, max-age=604800");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
   // The game hub (public/hub/) is shown inside the Game store page, so only it may be framed, and only by this site
