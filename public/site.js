@@ -1,13 +1,18 @@
 // Shared by every page of the website.
 (() => {
   const $ = (s) => document.querySelector(s);
+  // On GitHub Pages the forms talk to the posting app's own server
+  const API = /github\.io$/.test(location.hostname) ? 'https://livehq-j0ak.onrender.com' : '';
+  // When that server can't be reached, point people to WhatsApp instead of showing a technical error
+  const wa = () => { const a = document.querySelector('.wafab'); return a ? a.href : 'mailto:'; };
+  const OFFLINE = 'Our form is offline for a moment. Please WhatsApp us instead and we\'ll reply today.';
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
 
   // Backend Login only shows on devices where the owner has logged in before
   if (/(^|;\s*)lhq_dev=1/.test(document.cookie)) document.querySelectorAll('[data-owner]').forEach((el) => { el.hidden = false; });
 
   // Visitor stats for the backend's Website page: no cookies, nothing personal
-  const hit = (kind) => { try { fetch('/api/hit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, path: location.pathname, referrer: document.referrer, utm: new URLSearchParams(location.search).get('utm_source') || '' }) }).catch(() => {}); } catch { } };
+  const hit = (kind) => { try { fetch(API + '/api/hit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, path: location.pathname, referrer: document.referrer, utm: new URLSearchParams(location.search).get('utm_source') || '' }) }).catch(() => {}); } catch { } };
   hit('view');
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
@@ -43,9 +48,9 @@
       if (!d.website && !d.facebook && !d.instagram && !d.tiktok) { note.className = 'fmsg err'; note.textContent = 'Add your website or at least one social media link.'; return rf.elements.website.focus(); }
       go.disabled = true; go.textContent = 'Checking… (about 20 seconds)'; out.innerHTML = '';
       try {
-        const r = await fetch('/api/rate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        const r = await fetch(API + '/api/rate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || 'We couldn\'t check that. Please try again.');
+        if (!r.ok) throw new Error(j.error || OFFLINE);
         const fixes = [];
         if (j.website) j.website.checks.filter((c) => !c.ok).forEach((c) => fixes.push(c.tip));
         else fixes.push('No website, so people who search for you can\'t find much');
@@ -58,11 +63,11 @@
         out.innerHTML = `<div class="score ${tone(j.overall)}"><b>${esc(j.overall)}<small>/5</small></b><span>${esc(j.verdict)}</span></div>
           <ul class="rrows">${rows.join('')}</ul>
           ${fixes.length ? `<h3>What to fix first</h3><ol class="rfix">${fixes.slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>Looking good! We can still help you grow from here.</p>'}
-          <a class="btn acc" href="/free-page-check?${q}">Get your fixes, free</a>
+          <a class="btn acc" href="free-page-check?${q}">Get your fixes, free</a>
           <p class="small">Social media sites hide some details from automatic checks, so we also look at your pages by hand when you ask for the fixes.</p>`;
         out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
-        note.className = 'fmsg err'; note.textContent = err.message;
+        note.className = 'fmsg err'; note.textContent = err.name === 'TypeError' ? OFFLINE : err.message;
       } finally {
         go.disabled = false; go.textContent = 'Rate my business';
       }
@@ -91,13 +96,15 @@
     if (!/^\S+@\S+\.\S+$/.test(email)) { msg.className = 'fmsg err'; msg.textContent = 'Please check your email address.'; return $('#f-email').focus(); }
     const b = f.querySelector('button[type=submit]'), label = b.textContent; b.disabled = true; b.textContent = 'Sending…';
     try {
-      const r = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+      const r = await fetch(API + '/api/leads', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
         name: d.get('name'), business: d.get('business'), email, phone: d.get('phone'), services: d.getAll('services'), message: d.get('message'), website: d.get('website') }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+      if (!r.ok) throw new Error(j.error || OFFLINE);
       f.innerHTML = '<div class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><h3>Thanks, we\'ve got it!</h3><p>' + (b.dataset.done || 'We\'ll reply within one working day by WhatsApp or email.') + '</p></div>';
     } catch (err) {
-      msg.className = 'fmsg err'; msg.textContent = err.message; b.disabled = false; b.textContent = label;
+      const off = !(err instanceof Error) || err.name === 'TypeError' || err.message === OFFLINE;
+      msg.className = 'fmsg err'; msg.textContent = off ? OFFLINE + ' ' : err.message; b.disabled = false; b.textContent = label;
+      if (off) { const l = document.createElement('a'); l.href = wa(); l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Open WhatsApp'; msg.append(l); }
     }
   });
 })();

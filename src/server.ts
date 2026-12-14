@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { compress } from "hono/compress";
+import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
@@ -126,6 +127,10 @@ app.post("/api/auth/logout", async (c) => {
 // The website's pages call this when they open and when someone taps WhatsApp, email or Facebook.
 const hitsPerIp = new Map<string, { n: number; at: number }>();
 const Hit = z.object({ kind: z.enum(SITE_EVENTS), path: z.string().max(300), referrer: z.string().max(500).default(""), utm: z.string().max(60).default("") });
+// The public website also runs on GitHub Pages; let it send enquiries, ratings and visit stats here
+const PAGES_ORIGIN = "https://livehqfield-source.github.io";
+for (const p of ["/api/hit", "/api/leads", "/api/rate"]) app.use(p, cors({ origin: PAGES_ORIGIN, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
+
 app.post("/api/hit", async (c) => {
   const ua = c.req.header("user-agent") ?? "";
   // Bots and the owner's own devices (the Backend Login cookie) aren't counted

@@ -1,0 +1,36 @@
+# Publishes the public website (not the posting app) to GitHub Pages on every push to main.
+name: Website on GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths: ["public/**", "site/**", "tools/pages.mjs", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the website
+        env:
+          SITE_URL: https://livehqfield-source.github.io/PostingApp
+        run: |
+          node site/build.mjs
+          node tools/pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
