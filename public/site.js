@@ -1,8 +1,8 @@
 // Shared by every page of the website.
 (() => {
   const $ = (s) => document.querySelector(s);
-  // On Cloudflare (or GitHub Pages) the forms talk to the posting app's own server
-  const API = /(github\.io|pages\.dev|workers\.dev)$/.test(location.hostname) ? 'https://livehq-j0ak.onrender.com' : '';
+  // The forms send to /api on the same address: Cloudflare's worker on the website, the app on Render
+  const API = '';
   // When that server can't be reached, point people to WhatsApp instead of showing a technical error
   const wa = () => { const a = document.querySelector('.wafab'); return a ? a.href : 'mailto:'; };
   const OFFLINE = 'Our form is offline for a moment. Please WhatsApp us instead and we\'ll reply today.';

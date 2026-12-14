@@ -1,6 +1,5 @@
 // Rates the website and social links someone puts in an enquiry, for the two enquiry emails:
 // the owner's (every check and what to improve) and the client's (their scores and top fixes).
-import { ratePresence } from "./rate.js";
 
 export type Links = { website?: string; facebook?: string; instagram?: string; tiktok?: string };
 type Check = { label: string; ok: boolean; tip: string };
@@ -29,11 +28,11 @@ export function findLinks(text: string): Links {
 }
 
 /** Rates the links, or returns null when there are none or the check fails. Never throws. */
-export async function rateLinks(name: string, links: Links, ms = 60_000): Promise<{ rating: Rating | null; error?: string }> {
+export async function rateLinks(name: string, links: Links, rate: (input: { name: string } & Links) => Promise<unknown>, ms = 60_000): Promise<{ rating: Rating | null; error?: string }> {
   if (!links.website && !links.facebook && !links.instagram && !links.tiktok) return { rating: null };
   try {
     const rating = await Promise.race([
-      ratePresence({ name, ...links }) as Promise<Rating>,
+      rate({ name, ...links }) as Promise<Rating>,
       new Promise<never>((_, no) => setTimeout(() => no(new Error("the check took too long")), ms)),
     ]);
     return { rating };

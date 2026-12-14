@@ -1,13 +1,22 @@
-// Cloudflare Workers: serves the public website (built into _site/ by `npm run pages`).
-// No script, only the ready-made pages. The posting app itself stays on Render.
+// Cloudflare Workers: HQ Live's public website.
+// The ready-made pages in _site/ (built by `npm run pages`) are served by Cloudflare directly;
+// worker/index.ts only answers /api/leads, /api/rate and /api/hit (the enquiry form, the rating tool
+// and the visit counter). The posting app itself is still the Node server in src/.
 {
   "name": "hqlive",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "./_site",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  }
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Lets an enquiry's rating run as its own request, so a heavy check can't stop the emails
+  "services": [{ "binding": "SELF", "service": "hqlive" }],
+  "observability": { "enabled": true }
 }

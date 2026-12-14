@@ -230,7 +230,7 @@ async function enquiryEmails(ownerId: string, b: z.infer<typeof Lead>, appUrl: s
   try {
     const to = alertsTo(await ownerEmail(ownerId));
     const links = findLinks(`${b.message}\n${b.business}`);
-    const { rating, error } = await rateLinks(b.business || b.name, links);
+    const { rating, error } = await rateLinks(b.business || b.name, links, ratePresence);
     if (rating) await logActivity(ownerId, `Enquiry from ${b.name}: rated ${rating.overall}/5`);
     let clientNote = "";
     try {

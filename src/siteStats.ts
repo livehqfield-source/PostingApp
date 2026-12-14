@@ -2,31 +2,9 @@
 // No cookies and no IP addresses are stored. A visitor is a hash of IP + browser that changes every day,
 // so people are counted once a day but can't be followed from one day to the next.
 import { all, run, get, now } from "./db.js";
-import { sha256 } from "./security.js";
 
-export const SITE_EVENTS = ["view", "whatsapp", "email", "facebook"] as const;
-export type SiteEvent = (typeof SITE_EVENTS)[number];
-
-const BOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|whatsapp\/|embedly|curl|wget|python|node-fetch|axios|monitor|uptime/i;
-export const isBot = (ua: string) => !ua || BOT.test(ua);
-
-export const deviceOf = (ua: string) => (/iPad|Tablet/i.test(ua) ? "Tablet" : /Mobi|Android|iPhone|iPod/i.test(ua) ? "Phone" : "Computer");
-
-/** Where a visit came from: a campaign tag (?utm_source=) wins, then the site that linked here. */
-export function sourceOf(referrer: string, utm: string, ownHost: string): string {
-  const tag = utm.trim().toLowerCase();
-  const named: [RegExp, string][] = [[/facebook|fb\b|^fb$|meta/, "Facebook"], [/instagram|^ig$/, "Instagram"], [/tiktok/, "TikTok"], [/google/, "Google"], [/whatsapp|^wa$/, "WhatsApp"], [/youtube/, "YouTube"], [/linkedin/, "LinkedIn"], [/bing/, "Bing"], [/(^|\.)t\.co$|twitter|^x$/, "X (Twitter)"]];
-  if (tag) return named.find(([r]) => r.test(tag))?.[1] ?? tag.slice(0, 40);
-  let host = "";
-  try { host = new URL(referrer).hostname.replace(/^www\./, ""); } catch { return "Direct"; }
-  if (!host || host === ownHost.replace(/^www\./, "")) return "Direct";
-  return named.find(([r]) => r.test(host))?.[1] ?? host.slice(0, 60);
-}
-
-/** A per-day visitor id: the same person on the same day gives the same id, and nothing links days. */
-export function visitorOf(ip: string, ua: string, day: string) {
-  return sha256(`${process.env.APP_SECRET ?? "livehq"}|${day}|${ip}|${ua}`).slice(0, 16);
-}
+export { SITE_EVENTS, isBot, deviceOf, sourceOf, visitorOf, type SiteEvent } from "./siteEvents.js";
+import { SITE_EVENTS, type SiteEvent } from "./siteEvents.js";
 
 export async function recordHit(h: { kind: SiteEvent; path: string; source: string; device: string; visitor: string }) {
   await run("INSERT INTO site_visits (at, kind, path, source, device, visitor) VALUES (?,?,?,?,?,?)", now(), h.kind, h.path.slice(0, 120), h.source, h.device, h.visitor);

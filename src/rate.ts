@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import vm from "node:vm";
+import { makeRater, type Presence, type RateInput } from "./rateCore.js";
 
 const MAX_BYTES = 2_000_000; // stop reading a page after 2 MB
 const MAX_REDIRECTS = 5;
@@ -68,7 +69,6 @@ async function safeFetch(input: string, init: { signal?: AbortSignal } = {}) {
 }
 
 // The checker runs in its own sandbox whose only way out is safeFetch.
-type Presence = { analyzeBusiness: (input: object, opts: object) => Promise<any> };
 let presence: Presence | null = null;
 function checker(): Presence {
   if (presence) return presence;
@@ -80,34 +80,6 @@ function checker(): Presence {
   return presence;
 }
 
-export type RateInput = { name: string; website?: string; facebook?: string; instagram?: string; tiktok?: string };
-
-const cache = new Map<string, { at: number; result: unknown }>();
-let running = 0;
-
-/** Rates a business's online presence 1–5. Results are kept for an hour. */
-export async function ratePresence(input: RateInput) {
-  let website = (input.website || "").trim();
-  if (website && !/^https?:\/\//i.test(website)) website = "https://" + website;
-  if (website) await assertPublicUrl(website); // a clear message before any work
-  const socials = [input.facebook, input.instagram, input.tiktok].map((s) => (s || "").trim()).filter(Boolean)
-    .map((s) => (/^https?:\/\//i.test(s) ? s : "https://" + s));
-  const key = JSON.stringify([website.toLowerCase(), socials.map((s) => s.toLowerCase()).sort()]);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 3600_000) return hit.result;
-  if (running >= 4) throw new Error("Lots of people are checking right now. Try again in a minute.");
-  running++;
-  try {
-    const r = await checker().analyzeBusiness({ website: website || null, knownSocials: socials, name: input.name }, { pagespeed: false });
-    const result = {
-      name: r.name, overall: r.overall, verdict: r.verdict,
-      website: r.website ? { score: r.website.score, url: r.website.finalUrl || r.website.url, checks: r.website.checks.map((c: any) => ({ label: c.label, ok: c.ok, tip: c.tip })) } : null,
-      socials: r.socials.filter((s: any) => s.core || s.found).map((s: any) => ({ platform: s.platform, label: s.label, found: s.found, score: s.score, verified: !!s.verified, details: s.details })),
-    };
-    cache.set(key, { at: Date.now(), result });
-    if (cache.size > 500) cache.delete(cache.keys().next().value!);
-    return result;
-  } finally {
-    running--;
-  }
-}
+export type { RateInput };
+/** Rates a business's online presence 1-5. Results are kept for an hour. */
+export const ratePresence = makeRater(checker, assertPublicUrl);
