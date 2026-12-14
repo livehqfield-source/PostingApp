@@ -1,4 +1,4 @@
-import { all, get, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type Stmt, type TargetRow } from "./db.js";
+import { all, get, localMedia, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type Stmt, type TargetRow } from "./db.js";
 import { platform } from "./platforms/index.js";
 import { decrypt } from "./security.js";
 
@@ -9,6 +9,7 @@ export async function publishPost(post: PostRow): Promise<string> {
   // Claim the post so two scheduler ticks never publish it twice.
   const claimed = await run("UPDATE posts SET status='publishing', updated_at=? WHERE id=? AND status IN ('scheduled','failed','partial')", now(), post.id);
   if (claimed.changes === 0) return post.status;
+  post = { ...post, media: localMedia(post.media) };
   const platforms: string[] = JSON.parse(post.platforms);
   const done = new Set((await all<TargetRow>("SELECT * FROM post_targets WHERE post_id=? AND status='published'", post.id)).map((t) => t.platform));
   await run("DELETE FROM post_targets WHERE post_id=? AND status!='published'", post.id);
@@ -39,8 +40,16 @@ export async function publishPost(post: PostRow): Promise<string> {
   return final;
 }
 
-export async function publishDue() {
-  const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND source IS NULL AND scheduled_at <= ? ORDER BY scheduled_at LIMIT 20", now());
+/** Publishes what's due, oldest first, at most `limit` posts per run. */
+export async function publishDue(limit = 20) {
+  // A post left half-way (the run was stopped while publishing) is marked failed after 15 minutes, so it
+  // shows in the calendar with Retry; a retry keeps the networks it already reached, so nothing goes out twice.
+  const stuck = await all<PostRow>("SELECT * FROM posts WHERE status='publishing' AND updated_at < ?", new Date(Date.now() - 15 * 60_000).toISOString());
+  for (const p of stuck) {
+    await run("UPDATE posts SET status='failed', updated_at=? WHERE id=? AND status='publishing'", now(), p.id);
+    await logActivity(p.workspace_id, `Publishing "${short(p.text)}" stopped half-way. Open it in the calendar to try again.`);
+  }
+  const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND source IS NULL AND scheduled_at <= ? ORDER BY scheduled_at LIMIT ?", now(), limit);
   for (const p of due) await publishPost(p);
 }
 
@@ -86,9 +95,9 @@ export async function importFromNetwork(a: AccountRow): Promise<{ total: number;
 }
 
 /** Pull likes, reposts and replies for posts published in the last 30 days, and a daily follower count. */
-export async function refreshMetrics() {
+export async function refreshMetrics(only?: AccountRow[]) {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
-  const accounts = await all<AccountRow>("SELECT * FROM accounts WHERE status='ok' AND demo=0 AND secret_enc IS NOT NULL");
+  const accounts = only ?? await all<AccountRow>("SELECT * FROM accounts WHERE status='ok' AND demo=0 AND secret_enc IS NOT NULL");
   const day = now().slice(0, 10);
   for (const a of accounts) {
     const adapter = platform(a.platform)?.adapter;
@@ -109,10 +118,12 @@ export async function refreshMetrics() {
           a.id, since);
         if (!targets.length) continue;
         const m = await adapter.metrics(a.handle, secret, targets.map((t) => t.external_id!));
+        const stmts: Stmt[] = [];
         for (const t of targets) {
           const v = m.get(t.external_id!);
-          if (v) await run("UPDATE post_targets SET likes=?, reposts=?, replies=?, quotes=?, metrics_at=? WHERE id=?", v.likes, v.reposts, v.replies, v.quotes, now(), t.id);
+          if (v) stmts.push(["UPDATE post_targets SET likes=?, reposts=?, replies=?, quotes=?, metrics_at=? WHERE id=?", v.likes, v.reposts, v.replies, v.quotes, now(), t.id]);
         }
+        if (stmts.length) await tx(stmts); // one trip to the database, not one per post
       }
     } catch (e) {
       await run("UPDATE accounts SET last_error=? WHERE id=?", e instanceof Error ? e.message : String(e), a.id);
@@ -144,10 +155,10 @@ export async function refreshChannels(only?: AccountRow[]) {
 
 let busy = false;
 /** One scheduler pass: publish everything that's due. Safe to call often; overlapping calls are skipped. */
-export async function tick() {
+export async function tick(limit = 20) {
   if (busy) return;
   busy = true;
-  try { await publishDue(); } catch (e) { console.error("publish tick failed", e); } finally { busy = false; }
+  try { await publishDue(limit); } catch (e) { console.error("publish tick failed", e); } finally { busy = false; }
 }
 
 let started = false;

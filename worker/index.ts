@@ -10,6 +10,7 @@ import { app } from "../src/app.js";
 import { runtime } from "../src/runtime.js";
 import { makeRater, type Presence } from "../src/rateCore.js";
 import { refreshChannels, refreshMetrics, tick } from "../src/scheduler.js";
+import { nextAccounts } from "../src/db.js";
 import "../src/presence-analyzer.cjs"; // sets globalThis.PRESENCE
 
 interface Env { ASSETS: { fetch: (req: Request) => Promise<Response> }; PUBLISHING?: string }
@@ -57,14 +58,17 @@ export default {
     if (APP_PATHS.test(pathname)) return app.fetch(req, env, ctx as never);
     return env.ASSETS.fetch(req);
   },
-  // Every minute: publish what's due. Every 5 minutes: channels and comments. Every 15: follower numbers.
-  async scheduled(event: { scheduledTime: number }, env: Env, ctx: Ctx) {
+  // Each cron in wrangler.jsonc is its own run, with its own allowance of about 50 outside calls (free plan),
+  // so each run does a small share of the work:
+  //   every minute      publish up to 2 due posts (a backlog goes out 2 a minute)
+  //   every 5 minutes   videos and comments for the next 2 channels
+  //   every 15 minutes  follower counts and likes for the next 2 channels
+  async scheduled(event: { cron: string }, env: Env, ctx: Ctx) {
     assets = env.ASSETS;
     if (!publishingOn(env)) return;
-    const minute = new Date(event.scheduledTime).getUTCMinutes();
-    const jobs: Promise<unknown>[] = [tick()];
-    if (minute % 5 === 2) jobs.push(refreshChannels().catch((e) => console.error("channel refresh failed", e)));
-    if (minute % 15 === 7) jobs.push(refreshMetrics().catch((e) => console.error("metrics refresh failed", e)));
-    ctx.waitUntil(Promise.all(jobs));
+    const job = event.cron === "*/5 * * * *" ? nextAccounts("channels", 2).then((a) => refreshChannels(a))
+      : event.cron === "*/15 * * * *" ? nextAccounts("metrics", 2).then((a) => refreshMetrics(a))
+      : tick(2);
+    ctx.waitUntil(job.catch((e) => console.error(`scheduled job ${event.cron} failed`, e)));
   },
 };

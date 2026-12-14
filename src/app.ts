@@ -5,7 +5,7 @@ import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
-import { all, get, logActivity, newId, now, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
+import { all, get, localMedia, logActivity, newId, now, nextAccounts, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
@@ -386,7 +386,11 @@ app.post("/api/accounts/:id/sync", async (c) => {
 });
 /* Sync every connected channel at once: videos, channel details and comments. */
 app.post("/api/sync-all", async (c) => {
-  const accounts = await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND status='ok' AND demo=0 AND secret_enc IS NOT NULL", ws(c));
+  // On Cloudflare's free plan one request can only make about 50 outside calls, so it syncs 3 channels
+  // per tap (the next 3 each time); the rest also sync by themselves every few minutes.
+  const accounts = runtime.host === "worker"
+    ? (await nextAccounts("sync-all", 3)).filter((a) => a.workspace_id === ws(c))
+    : await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND status='ok' AND demo=0 AND secret_enc IS NOT NULL", ws(c));
   let channels = 0, scheduled = 0, published = 0;
   const errors: string[] = [];
   for (const a of accounts) {
@@ -644,9 +648,9 @@ app.get("/api/brands/:id/tiktok", async (c) => {
 const STATUSES = ["draft", "approval", "changes", "scheduled"] as const;
 interface Media { image?: { id: string; url: string; mime: string }; clip?: { id: string; url: string; mime: string; size: number }; youtube?: { videoId?: string; title?: string; uploadUrl?: string; size?: number; thumbnail?: string }; remote?: { id: string; title?: string; thumbnail?: string | null; url?: string }; tiktok?: TtSettings }
 const mediaOf = (p: PostRow): Media => { try { return p.media ? JSON.parse(p.media) : {}; } catch { return {}; } };
-async function postJson(p: PostRow) {
-  const targets = await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
-  const media = mediaOf(p);
+async function postJson(p: PostRow, known?: TargetRow[]) {
+  const targets = known ?? await all<TargetRow>("SELECT platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id=?", p.id);
+  const media = mediaOf({ ...p, media: localMedia(p.media) });
   const yt = media.youtube ? { videoId: media.youtube.videoId ?? null, title: media.youtube.title ?? "", uploading: !!media.youtube.uploadUrl && !media.youtube.videoId, ...(media.youtube.thumbnail ? { thumbnail: media.youtube.thumbnail } : {}) } : null;
   return { id: p.id, brandId: p.brand_id, text: p.text, platforms: JSON.parse(p.platforms), scheduledAt: p.scheduled_at, status: p.status, note: p.note, demo: !!p.demo, publishedAt: p.published_at, targets, youtube: yt, image: media.image ? { url: media.image.url } : null, clip: media.clip ? { url: media.clip.url, size: media.clip.size } : null, remote: media.remote ?? null, source: p.source ?? null, tiktok: media.tiktok ?? null };
 }
@@ -685,7 +689,11 @@ app.get("/api/posts", async (c) => {
   const from = c.req.query("from") ?? new Date(0).toISOString(), to = c.req.query("to") ?? "9999";
   const brand = c.req.query("brand");
   const rows = await all<PostRow>(`SELECT * FROM posts WHERE workspace_id=? AND scheduled_at >= ? AND scheduled_at < ? ${brand ? "AND brand_id=?" : ""} ORDER BY scheduled_at`, ...(brand ? [ws(c), from, to, brand] : [ws(c), from, to]));
-  return c.json(await Promise.all(rows.map(postJson)));
+  // Every post's results in one query (Cloudflare's free plan allows about 50 database calls per request)
+  const all_t = rows.length ? await all<TargetRow & { post_id: string }>(`SELECT post_id, platform, status, url, error, likes, reposts, replies, quotes FROM post_targets WHERE post_id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.id)) : [];
+  const byPost = new Map<string, TargetRow[]>();
+  for (const { post_id, ...t } of all_t) { if (!byPost.has(post_id)) byPost.set(post_id, []); byPost.get(post_id)!.push(t as TargetRow); }
+  return c.json(await Promise.all(rows.map((r) => postJson(r, byPost.get(r.id) ?? []))));
 });
 app.post("/api/posts", async (c) => {
   const b = PostBody.parse(await c.req.json());

@@ -114,6 +114,25 @@ export function ready(): Promise<void> {
 }
 
 export const now = () => new Date().toISOString();
+
+/** Photos and videos are saved with the address the app had when they were uploaded (e.g. the old
+ *  onrender.com one). This points them at the app's current address (PUBLIC_URL), so Facebook, Instagram
+ *  and TikTok can still fetch them after a move. */
+export function localMedia(media: string | null): string | null {
+  const base = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
+  return media && base ? media.replace(/https?:\/\/[^"\/]+\/m\//g, base + "/m/") : media;
+}
+
+/** The next `n` accounts in turn, for jobs that do a few accounts per run (Cloudflare's free plan allows
+ *  about 50 outside calls per run). Keeps its place in the meta table. */
+export async function nextAccounts(job: string, n: number): Promise<AccountRow[]> {
+  const list = await all<AccountRow>("SELECT * FROM accounts WHERE status='ok' AND demo=0 AND secret_enc IS NOT NULL ORDER BY id");
+  if (list.length <= n) return list;
+  const key = "cursor:" + job;
+  const at = Number((await get<{ value: string }>("SELECT value FROM meta WHERE key=?", key))?.value ?? 0) % list.length;
+  await run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, String((at + n) % list.length));
+  return [...list, ...list].slice(at, at + n);
+}
 export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
 
 type Param = string | number | null | Uint8Array;

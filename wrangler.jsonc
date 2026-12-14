@@ -11,7 +11,9 @@
   // Keep the variables set in the Cloudflare dashboard when a new version is deployed
   "keep_vars": true,
   // PUBLISHING: "on" lets the every-minute job publish scheduled posts; "paused" stops it (the app still works)
-  "vars": { "NODE_ENV": "production", "PUBLISHING": "on" },
+  // PUBLIC_URL: the app's address, for links in emails and for the photo and video addresses Facebook,
+  // Instagram and TikTok fetch (older uploads still carry the onrender.com address; see localMedia in db.ts)
+  "vars": { "NODE_ENV": "production", "PUBLISHING": "on", "PUBLIC_URL": "https://hqlive.hq-live-639.workers.dev" },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
@@ -19,7 +21,7 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/app", "/app/*", "/app.js", "/app.html", "/login", "/login.html", "/review/*", "/m/*"]
   },
-  // Every minute: publish scheduled posts (and refresh channels and numbers every 5 and 15 minutes)
-  "triggers": { "crons": ["* * * * *"] },
+  // Every minute: publish scheduled posts. Every 5 and 15 minutes: refresh channels, then numbers (worker/index.ts)
+  "triggers": { "crons": ["* * * * *", "*/5 * * * *", "*/15 * * * *"] },
   "observability": { "enabled": true }
 }
