@@ -57,8 +57,9 @@ export async function findProspects(workspaceId: string, townName: string, kindI
   for (const url of OVERPASS) {
     try {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "HQ Live lead finder" }, body: "data=" + encodeURIComponent(q), signal: AbortSignal.timeout(30_000) });
-      if (res.ok) { data = await res.json(); break; }
-      last = `OpenStreetMap answered ${res.status}`;
+      const text = await res.text();
+      try { if (res.ok) { data = JSON.parse(text); break; } } catch { /* an error page */ }
+      last = `${new URL(url).hostname} answered ${res.status}: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}`;
     } catch (e) { last = (e as Error).message; }
   }
   if (!data) throw new Error(`Couldn't search OpenStreetMap right now (${last}). Try again in a minute.`);
