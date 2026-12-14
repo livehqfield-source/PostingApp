@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --import tsx test/*.test.ts",
     "site": "node site/build.mjs",
-    "pages": "node site/build.mjs && node tools/pages.mjs"
+    "pages": "SITE_URL=${SITE_URL:-https://hqlive.hq-live-639.workers.dev} node site/build.mjs && SITE_URL=${SITE_URL:-https://hqlive.hq-live-639.workers.dev} node tools/pages.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

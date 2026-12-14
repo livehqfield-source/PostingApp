@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFi
 import { join, relative } from "node:path";
 
 const BASE = (process.env.PAGES_BASE ?? "").replace(/\/$/, "");
-const SITE = (process.env.SITE_URL ?? "https://hqlive.pages.dev").replace(/\/$/, "");
+const SITE = (process.env.SITE_URL ?? "https://hqlive.hq-live-639.workers.dev").replace(/\/$/, "");
 const APP = (process.env.APP_URL ?? "https://livehq-j0ak.onrender.com").replace(/\/$/, "");
 const OUT = "_site";
 // The posting app's own files: they need its server, so they stay off GitHub Pages
@@ -35,5 +35,4 @@ for (const p of walk(OUT)) {
 }
 writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.sort().map((p) => `  <url><loc>${SITE}/${p}</loc></url>`).join("\n")}\n</urlset>\n`);
-writeFileSync(join(OUT, ".nojekyll"), "");
 console.log(`Static site in ${OUT}/: ${pages.length} pages, base ${BASE}, app ${APP}`);
