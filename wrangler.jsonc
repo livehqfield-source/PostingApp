@@ -11,7 +11,7 @@
   // Keep the variables set in the Cloudflare dashboard when a new version is deployed
   "keep_vars": true,
   // PUBLISHING: "on" lets the every-minute job publish scheduled posts; "paused" stops it (the app still works)
-  "vars": { "NODE_ENV": "production", "PUBLISHING": "paused" },
+  "vars": { "NODE_ENV": "production", "PUBLISHING": "on" },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
