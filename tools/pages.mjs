@@ -1,7 +1,8 @@
-// Builds the public website for GitHub Pages into _site/.
-// GitHub Pages serves the site under /PostingApp/, so every link that starts at the site root
-// ("/services", "/img/...") gets that prefix. Links to the posting app itself (/app, /login, /review)
-// point to the app's own server instead, since GitHub Pages can only show ready-made pages.
+// Builds the public website for a static host into _site/.
+// Cloudflare Pages: PAGES_BASE="" (the site sits at the root of its address).
+// GitHub Pages serves it under /PostingApp/, so there every link that starts at the site root
+// ("/services", "/img/...") gets that prefix (the default). Links to the posting app itself (/app, /login, /review)
+// point to the app's own server instead, since a static host can only show ready-made pages.
 // Run after `npm run site`:  node tools/pages.mjs
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -35,4 +36,4 @@ for (const p of walk(OUT)) {
 writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.sort().map((p) => `  <url><loc>${SITE}/${p}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(OUT, ".nojekyll"), "");
-console.log(`GitHub Pages site in ${OUT}/: ${pages.length} pages, base ${BASE}, app ${APP}`);
+console.log(`Static site in ${OUT}/: ${pages.length} pages, base ${BASE}, app ${APP}`);

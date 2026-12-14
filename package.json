@@ -11,7 +11,8 @@
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test --import tsx test/*.test.ts",
-    "site": "node site/build.mjs"
+    "site": "node site/build.mjs",
+    "pages": "node site/build.mjs && node tools/pages.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

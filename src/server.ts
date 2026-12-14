@@ -127,9 +127,9 @@ app.post("/api/auth/logout", async (c) => {
 // The website's pages call this when they open and when someone taps WhatsApp, email or Facebook.
 const hitsPerIp = new Map<string, { n: number; at: number }>();
 const Hit = z.object({ kind: z.enum(SITE_EVENTS), path: z.string().max(300), referrer: z.string().max(500).default(""), utm: z.string().max(60).default("") });
-// The public website also runs on GitHub Pages; let it send enquiries, ratings and visit stats here
-const PAGES_ORIGIN = "https://livehqfield-source.github.io";
-for (const p of ["/api/hit", "/api/leads", "/api/rate"]) app.use(p, cors({ origin: PAGES_ORIGIN, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
+// The public website also runs on Cloudflare Pages (*.pages.dev); let it send enquiries, ratings and visit stats here
+const pagesOrigin = (o: string) => (/^https:\/\/([a-z0-9-]+\.)*[a-z0-9-]+\.pages\.dev$/.test(o) || o === "https://livehqfield-source.github.io" ? o : null);
+for (const p of ["/api/hit", "/api/leads", "/api/rate"]) app.use(p, cors({ origin: pagesOrigin, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
 
 app.post("/api/hit", async (c) => {
   const ua = c.req.header("user-agent") ?? "";
