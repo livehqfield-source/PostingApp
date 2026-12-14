@@ -1,0 +1,11 @@
+// Cloudflare Workers: serves the public website (built into _site/ by `npm run pages`).
+// No script, only the ready-made pages. The posting app itself stays on Render.
+{
+  "name": "hqlive",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

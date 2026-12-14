@@ -128,7 +128,7 @@ app.post("/api/auth/logout", async (c) => {
 const hitsPerIp = new Map<string, { n: number; at: number }>();
 const Hit = z.object({ kind: z.enum(SITE_EVENTS), path: z.string().max(300), referrer: z.string().max(500).default(""), utm: z.string().max(60).default("") });
 // The public website also runs on Cloudflare Pages (*.pages.dev); let it send enquiries, ratings and visit stats here
-const pagesOrigin = (o: string) => (/^https:\/\/([a-z0-9-]+\.)*[a-z0-9-]+\.pages\.dev$/.test(o) || o === "https://livehqfield-source.github.io" ? o : null);
+const pagesOrigin = (o: string) => (/^https:\/\/([a-z0-9-]+\.)*[a-z0-9-]+\.(pages|workers)\.dev$/.test(o) || o === "https://livehqfield-source.github.io" ? o : null);
 for (const p of ["/api/hit", "/api/leads", "/api/rate"]) app.use(p, cors({ origin: pagesOrigin, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
 
 app.post("/api/hit", async (c) => {
