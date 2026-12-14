@@ -46,8 +46,12 @@ export async function publishDue(limit = 20) {
   // shows in the calendar with Retry; a retry keeps the networks it already reached, so nothing goes out twice.
   const stuck = await all<PostRow>("SELECT * FROM posts WHERE status='publishing' AND updated_at < ?", new Date(Date.now() - 15 * 60_000).toISOString());
   for (const p of stuck) {
-    await run("UPDATE posts SET status='failed', updated_at=? WHERE id=? AND status='publishing'", now(), p.id);
-    await logActivity(p.workspace_id, `Publishing "${short(p.text)}" stopped half-way. Open it in the calendar to try again.`);
+    // The run may have reached every network before it stopped; then the post did go out.
+    const reached = new Set((await all<TargetRow>("SELECT * FROM post_targets WHERE post_id=? AND status='published'", p.id)).map((t) => t.platform));
+    const wanted: string[] = JSON.parse(p.platforms);
+    const final = wanted.every((w) => reached.has(w)) ? "published" : reached.size ? "partial" : "failed";
+    await run("UPDATE posts SET status=?, published_at=CASE WHEN ?='failed' THEN published_at ELSE COALESCE(published_at, ?) END, updated_at=? WHERE id=? AND status='publishing'", final, final, p.updated_at, now(), p.id);
+    if (final !== "published") await logActivity(p.workspace_id, `Publishing "${short(p.text)}" stopped half-way. Open it in the calendar to try again.`);
   }
   const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND source IS NULL AND scheduled_at <= ? ORDER BY scheduled_at LIMIT ?", now(), limit);
   for (const p of due) await publishPost(p);
