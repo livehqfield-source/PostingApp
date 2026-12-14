@@ -9,6 +9,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  // Keep the variables set in the Cloudflare dashboard when a new version is deployed
+  "keep_vars": true,
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
