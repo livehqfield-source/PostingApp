@@ -1,7 +1,6 @@
-// Cloudflare Workers: HQ Live's public website.
-// The ready-made pages in _site/ (built by `npm run pages`) are served by Cloudflare directly;
-// worker/index.ts only answers /api/leads, /api/rate and /api/hit (the enquiry form, the rating tool
-// and the visit counter). The posting app itself is still the Node server in src/.
+// Cloudflare Workers (free plan): HQ Live's website and the LiveHQ posting app.
+// The ready-made pages in _site/ (built by `npm run pages`) are served by Cloudflare directly; the paths in
+// run_worker_first go to worker/index.ts, which runs the same app as Render (src/app.ts).
 {
   "name": "hqlive",
   "main": "worker/index.ts",
@@ -11,14 +10,16 @@
   "preview_urls": false,
   // Keep the variables set in the Cloudflare dashboard when a new version is deployed
   "keep_vars": true,
+  // PUBLISHING: "on" lets the every-minute job publish scheduled posts; "paused" stops it (the app still works)
+  "vars": { "NODE_ENV": "production", "PUBLISHING": "paused" },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/app", "/app/*", "/app.js", "/app.html", "/login", "/login.html", "/review/*", "/m/*"]
   },
-  // Lets an enquiry's rating run as its own request, so a heavy check can't stop the emails
-  "services": [{ "binding": "SELF", "service": "hqlive" }],
+  // Every minute: publish scheduled posts (and refresh channels and numbers every 5 and 15 minutes)
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

@@ -1,7 +1,7 @@
 import { createClient, type InValue } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 // Production: a Turso database (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN), which keeps data
 // even on hosts without permanent disks. Locally: a SQLite file in data/.
@@ -63,10 +63,9 @@ CREATE TABLE IF NOT EXISTS follower_snapshots (
 );
 `;
 
-/** Resolves once the schema exists. Every query waits for it. */
-export const ready: Promise<void> = (async () => {
-  if (!REMOTE && LOCAL !== ":memory:") await db.execute("PRAGMA journal_mode = WAL");
-  await db.execute("PRAGMA foreign_keys = ON");
+/** Creates and updates the tables. Runs only when this code changed since the last run (it checks one marker
+ *  row first), so a fresh Cloudflare worker doesn't repeat thirty statements on every start. */
+async function migrate() {
   await db.executeMultiple(SCHEMA);
   // Columns added after the first release.
   try { await db.execute("ALTER TABLE posts ADD COLUMN media TEXT"); } catch { /* already there */ }
@@ -97,7 +96,22 @@ export const ready: Promise<void> = (async () => {
   await db.execute("CREATE TABLE IF NOT EXISTS game_reports (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, url TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', report TEXT NOT NULL DEFAULT '', prompt TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, finished_at TEXT)");
   // The Roblox place a game breakdown is being built in (JSON {placeId, universeId}), set on the Games page.
   try { await db.execute("ALTER TABLE game_reports ADD COLUMN roblox TEXT"); } catch { /* already there */ }
-})();
+}
+const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
+let readyP: Promise<void> | null = null;
+/** Resolves once the schema exists. Every query waits for it. Started by the first query, not at load
+ *  (Cloudflare doesn't allow network calls while a worker is loading). */
+export function ready(): Promise<void> {
+  return (readyP ??= (async () => {
+    if (!REMOTE && LOCAL !== ":memory:") await db.execute("PRAGMA journal_mode = WAL");
+    await db.execute("PRAGMA foreign_keys = ON");
+    await db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    const row = await db.execute({ sql: "SELECT value FROM meta WHERE key='schema'", args: [] });
+    if (row.rows[0]?.[0] === SCHEMA_KEY) return;
+    await migrate();
+    await db.execute({ sql: "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", args: [SCHEMA_KEY] });
+  })().catch((e) => { readyP = null; throw e; }));
+}
 
 export const now = () => new Date().toISOString();
 export const newId = (prefix: string) => prefix + "_" + randomBytes(9).toString("base64url");
@@ -108,20 +122,20 @@ const toObj = <T>(rs: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] =>
   rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])) as T);
 
 export async function all<T>(sql: string, ...params: Param[]): Promise<T[]> {
-  await ready;
+  await ready();
   return toObj<T>(await db.execute({ sql, args: params as InValue[] }));
 }
 export async function get<T>(sql: string, ...params: Param[]): Promise<T | undefined> {
   return (await all<T>(sql, ...params))[0];
 }
 export async function run(sql: string, ...params: Param[]): Promise<{ changes: number }> {
-  await ready;
+  await ready();
   const rs = await db.execute({ sql, args: params as InValue[] });
   return { changes: rs.rowsAffected };
 }
 /** Runs the statements as one all-or-nothing transaction (and one network round trip on Turso). */
 export async function tx(stmts: Stmt[]): Promise<void> {
-  await ready;
+  await ready();
   await db.batch(stmts.map(([sql, ...args]) => ({ sql, args: args as InValue[] })), "write");
 }
 
