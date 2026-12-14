@@ -1,7 +1,6 @@
 // Free hosting plans (like Render's) put an app to sleep after ~15 minutes without visitors,
 // which would stop scheduled posts. While the app is running, it visits its own public
-// address every 10 minutes so it never goes idle. The GitHub workflow in
-// .github/workflows/keep-alive.yml is a backup that wakes it if it ever does sleep.
+// address every 10 minutes so it never goes idle. (Not used on Cloudflare, which never sleeps.)
 // cPanel's Application Manager (Phusion Passenger) stops an idle app after about 5 minutes,
 // so ping every 4 minutes there.
 const DEFAULT_MINUTES = process.env.PASSENGER_APP_ENV ? 4 : 10;
