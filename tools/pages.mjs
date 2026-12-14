@@ -1,14 +1,14 @@
 // Builds the public website for a static host into _site/.
-// Cloudflare Pages: PAGES_BASE="" (the site sits at the root of its address).
-// GitHub Pages serves it under /PostingApp/, so there every link that starts at the site root
-// ("/services", "/img/...") gets that prefix (the default). Links to the posting app itself (/app, /login, /review)
+// Cloudflare Pages: the site sits at the root of its address (the default).
+// For GitHub Pages set PAGES_BASE=/PostingApp: every link that starts at the site root
+// ("/services", "/img/...") then gets that prefix. Links to the posting app itself (/app, /login, /review)
 // point to the app's own server instead, since a static host can only show ready-made pages.
 // Run after `npm run site`:  node tools/pages.mjs
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const BASE = (process.env.PAGES_BASE ?? "/PostingApp").replace(/\/$/, "");
-const SITE = process.env.SITE_URL ?? `https://livehqfield-source.github.io${BASE}`;
+const BASE = (process.env.PAGES_BASE ?? "").replace(/\/$/, "");
+const SITE = (process.env.SITE_URL ?? "https://hqlive.pages.dev").replace(/\/$/, "");
 const APP = (process.env.APP_URL ?? "https://livehq-j0ak.onrender.com").replace(/\/$/, "");
 const OUT = "_site";
 // The posting app's own files: they need its server, so they stay off GitHub Pages
