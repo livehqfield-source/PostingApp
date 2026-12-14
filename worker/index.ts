@@ -153,6 +153,7 @@ async function enquiryEmails(env: Env, ws: string, b: LeadIn, origin: string) {
     await sendMail(to, m.subject, m.html, m.text, b.email);
   } catch (e) {
     console.error("Lead alert email failed:", (e as Error).message);
+    await logActivity(env, ws, `Email problem: ${(e as Error).message}`.slice(0, 300)).catch(() => {});
   }
 }
 
@@ -170,16 +171,30 @@ async function hit(req: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
+/* ---------------- GET /api/status ---------------- */
+// Says which settings are in place (never their values) and the last email problem, for setting up.
+async function status(env: Env) {
+  const set = (k: string) => Boolean(process.env[k]);
+  let db = false, emailProblem: string | null = null;
+  try {
+    const o = await owner(env); db = Boolean(o);
+    const row = o && (await get<{ message: string; at: string }>(env, "SELECT message, at FROM activity WHERE workspace_id=? AND message LIKE 'Email problem:%' AND at > ? ORDER BY id DESC LIMIT 1", o.id, new Date(Date.now() - 864e5).toISOString()));
+    emailProblem = row ? `${row.at}: ${row.message.replace(/re_[A-Za-z0-9_]+/g, "re_…")}` : null;
+  } catch { /* no database yet */ }
+  return json({ database: db, emailKey: set("RESEND_API_KEY"), leadsEmail: set("LEADS_EMAIL"), appSecret: set("APP_SECRET"), gmailScript: set("GMAIL_SCRIPT_URL") && set("GMAIL_SCRIPT_KEY"), emailProblem });
+}
+
 /* ---------------- Routing ---------------- */
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
-      if (req.method !== "POST") throw new HttpError(405, "Use POST.");
+      if (req.method !== "POST" && pathname !== "/api/status") throw new HttpError(405, "Use POST.");
       if (pathname === "/api/leads") return await leads(req, env, ctx);
       if (pathname === "/api/rate") return await rate(req, env);
       if (pathname === "/api/hit") return await hit(req, env);
+      if (pathname === "/api/status") return await status(env);
       throw new HttpError(404, "Not found.");
     } catch (e) {
       if (e instanceof z.ZodError) return json({ error: e.issues[0]?.message ?? "Please check the form." }, 400);
