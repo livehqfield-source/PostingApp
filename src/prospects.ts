@@ -52,7 +52,7 @@ export async function findProspects(workspaceId: string, townName: string, kindI
   const town = TOWNS.find((t) => t[0] === townName), kind = KINDS[kindId];
   if (!town || !kind) throw new Error("Pick a town and a kind of business.");
   const r = Math.round(Math.min(Math.max(radiusKm, 2), 20) * 1000);
-  const q = `[out:json][timeout:25];nwr["${kind[1]}"="${kind[2]}"](around:${r},${town[1]},${town[2]})[~"^(website|contact:website|url|email|contact:email)$"~"."];out tags center 120;`;
+  const q = `[out:json][timeout:25];nwr["${kind[1]}"="${kind[2]}"](around:${r},${town[1]},${town[2]});out tags 400;`;
   let data: { elements?: { type: string; id: number; tags?: Record<string, string> }[] } | null = null, last = "";
   for (const url of OVERPASS) {
     try {
@@ -68,8 +68,9 @@ export async function findProspects(workspaceId: string, townName: string, kindI
   for (const el of data.elements ?? []) {
     const t = el.tags ?? {};
     if (!t.name || t.brand || t["brand:wikidata"]) continue; // no name, or a chain
-    found++;
     let website = firstOf(t, ["website", "contact:website", "url"]);
+    if (!website && !firstOf(t, ["email", "contact:email"])) continue; // no way to write to them
+    found++;
     if (website && !/^https?:\/\//i.test(website)) website = "https://" + website;
     if (/facebook\.com|instagram\.com/i.test(website)) website = ""; // a social page, not a website
     const email = firstOf(t, ["email", "contact:email"]).toLowerCase();
