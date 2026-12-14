@@ -184,17 +184,29 @@ async function status(env: Env) {
   return json({ database: db, emailKey: set("RESEND_API_KEY"), leadsEmail: set("LEADS_EMAIL"), appSecret: set("APP_SECRET"), gmailScript: set("GMAIL_SCRIPT_URL") && set("GMAIL_SCRIPT_KEY"), emailProblem });
 }
 
+/* TEMPORARY: free-plan CPU test, removed after testing */
+async function probe(req: Request) {
+  const { scryptSync, randomBytes: rb } = await import("node:crypto");
+  const q = new URL(req.url).searchParams, op = q.get("op"), mb = Math.min(Number(q.get("mb") || 1), 10);
+  if (op === "scrypt") { scryptSync("a test password", rb(16), 64); return json({ ok: op }); }
+  if (op === "b64") { const b = Buffer.from(rb(mb * 1048576)); const s = b.toString("base64"); const back = Buffer.from(s, "base64"); return json({ ok: op, mb, len: back.length }); }
+  if (op === "json") { const s = JSON.stringify({ d: Buffer.from(rb(mb * 1048576)).toString("base64") }); return json({ ok: op, mb, len: JSON.parse(s).d.length }); }
+  if (op === "pbkdf2") { await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(16), iterations: Number(q.get("it") || 100000) }, await crypto.subtle.importKey("raw", new TextEncoder().encode("pw"), "PBKDF2", false, ["deriveBits"]), 256); return json({ ok: op }); }
+  return json({ ok: "noop" });
+}
+
 /* ---------------- Routing ---------------- */
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
-      if (req.method !== "POST" && pathname !== "/api/status") throw new HttpError(405, "Use POST.");
+      if (req.method !== "POST" && pathname !== "/api/status" && pathname !== "/api/_probe") throw new HttpError(405, "Use POST.");
       if (pathname === "/api/leads") return await leads(req, env, ctx);
       if (pathname === "/api/rate") return await rate(req, env);
       if (pathname === "/api/hit") return await hit(req, env);
       if (pathname === "/api/status") return await status(env);
+      if (pathname === "/api/_probe") return await probe(req); // TEMPORARY: free-plan CPU test, removed after testing
       throw new HttpError(404, "Not found.");
     } catch (e) {
       if (e instanceof z.ZodError) return json({ error: e.issues[0]?.message ?? "Please check the form." }, 400);
