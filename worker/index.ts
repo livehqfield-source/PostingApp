@@ -189,8 +189,8 @@ async function probe(req: Request) {
   const { scryptSync, randomBytes: rb } = await import("node:crypto");
   const q = new URL(req.url).searchParams, op = q.get("op"), mb = Math.min(Number(q.get("mb") || 1), 10);
   if (op === "scrypt") { scryptSync("a test password", rb(16), 64); return json({ ok: op }); }
-  if (op === "b64") { const b = Buffer.from(rb(mb * 1048576)); const s = b.toString("base64"); const back = Buffer.from(s, "base64"); return json({ ok: op, mb, len: back.length }); }
-  if (op === "json") { const s = JSON.stringify({ d: Buffer.from(rb(mb * 1048576)).toString("base64") }); return json({ ok: op, mb, len: JSON.parse(s).d.length }); }
+  if (op === "b64") { const b = Buffer.alloc(mb * 1048576, 7); const s = b.toString("base64"); const back = Buffer.from(s, "base64"); return json({ ok: op, mb, len: back.length }); }
+  if (op === "json") { const s = JSON.stringify({ d: Buffer.alloc(mb * 1048576, 7).toString("base64") }); return json({ ok: op, mb, len: JSON.parse(s).d.length }); }
   if (op === "pbkdf2") { await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(16), iterations: Number(q.get("it") || 100000) }, await crypto.subtle.importKey("raw", new TextEncoder().encode("pw"), "PBKDF2", false, ["deriveBits"]), 256); return json({ ok: op }); }
   return json({ ok: "noop" });
 }
