@@ -42,7 +42,7 @@ export interface ProspectRow {
   created_at: string; checked_at: string | null; sent_at: string | null;
 }
 
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const firstOf = (t: Record<string, string>, keys: string[]) => keys.map((k) => (t[k] || "").split(";")[0].trim()).find(Boolean) || "";
 const domainOf = (u: string) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const FREE_MAIL = /@(gmail|yahoo|outlook|hotmail|live|icloud|webmail|mweb|telkomsa|vodamail|absamail|iafrica)\./i;
@@ -59,8 +59,8 @@ export async function findProspects(workspaceId: string, townName: string, kindI
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "HQ Live lead finder" }, body: "data=" + encodeURIComponent(q), signal: AbortSignal.timeout(30_000) });
       const text = await res.text();
       try { if (res.ok) { data = JSON.parse(text); break; } } catch { /* an error page */ }
-      last = `${new URL(url).hostname} answered ${res.status}: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}`;
-    } catch (e) { last = (e as Error).message; }
+      last += (last ? " | " : "") + `${new URL(url).hostname} answered ${res.status}: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}`;
+    } catch (e) { last += (last ? " | " : "") + `${new URL(url).hostname}: ${(e as Error).message}`; }
   }
   if (!data) throw new Error(`Couldn't search OpenStreetMap right now (${last}). Try again in a minute.`);
   const rows: Stmt[] = [];
