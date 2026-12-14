@@ -546,7 +546,7 @@ const httpUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 const waLink = p => { const d = (p || '').replace(/[^0-9]/g, '').replace(/^0/, '27'); return d.length >= 9 ? 'https://wa.me/' + d : null; };
 async function vFind() {
   const d = await api('GET', '/api/prospects'), c = d.counts, n = k => c[k] || 0, waiting = n('new') + n('checking');
-  const f = ui.ff || 'ready', town = store.get('ftown', 'Pretoria'), kind = store.get('fkind', 'hair'), rad = store.get('frad', 6);
+  const f = ui.ff || 'ready', town = store.get('ftown', 'Pretoria'), kind = store.get('fkind', 'all'), rad = store.get('frad', 6);
   const groupN = g => FGROUP[g].reduce((a, k) => a + n(k), 0);
   const list = d.prospects.filter(p => FGROUP[f].includes(p.status));
   const where = p => esc(p.kind) + ' · ' + esc(p.area && p.area !== p.town ? p.area + ', ' + p.town : p.town);

@@ -18,11 +18,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.includes("overpass")) {
     return Response.json({ elements: [
-      { type: "node", id: 1, tags: { name: "Glow Hair", website: "glowhair.example", "addr:suburb": "Hatfield" } },
-      { type: "node", id: 2, tags: { name: "Chain Cuts", brand: "Chain Cuts", website: "https://chain.example" } },
-      { type: "way", id: 3, tags: { name: "Mia's Salon", email: "mia@gmail.com", phone: "012 345 6789" } },
-      { type: "node", id: 4, tags: { name: "Top Style", website: "https://topstyle.example" } },
-      { type: "node", id: 5, tags: { name: "Quiet Cuts", website: "https://quiet.example" } },
+      { type: "node", id: 1, tags: { shop: "hairdresser", name: "Glow Hair", website: "glowhair.example", "addr:suburb": "Hatfield" } },
+      { type: "node", id: 2, tags: { shop: "hairdresser", name: "Chain Cuts", brand: "Chain Cuts", website: "https://chain.example" } },
+      { type: "way", id: 3, tags: { shop: "hairdresser", name: "Mia's Salon", email: "mia@gmail.com", phone: "012 345 6789" } },
+      { type: "node", id: 4, tags: { shop: "hairdresser", name: "Top Style", website: "https://topstyle.example" } },
+      { type: "node", id: 5, tags: { shop: "hairdresser", name: "Quiet Cuts", website: "https://quiet.example" } },
     ] });
   }
   if (url.startsWith("https://script.example")) { const b = JSON.parse(String(init!.body)); sent.push({ to: b.to, subject: b.subject }); return Response.json({ ok: true }); }
@@ -86,4 +86,11 @@ test("find, check, send once, never twice", async () => {
   const mia = by("Mia's Salon").id;
   assert.equal((await call("PATCH", `/api/prospects/${mia}`, { body: "Edited " + by("Mia's Salon").body })).status, 200);
   assert.match((await call("GET", "/api/prospects")).json.prospects.find((p: any) => p.id === mia).body, /^Edited/);
+});
+
+test("all kinds: one search, each place gets its own kind", async () => {
+  const r = await call("POST", "/api/prospects/find", { town: "Durban", kind: "all", radius: 6 });
+  assert.deepEqual(r.json, { found: 4, added: 0 }); // the same places, already in the list
+  const kinds = (await call("GET", "/api/prospects")).json.prospects.map((p: any) => p.kind);
+  assert.ok(kinds.every((k: string) => k === "hair salons"));
 });

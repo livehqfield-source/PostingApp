@@ -297,7 +297,7 @@ app.get("/api/prospects", async (c) => {
   const rows = await all<ProspectRow>("SELECT * FROM prospects WHERE workspace_id=? ORDER BY CASE status WHEN 'ready' THEN 0 ELSE 1 END, COALESCE(sent_at, checked_at, created_at) DESC LIMIT 400", ws(c));
   const counts = await all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM prospects WHERE workspace_id=? GROUP BY status", ws(c));
   return c.json({
-    towns: TOWNS.map((t) => t[0]), kinds: Object.entries(KINDS).map(([id, k]) => ({ id, label: k[0] })),
+    towns: TOWNS.map((t) => t[0]), kinds: [{ id: "all", label: "all kinds of businesses" }, ...Object.entries(KINDS).map(([id, k]) => ({ id, label: k[0] }))],
     sender: gmailOn() ? "gmail" : "none", sentToday: await sentToday(ws(c)), cap: DAILY_CAP,
     counts: Object.fromEntries(counts.map((r) => [r.status, r.n])),
     prospects: rows.map((p) => {

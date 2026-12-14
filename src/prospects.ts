@@ -36,6 +36,10 @@ export const KINDS: Record<string, [string, string, string]> = {
   furniture: ["furniture shops", "shop", "furniture"], lawyer: ["law firms", "office", "lawyer"], accountant: ["accountants", "office", "accountant"],
 };
 
+const ALL: [string, string, string] = ["local businesses", "", ""];
+/** Which of KINDS a found place is. */
+const kindOf = (t: Record<string, string>) => Object.entries(KINDS).find(([, [, k, v]]) => t[k] === v)?.[0];
+
 export interface ProspectRow {
   id: string; workspace_id: string; osm_id: string; name: string; kind: string; town: string; area: string; website: string; email: string;
   phone: string; status: string; overall: number | null; rating: string | null; subject: string; body: string; error: string | null;
@@ -49,12 +53,17 @@ const FREE_MAIL = /@(gmail|yahoo|outlook|hotmail|live|icloud|webmail|mweb|telkom
 
 /** Finds businesses of one kind around a town and adds the new ones. Returns how many were found and added. */
 export async function findProspects(workspaceId: string, townName: string, kindId: string, radiusKm: number) {
-  const town = TOWNS.find((t) => t[0] === townName), kind = KINDS[kindId];
+  const town = TOWNS.find((t) => t[0] === townName), kind = kindId === "all" ? ALL : KINDS[kindId];
   if (!town || !kind) throw new Error("Pick a town and a kind of business.");
   const r = Math.round(Math.min(Math.max(radiusKm, 2), 20) * 1000);
-  const q = `[out:json][timeout:25];nwr["${kind[1]}"="${kind[2]}"](around:${r},${town[1]},${town[2]});out tags 400;`;
+  // Every kind at once: one search a tag key, with the values as a list.
+  const byKey = new Map<string, string[]>();
+  for (const [, k, v] of kindId === "all" ? Object.values(KINDS) : [kind]) byKey.set(k, [...(byKey.get(k) ?? []), v]);
+  const parts = [...byKey].map(([k, vs]) => `nwr["${k}"~"^(${vs.join("|")})$"](around:${r},${town[1]},${town[2]});`).join("");
+  const q = `[out:json][timeout:40];(${parts});out tags 800;`;
   let data: { elements?: { type: string; id: number; tags?: Record<string, string> }[] } | null = null, last = "";
-  for (const url of OVERPASS) {
+  // The free servers are often busy: two rounds over all three.
+  for (const url of [...OVERPASS, ...OVERPASS]) {
     try {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "HQ Live lead finder" }, body: "data=" + encodeURIComponent(q), signal: AbortSignal.timeout(30_000) });
       const text = await res.text();
@@ -70,12 +79,13 @@ export async function findProspects(workspaceId: string, townName: string, kindI
     if (!t.name || t.brand || t["brand:wikidata"]) continue; // no name, or a chain
     let website = firstOf(t, ["website", "contact:website", "url"]);
     if (!website && !firstOf(t, ["email", "contact:email"])) continue; // no way to write to them
+    const kid = kindOf(t); if (!kid) continue;
     found++;
     if (website && !/^https?:\/\//i.test(website)) website = "https://" + website;
     if (/facebook\.com|instagram\.com/i.test(website)) website = ""; // a social page, not a website
     const email = firstOf(t, ["email", "contact:email"]).toLowerCase();
     rows.push(["INSERT INTO prospects (id, workspace_id, osm_id, name, kind, town, area, website, email, phone, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'new',?) ON CONFLICT(workspace_id, osm_id) DO NOTHING",
-      newId("pr"), workspaceId, `${el.type}/${el.id}`, t.name.slice(0, 120), kindId, town[0], (t["addr:suburb"] || t["addr:city"] || "").slice(0, 80),
+      newId("pr"), workspaceId, `${el.type}/${el.id}`, t.name.slice(0, 120), kid, town[0], (t["addr:suburb"] || t["addr:city"] || "").slice(0, 80),
       website.slice(0, 300), /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email) ? email : "", firstOf(t, ["phone", "contact:phone", "contact:mobile"]).slice(0, 40), now()]);
   }
   const before = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM prospects WHERE workspace_id=?", workspaceId))!.n;
