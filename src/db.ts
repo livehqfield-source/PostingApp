@@ -96,6 +96,9 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS game_reports (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, url TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', report TEXT NOT NULL DEFAULT '', prompt TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, finished_at TEXT)");
   // The Roblox place a game breakdown is being built in (JSON {placeId, universeId}), set on the Games page.
   try { await db.execute("ALTER TABLE game_reports ADD COLUMN roblox TEXT"); } catch { /* already there */ }
+  // Find clients: businesses found on OpenStreetMap, their check and the email waiting to be sent (see prospects.ts)
+  await db.execute("CREATE TABLE IF NOT EXISTS prospects (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, osm_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, town TEXT NOT NULL, area TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, overall REAL, rating TEXT, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, checked_at TEXT, sent_at TEXT, UNIQUE (workspace_id, osm_id))");
+  await db.execute("CREATE INDEX IF NOT EXISTS prospects_status ON prospects(status, created_at)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;

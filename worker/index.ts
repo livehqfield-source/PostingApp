@@ -11,6 +11,7 @@ import { runtime } from "../src/runtime.js";
 import { makeRater, type Presence } from "../src/rateCore.js";
 import { refreshChannels, refreshMetrics, tick } from "../src/scheduler.js";
 import { nextAccounts } from "../src/db.js";
+import { checkProspects } from "../src/prospects.js";
 import "../src/presence-analyzer.cjs"; // sets globalThis.PRESENCE
 
 interface Env { ASSETS: { fetch: (req: Request) => Promise<Response> }; PUBLISHING?: string }
@@ -63,11 +64,14 @@ export default {
   //   every minute      publish up to 2 due posts (a backlog goes out 2 a minute)
   //   every 5 minutes   videos and comments for the next 2 channels
   //   every 15 minutes  follower counts and likes for the next 2 channels
+//   every 2 minutes   Find clients: check the next 3 businesses' websites
   async scheduled(event: { cron: string }, env: Env, ctx: Ctx) {
     assets = env.ASSETS;
     if (!publishingOn(env)) return;
     const job = event.cron === "*/5 * * * *" ? nextAccounts("channels", 2).then((a) => refreshChannels(a))
       : event.cron === "*/15 * * * *" ? nextAccounts("metrics", 2).then((a) => refreshMetrics(a))
+      // Find clients: checks the websites of a few businesses found on OpenStreetMap and writes their emails.
+      : event.cron === "*/2 * * * *" ? checkProspects(runtime.ratePresence!, 3, process.env.PUBLIC_URL || "https://hqlive.hq-live-639.workers.dev")
       : tick(2);
     ctx.waitUntil(job.catch((e) => console.error(`scheduled job ${event.cron} failed`, e)));
   },

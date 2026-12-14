@@ -22,7 +22,7 @@ export function makeRater(checker: () => Presence, assertPublicUrl: (url: string
     try {
       const r = await checker().analyzeBusiness({ website: website || null, knownSocials: socials, name: input.name }, { pagespeed: false });
       const result = {
-        name: r.name, overall: r.overall, verdict: r.verdict,
+        name: r.name, overall: r.overall, verdict: r.verdict, emails: r.emails || [],
         website: r.website ? { score: r.website.score, url: r.website.finalUrl || r.website.url, checks: r.website.checks.map((c: any) => ({ label: c.label, ok: c.ok, tip: c.tip })) } : null,
         socials: r.socials.filter((s: any) => s.core || s.found).map((s: any) => ({ platform: s.platform, label: s.label, found: s.found, score: s.score, verified: !!s.verified, details: s.details })),
       };

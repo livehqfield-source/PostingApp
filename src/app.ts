@@ -10,7 +10,8 @@ import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./secur
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
-import { alertsOn, alertsTo, esc, leadEmail, sendClientMail, sendMail } from "./notify.js";
+import { alertsOn, alertsTo, esc, gmailOn, leadEmail, sendClientMail, sendMail } from "./notify.js";
+import { DAILY_CAP, KINDS, TOWNS, blocked, checkProspects, findProspects, sentToday, textToHtml, type ProspectRow } from "./prospects.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
@@ -289,6 +290,63 @@ app.patch("/api/leads/:id", async (c) => {
   const r = await run("UPDATE leads SET status=? WHERE id=? AND workspace_id=?", status, c.req.param("id"), ws(c));
   if (!r.changes) throw new HttpError(404, "Enquiry not found.");
   return c.json({ ok: true });
+});
+/* ---------------- Find clients (see prospects.ts) ---------------- */
+const publicUrl = (c: Context) => (process.env.PUBLIC_URL || new URL(c.req.url).origin).replace(/\/$/, "");
+app.get("/api/prospects", async (c) => {
+  const rows = await all<ProspectRow>("SELECT * FROM prospects WHERE workspace_id=? ORDER BY CASE status WHEN 'ready' THEN 0 ELSE 1 END, COALESCE(sent_at, checked_at, created_at) DESC LIMIT 400", ws(c));
+  const counts = await all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM prospects WHERE workspace_id=? GROUP BY status", ws(c));
+  return c.json({
+    towns: TOWNS.map((t) => t[0]), kinds: Object.entries(KINDS).map(([id, k]) => ({ id, label: k[0] })),
+    sender: gmailOn() ? "gmail" : "none", sentToday: await sentToday(ws(c)), cap: DAILY_CAP,
+    counts: Object.fromEntries(counts.map((r) => [r.status, r.n])),
+    prospects: rows.map((p) => {
+      const r = p.rating ? JSON.parse(p.rating) as { verdict?: string; socials?: { label: string; found: boolean; score: number }[] } : null;
+      return { id: p.id, name: p.name, kind: KINDS[p.kind]?.[0] ?? p.kind, town: p.town, area: p.area, website: p.website, email: p.email, phone: p.phone,
+        status: p.status, overall: p.overall, verdict: r?.verdict ?? null, socials: (r?.socials ?? []).filter((s) => s.found).map((s) => s.label),
+        subject: p.subject, body: p.body, error: p.error, createdAt: p.created_at, sentAt: p.sent_at };
+    }),
+  });
+});
+app.post("/api/prospects/find", async (c) => {
+  const b = z.object({ town: z.string().max(60), kind: z.string().max(30), radius: z.number().min(2).max(20).default(6) }).parse(await c.req.json());
+  throttle("find:" + ws(c));
+  try { return c.json(await findProspects(ws(c), b.town, b.kind, b.radius)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+});
+// Checks a couple now, so there's no wait for the timer.
+app.post("/api/prospects/check", async (c) => c.json({ checked: await checkProspects(rater(), 2, publicUrl(c)) }));
+app.patch("/api/prospects/:id", async (c) => {
+  const b = z.object({
+    status: z.enum(["new", "ready", "skipped", "replied", "won", "not_interested", "optout"]).optional(),
+    subject: z.string().trim().max(200).optional(), body: z.string().max(5000).optional(),
+  }).parse(await c.req.json());
+  const p = await get<ProspectRow>("SELECT * FROM prospects WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!p) throw new HttpError(404, "Business not found.");
+  if (b.status === "ready" && (!p.email || !p.body)) throw new HttpError(409, "There's no email address or draft for this business.");
+  await run("UPDATE prospects SET status=COALESCE(?, status), subject=COALESCE(?, subject), body=COALESCE(?, body) WHERE id=?", b.status ?? null, b.subject ?? null, b.body ?? null, p.id);
+  return c.json({ ok: true });
+});
+app.post("/api/prospects/:id/send", async (c) => {
+  const b = z.object({ subject: z.string().trim().min(3, "Add a subject.").max(200), body: z.string().trim().min(40, "The email is too short.").max(5000) }).parse(await c.req.json());
+  const p = await get<ProspectRow>("SELECT * FROM prospects WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));
+  if (!p) throw new HttpError(404, "Business not found.");
+  if (p.status !== "ready") throw new HttpError(409, p.status === "sent" ? "This business was already emailed." : "This business isn't ready to email.");
+  if (!gmailOn()) throw new HttpError(409, "Sending from your Gmail isn't set up on Cloudflare yet: add GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY.");
+  if (await sentToday(ws(c)) >= DAILY_CAP) throw new HttpError(429, `That's ${DAILY_CAP} emails today, the safe daily limit for a Gmail address. Send the rest tomorrow.`);
+  const why = await blocked(ws(c), p);
+  if (why) { await run("UPDATE prospects SET status='skipped', error=? WHERE id=?", why, p.id); throw new HttpError(409, why + " It was moved to Skipped."); }
+  // Claim it first, so a double click never sends twice.
+  const claimed = await run("UPDATE prospects SET status='sending', subject=?, body=? WHERE id=? AND status='ready'", b.subject, b.body, p.id);
+  if (!claimed.changes) throw new HttpError(409, "This email is already being sent.");
+  try {
+    await sendClientMail(p.email, b.subject, textToHtml(b.body), b.body);
+  } catch (e) {
+    await run("UPDATE prospects SET status='ready', error=? WHERE id=?", (e as Error).message, p.id);
+    throw new HttpError(409, (e as Error).message);
+  }
+  await run("UPDATE prospects SET status='sent', sent_at=?, error=NULL WHERE id=?", now(), p.id);
+  await logActivity(ws(c), `Find clients: emailed ${p.name} (${p.email})`);
+  return c.json({ ok: true, sentToday: await sentToday(ws(c)) });
 });
 // Hit by the keep-alive pings. Also runs a scheduler pass, so a post due while the app was asleep goes out right away.
 app.get("/api/ping", async (c) => {
