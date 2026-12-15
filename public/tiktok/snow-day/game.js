@@ -668,7 +668,13 @@ function frame(now) {
   for (let i = 0; i < FL; i++) { fPos[i * 3 + 1] -= (heavy ? 7 : 1.6) * dt; fPos[i * 3] += wind * dt; if (fPos[i * 3 + 1] < 0) { fPos[i * 3 + 1] = 35; fPos[i * 3] = rand(-40, 40); } if (fPos[i * 3] > 40) fPos[i * 3] = -40; }
   fGeo.attributes.position.needsUpdate = true; flakes.material.size = heavy ? 0.35 : 0.22;
   // crowd bounce (cheers harder when the pitch is nearly clear / after a win)
-  const hype = G.state === 'win' ? 1 : clamp(1 - total / CFG.startKg, 0, 1) * 0.5 + 0.1, m = new THREE.Matrix4(), t = now / 1000;
+  const HL = window.HYPE ? HYPE.level() : 0, t = now / 1000;
+  const hype = Math.max(G.state === 'win' ? 1 : clamp(1 - total / CFG.startKg, 0, 1) * 0.5 + 0.1, [0, 0.2, 0.6, 1.2][HL]), m = new THREE.Matrix4();
+  // HYPE MODE: party lights and sparkles shooting up from the stands
+  if (HL === 3) {
+    hemi.color.setHSL((t * 0.15) % 1, 0.7, 0.78);
+    for (let k = 0; k < 4; k++) { const side = Math.random() < 0.5 ? -1 : 1; emit(side * rand(15, 18), rand(3, 6), rand(-22, 22), -side * rand(0, 2), rand(8, 13), rand(-1, 1), 1.8, [0xff2d75, 0x25f4ee, 0xfacc15, 0xa78bfa][k], 9); }
+  } else hemi.color.setHex(0xb8d0ff);
   for (const c of crowdMeshes) { c.base.forEach((b, i) => { m.makeTranslation(b.p.x, b.p.y + Math.max(0, Math.sin(t * 8 + b.ph)) * 0.25 * hype, b.p.z); c.im.setMatrixAt(i, m); }); c.im.instanceMatrix.needsUpdate = true; }
   camera.position.copy(camBase); if (shake > 0) { camera.position.x += rand(-1, 1) * shake; camera.position.y += rand(-1, 1) * shake; shake = Math.max(0, shake - dt); }
   camera.lookAt(camLook);

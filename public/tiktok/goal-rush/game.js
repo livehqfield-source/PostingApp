@@ -319,6 +319,14 @@ function drawLane(i, time, dt) {
     g.restore();
     t.kickT -= dt;
   }
+  // HYPE MODE: the balls are on fire
+  if (HM() > 1) {
+    for (let k = 0; k < 7; k++) {
+      const fl = (time * 9 + k * 0.37 + t.shown) % 1, fx = bx - 18 - fl * 90, fy = py + ph / 2 + Math.sin(time * 20 + k * 2) * 10 * fl;
+      g.save(); g.globalAlpha = (1 - fl) * 0.85; g.fillStyle = fl < 0.35 ? '#fde047' : fl < 0.7 ? '#f97316' : '#ef4444';
+      g.shadowColor = '#f97316'; g.shadowBlur = 20; g.beginPath(); g.arc(fx + shake, fy, 26 * (1 - fl * 0.6), 0, 7); g.fill(); g.restore();
+    }
+  }
   // ball
   const spin = time * 6 + t.shown / 6;
   g.save(); g.translate(bx + shake, py + ph / 2); g.rotate(spin);

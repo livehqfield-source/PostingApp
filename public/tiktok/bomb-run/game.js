@@ -163,7 +163,12 @@ function explosion(pos, big = 1) {
   shake = 0.9 * big; flash(0.85);
   sfx.boom(big);
 }
+let fireT = 0;
 function updateFx(dt) {
+  // HYPE MODE: the runner leaves a fire trail
+  if (window.HYPE && HYPE.level() === 3 && (fireT -= dt) <= 0) {
+    fireT = 0.05; particles(runner.position.clone().add(new THREE.Vector3(0, 0.5, 0.5)), [0xff3d1f, 0xffa31a, 0xffe14d], 2, 1.6, 0.5, -1.5);
+  }
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.life -= dt;
     if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); continue; }
@@ -501,7 +506,8 @@ function cameraFollow(dt) {
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 1.5); }
   camera.lookAt(camLook);
-  camera.fov += ((G.boostT > 0 ? 66 : 58) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+  const HL = window.HYPE ? HYPE.level() : 0;
+  camera.fov += ((G.boostT > 0 || HL === 3 ? 66 : 58) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
   sun.position.set(runner.position.x + 8, 18, runner.position.z + 6); sun.target.position.set(0, 0, runner.position.z - 4);
 }
 
@@ -583,4 +589,5 @@ if (Q.has('sim')) {
   }
   if (Q.has('auto')) toggleStorm();
 }
+if (window.HYPE) HYPE.layout({ speedLines: true });
 window.bombRun = { handle, state: G, sim: SIM, apply };

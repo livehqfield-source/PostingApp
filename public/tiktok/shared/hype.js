@@ -26,6 +26,11 @@
   #hype .lvl small{display:block;font-size:40px;letter-spacing:1px;-webkit-text-stroke:0;margin-top:6px}
   #hype .lvl.go{animation:hyLvl 1.9s cubic-bezier(.2,1.4,.4,1) forwards}
   @keyframes hyLvl{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.12)}25%{transform:scale(1)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
+  #hype .mile{position:absolute;left:0;right:0;top:640px;text-align:center;opacity:0;pointer-events:none}
+  #hype .mile.go{animation:hyMile 2.6s cubic-bezier(.2,1.5,.4,1) forwards}
+  #hype .mile b{display:inline-block;font-size:130px;font-weight:900;line-height:1;background:linear-gradient(180deg,#fff,#ff9ec4 55%,#ff2d75);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(0,0,0,.45)) drop-shadow(0 0 30px #ff2d75)}
+  #hype .mile small{display:block;font-size:44px;font-weight:900;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.5);letter-spacing:3px}
+  @keyframes hyMile{0%{opacity:0;transform:scale(.2) rotate(-10deg)}14%{opacity:1;transform:scale(1.15) rotate(3deg)}24%{transform:scale(1) rotate(0)}82%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8) translateY(-80px)}}
   #hype .heart{position:absolute;font-size:56px;will-change:transform,opacity;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
   #hype .mega{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity .25s}
   #hype .mega.on{opacity:1}
@@ -44,10 +49,10 @@
   `;
   const root = document.createElement('div');
   root.id = 'hype';
-  root.innerHTML = `<style>${css}</style><div class="edge"></div><canvas width="${W}" height="${H}"></canvas><div class="mega"><div class="dim"></div><div class="rays"></div><div class="box"><div class="tag">MEGA GIFT</div><div class="av"></div><div class="nm"></div><div class="gf"></div></div></div><div class="meter"><div class="fill"></div></div><div class="mlabel">HYPE</div><div class="lvl"></div>`;
+  root.innerHTML = `<style>${css}</style><div class="edge"></div><canvas width="${W}" height="${H}"></canvas><div class="mega"><div class="dim"></div><div class="rays"></div><div class="box"><div class="tag">MEGA GIFT</div><div class="av"></div><div class="nm"></div><div class="gf"></div></div></div><div class="meter"><div class="fill"></div></div><div class="mlabel">HYPE</div><div class="lvl"></div><div class="mile"></div>`;
   const $ = s => root.querySelector(s);
   const cv = $('canvas'), g = cv.getContext('2d');
-  const opts = { meterTop: 330, meterBottom: 1420 };
+  const opts = { meterTop: 330, meterBottom: 1420, speedLines: false };
   const fit = () => { root.style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / W, innerHeight / H)})`; };
   const place = () => {
     const m = $('.meter'), l = $('.mlabel');
@@ -69,16 +74,57 @@
     v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.03); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(v).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
   };
+  // HYPE MODE beat: kick, clap and bass at 128 bpm, scheduled a little ahead
+  let beatNext = 0, beatStep = 0;
+  function noise(a, t, dur, vol, hp) {
+    const b = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain();
+    src.buffer = b; f.type = 'highpass'; f.frequency.value = hp; v.gain.value = vol;
+    src.connect(f).connect(v).connect(a.destination); src.start(t);
+  }
+  function beat() {
+    const a = ac; if (!a || a.state !== 'running') return;
+    const spb = 60 / 128 / 2; // eighth notes
+    if (beatNext < a.currentTime) beatNext = a.currentTime + 0.05;
+    while (beatNext < a.currentTime + 0.2) {
+      const t = beatNext, k = beatStep % 8;
+      if (k % 2 === 0) { const o = a.createOscillator(), v = a.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); v.gain.setValueAtTime(0.32, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(v).connect(a.destination); o.start(t); o.stop(t + 0.2); }
+      else noise(a, t, 0.04, 0.05, 7000);
+      if (k === 2 || k === 6) noise(a, t, 0.12, 0.12, 1500);
+      const bass = [55, 55, 65.4, 49][Math.floor(beatStep / 8) % 4];
+      if (k % 2 === 1) { const o = a.createOscillator(), v = a.createGain(); o.type = 'sawtooth'; o.frequency.value = bass; v.gain.setValueAtTime(0.06, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(v).connect(a.destination); o.start(t); o.stop(t + 0.22); }
+      beatNext += spb; beatStep++;
+    }
+  }
   const sfx = {
     level: n => { tone(220, 880 * n, 0.6, 'sawtooth', 0.05); tone(330, 1320 * n, 0.6, 'square', 0.03, 0.05); },
     mega: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.5, 'triangle', 0.09, i * 0.11)),
     combo: n => tone(600 + n * 60, 900 + n * 80, 0.18, 'square', 0.04),
+    mile: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, f, 0.35, 'square', 0.05, i * 0.08)),
   };
 
   // ---------- state ----------
   let energy = 0, level = 0, hypeUntil = 0, now = 0, last = performance.now();
   const megaQ = []; let megaT = 0;
   const combos = new Map();
+  let likes = 0, nextMile = 0;
+  const MILES = [500, 1000, 2500, 5000, 10000];
+  const mileAt = i => (i < MILES.length ? MILES[i] : (i - MILES.length + 2) * 10000);
+  const mileQ = []; let mileT = 0;
+  function countLikes(n) {
+    likes += n;
+    while (likes >= mileAt(nextMile)) { if (mileQ.length < 2) mileQ.push(mileAt(nextMile)); nextMile++; }
+  }
+  function showMile(v) {
+    const el = $('.mile');
+    el.innerHTML = `<b>${v.toLocaleString('en-US')}</b><small>❤️ LIKES! THANK YOU ❤️</small>`;
+    el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+    sfx.mile(); confetti(W / 2, 700, 160); heart(5); heart(5);
+    mileT = 2.8;
+  }
+  // speed lines (a game opts in with HYPE.layout({ speedLines: true })), drawn in HYPE MODE
+  const lines = [];
   const parts = [];   // confetti
   const hearts = [];  // DOM hearts
   const HEARTS = ['❤️', '💖', '💗', '💕', '💘', '🩷'];
@@ -153,7 +199,7 @@
     /** Every event from the bridge or the simulator. */
     feed(ev) {
       switch (ev.type) {
-        case 'like': { const n = ev.count || 1; add(n); heart(Math.ceil(n / 3)); break; }
+        case 'like': { const n = ev.count || 1; add(n); heart(Math.ceil(n / 3)); countLikes(n); break; }
         case 'comment': add(6); break;
         case 'follow': add(30); heart(3); break;
         case 'share': add(30); break;
@@ -169,6 +215,7 @@
     /** Likes count this many times over (2 in HYPE MODE). */
     mult: () => (level === 3 ? 2 : 1),
     level: () => level,
+    likes: () => likes,
     celebrate: (x, y) => { confetti(x ?? W / 2, y ?? 800, 220); confetti(200, 1200, 80); confetti(880, 1200, 80); },
     confetti,
     /** Where the meter sits: { meterTop, meterBottom } in stage pixels. */
@@ -196,6 +243,18 @@
     }
 
     g.clearRect(0, 0, W, H);
+    if (level === 3) beat();
+    if (opts.speedLines && level === 3) {
+      for (let k = 0; k < 3; k++) if (lines.length < 60) { const a = Math.random() * Math.PI * 2; lines.push({ a, r: 380 + Math.random() * 200, v: 2600 + Math.random() * 1600, len: 120 + Math.random() * 220, t: 0 }); }
+    }
+    g.lineCap = 'round';
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const l = lines[i]; l.t += dt; l.r += l.v * dt;
+      if (l.r > 1400) { lines.splice(i, 1); continue; }
+      const cx = W / 2, cy = 900, c = Math.cos(l.a), sn = Math.sin(l.a);
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(cx + c * l.r, cy + sn * l.r); g.lineTo(cx + c * (l.r + l.len), cy + sn * (l.r + l.len)); g.stroke();
+    }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.t += dt;
       if (p.t > p.life || p.y > H + 40) { parts.splice(i, 1); continue; }
@@ -204,6 +263,7 @@
       g.scale(1, Math.abs(Math.cos(p.t * 8 + p.r))); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
     }
 
+    if (mileT > 0) mileT -= dt; else if (mileQ.length && megaT <= 0) showMile(mileQ.shift());
     if (megaT > 0) { megaT -= dt; if (megaT <= 0) { $('.mega').classList.remove('on'); megaT = -0.4; } }
     else if (megaT < 0) megaT = Math.min(0, megaT + dt);
     else if (megaQ.length) showMega(megaQ.shift());
