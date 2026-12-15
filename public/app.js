@@ -754,8 +754,10 @@ const TT_GAMES = [
   { id: 'goal-rush', name: '⚽ Goal Rush', about: 'Four teams race their balls into the net. Viewers comment 1, 2, 3 or 4 to join a team; their comments, likes, follows, shares and gifts push the team\'s ball forward. First team to 3 goals wins the round.',
     gifts: [['Any gift', 'pushes the sender\'s team forward (3 per coin)'], ['30+ coins (Doughnut…)', 'power shot'], ['100+ coins (Hand Hearts, Corgi…)', 'super strike: instant goal']] },
 ];
-function vTikTok() {
+async function vTikTok() {
+  const st = await api('GET', '/api/tiktok/settings').catch(() => ({}));
   const g = TT_GAMES.find(x => x.id === ui.tt) || TT_GAMES[0], url = `/tiktok/${g.id}/`, live = location.origin + url + '?bridge=localhost:8080';
+  const ready = st.username && st.hasKey, cloud = location.origin + url + '?tiktok=' + encodeURIComponent(st.username || 'yourname');
   return `<div class="head"><div><h1>TikTok</h1><p class="sub">Interactive games for TikTok LIVE: viewers play through comments, likes, follows, shares and gifts. Each one plays a demo here with a pretend crowd; tap <b>▸ Simulator</b> at the top of a game to send test gifts yourself.</p></div></div>
   <div class="row" style="margin-bottom:14px">${TT_GAMES.map(x => `<button class="btn${x.id === g.id ? ' pri' : ''}" data-act="ttpick" data-id="${x.id}"${x.id === g.id ? ' aria-pressed="true"' : ''}>${esc(x.name)}</button>`).join('')}</div>
   <section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>${esc(g.name)}</h2><a class="btn pri" href="${url}" target="_blank" rel="noopener">Open full screen</a></div>
@@ -763,10 +765,17 @@ function vTikTok() {
   <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;align-items:flex-start">
   <iframe src="${url}" title="${esc(g.name)}" allow="autoplay; fullscreen" style="display:block;height:min(80vh,860px);aspect-ratio:9/16;max-width:100%;border:0;border-radius:12px;background:#0b1020"></iframe>
   <div style="flex:1;min-width:240px"><h2 style="font-size:16px">Gifts</h2><table class="stack" style="margin-top:6px"><tbody>${g.gifts.map(([n, e]) => `<tr><td data-l="Gift">${esc(n)}</td><td data-l="Does">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div></section>
-  <section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Use it on your LIVE</h2><button class="btn" data-act="ttcopy" data-t="${esc(live)}">Copy LIVE Studio link</button></div>
-  <ol class="steps"><li>On the computer you stream from, start the TikTok bridge: in <b>tiktok-live</b> (thesportsgame-youtube repo) run <code>npm install</code> once, then <code>TIKTOK_USERNAME=yourname npm start</code>. It reads your LIVE's comments, likes and gifts.</li>
-  <li>In TikTok LIVE Studio (or OBS), add a <b>Link / Browser source</b> of 1080 × 1920 with this address: <code>${esc(live)}</code></li>
-  <li>Go live. The game says <b>@yourname</b> at the top once the bridge is connected. Without the bridge it plays the demo.</li></ol></section>`;
+  <section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Go live: cloud connection</h2>${ready ? `<span class="pill" style="background:#dcfce7;color:#166534">Ready for @${esc(st.username)}</span>` : '<span class="pill" style="background:#fef3c7;color:#92400e">Not set up yet</span>'}</div>
+  <p class="note" style="margin-top:4px">Nothing to install: the game reads your LIVE's comments, likes and gifts through Euler Stream, a TikTok LIVE service, and your Euler key stays here in HQ. You only need TikTok LIVE Studio (or OBS).</p>
+  <form id="ttf" class="g2" style="margin-top:10px"><div><label class="f" for="ttu" style="margin-top:0">Your TikTok username</label><input type="text" id="ttu" value="${esc(st.username || '')}" placeholder="yourname (without the @)" maxlength="100" style="width:100%" required></div>
+  <div><label class="f" for="ttk" style="margin-top:0">Euler Stream API key${st.hasKey ? ` <span class="note">(saved, ends ${esc(st.keyHint)}; leave empty to keep it)</span>` : ''}</label><input type="password" id="ttk" autocomplete="off" placeholder="${st.hasKey ? 'Paste a new key to replace it' : 'Paste the key from your Euler Stream dashboard'}" maxlength="300" style="width:100%"${st.hasKey ? '' : ' required'}></div>
+  <div class="row" style="grid-column:1/-1"><button class="btn pri" type="submit">${ready ? 'Save changes' : 'Save and connect'}</button></div></form>
+  <ol class="steps"><li>${st.hasKey ? '✅ Euler Stream key saved.' : 'Make a free account at <a href="https://www.eulerstream.com/register" target="_blank" rel="noopener">eulerstream.com</a>, open its Dashboard, create an API key and paste it above with your TikTok username.'}</li>
+  <li>In TikTok LIVE Studio (or OBS), add a <b>Link / Browser source</b> of 1080 × 1920 with this address: <code>${esc(cloud)}</code> <button class="btn sm" data-act="ttcopy" data-t="${esc(cloud)}"${ready ? '' : ' disabled'}>Copy</button></li>
+  <li>Go live. Within a few seconds the game shows <b>@${esc(st.username || 'yourname')}</b> at the top; before your LIVE starts it says <i>waiting for LIVE</i>.</li></ol>
+  <details style="margin-top:12px"><summary class="note" style="cursor:pointer">Or use the bridge on your own computer instead</summary>
+  <ol class="steps"><li>On the computer you stream from, in <b>tiktok-live</b> (thesportsgame-youtube repo) run <code>npm install</code> once, then <code>npm start -- @yourname</code>.</li>
+  <li>Use this address in LIVE Studio instead: <code>${esc(live)}</code> <button class="btn sm" data-act="ttcopy" data-t="${esc(live)}">Copy</button></li></ol></details></section>`;
 }
 /** Small, safe Markdown renderer for breakdowns: headings, tables, lists, quotes, code, bold, italics, links. Everything is escaped first. */
 function md(src) {
@@ -1050,6 +1059,10 @@ document.addEventListener('submit', async e => {
       } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Find businesses'; } }
     } else if (f.id === 'gplacef') {
       await handlers.gplace({ dataset: {} });
+    } else if (f.id === 'ttf') {
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Checking…';
+      try { const r = await api('PUT', '/api/tiktok/settings', { username: $('#ttu').value, eulerKey: $('#ttk').value || undefined }); await render(); toast(r.hasKey ? `Ready: the games will connect to @${r.username}` : 'Saved. Add your Euler Stream key to connect.'); }
+      finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Save'; } }
     } else if (f.id === 'gamef') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
       try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); f.reset(); await render(); toast('Added to the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); }

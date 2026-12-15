@@ -12,13 +12,15 @@ const FX = window.BOMB_RUN_EFFECTS;
 const Q = (() => {
   const q = new URLSearchParams(location.search);
   // A hosted copy (window.TIKTOK_HOSTED, set by export-hosted.mjs) plays a demo with a bot crowd unless ?bridge= is given
-  if (window.TIKTOK_HOSTED && !q.has('bridge') && !q.has('sim')) { q.set('sim', '1'); q.set('auto', '1'); }
+  if (window.TIKTOK_HOSTED && !q.has('bridge') && !q.has('tiktok') && !q.has('sim')) { q.set('sim', '1'); q.set('auto', '1'); }
   return q;
 })();
 // ?bridge=localhost:8080 links this page to a bridge server at another address (a hosted copy linking to your own computer)
 const BRIDGE = Q.get('bridge');
 const WS_URL = BRIDGE ? (/^wss?:\/\//.test(BRIDGE) ? BRIDGE : 'ws://' + BRIDGE).replace(/\/(ws)?$/, '') + '/ws' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-const USE_BRIDGE = !!BRIDGE || (!window.TIKTOK_HOSTED && /^https?:$/.test(location.protocol));
+// ?tiktok=yourname connects through the HQ app and Euler Stream instead (shared/tiktok-cloud.js)
+const CLOUD = Q.get('tiktok');
+const USE_BRIDGE = !CLOUD && !!BRIDGE || (!window.TIKTOK_HOSTED && /^https?:$/.test(location.protocol));
 const LEN = CFG.levelLength, COURSE = CFG.levels * LEN;
 const $ = id => document.getElementById(id);
 
@@ -300,7 +302,7 @@ function giftEffect(name, coins) {
 const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE doubles likes (shared/hype.js)
 function handle(ev) {
   if (!ev || !ev.type) return;
-  if (ev.type === 'status') { if ('connected' in ev) G.connected = ev.connected; if (ev.username) G.username = ev.username; return; }
+  if (ev.type === 'status') { if ('connected' in ev) G.connected = ev.connected; if ('note' in ev) G.note = ev.note; if (ev.username) G.username = ev.username; return; }
   if (ev.type === 'viewers') { G.viewers = ev.count; return; }
   if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
@@ -385,7 +387,7 @@ function updateHud(dt) {
   chips.push(`⚡ ${speed().toFixed(1)} m/s`);
   $('chips').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   stage.classList.toggle('cine', G.state === 'finale' || G.state === 'won');
-  $('conn').textContent = G.connected ? (G.username ? '@' + G.username : 'connected') : G.mode === 'sim' ? 'simulator' : 'waiting for LIVE';
+  $('conn').textContent = G.connected ? (G.username ? '@' + G.username : 'connected') : G.note || (G.mode === 'sim' ? 'simulator' : 'waiting for LIVE');
   if (bannerTimer > 0 && (bannerTimer -= dt) <= 0) document.querySelector('#banner .b').classList.remove('on');
   if (hudDirty || Math.random() < 0.1) {
     hudDirty = false;
@@ -528,7 +530,7 @@ function connect() {
   ws.onmessage = e => { try { handle(JSON.parse(e.data)); } catch {} };
   ws.onclose = () => { ws = null; G.connected = false; setTimeout(connect, 3000); };
 }
-if (USE_BRIDGE) connect();
+if (CLOUD && window.TikTokCloud) TikTokCloud.start(CLOUD, handle); else if (USE_BRIDGE) connect();
 
 // ---------------- simulator ----------------
 const NAMES = ['Kai', 'Zara', 'Leo', 'Maya', 'Thabo', 'Lena', 'Omar', 'Sofia', 'Jay', 'Nia', 'Luca', 'Aiden', 'Priya', 'Mateo', 'Amara', 'Finn', 'Yuki', 'Sipho', 'Chloe', 'Ravi'];

@@ -8,13 +8,15 @@
 const Q = (() => {
   const q = new URLSearchParams(location.search);
   // A hosted copy (window.TIKTOK_HOSTED, set by export-hosted.mjs) plays a demo with a bot crowd unless ?bridge= is given
-  if (window.TIKTOK_HOSTED && !q.has('bridge') && !q.has('sim')) { q.set('sim', '1'); q.set('auto', '1'); }
+  if (window.TIKTOK_HOSTED && !q.has('bridge') && !q.has('tiktok') && !q.has('sim')) { q.set('sim', '1'); q.set('auto', '1'); }
   return q;
 })();
 // ?bridge=localhost:8080 links this page to a bridge server at another address (a hosted copy linking to your own computer)
 const BRIDGE = Q.get('bridge');
 const WS_URL = BRIDGE ? (/^wss?:\/\//.test(BRIDGE) ? BRIDGE : 'ws://' + BRIDGE).replace(/\/(ws)?$/, '') + '/ws' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-const USE_BRIDGE = !!BRIDGE || (!window.TIKTOK_HOSTED && /^https?:$/.test(location.protocol));
+// ?tiktok=yourname connects through the HQ app and Euler Stream instead (shared/tiktok-cloud.js)
+const CLOUD = Q.get('tiktok');
+const USE_BRIDGE = !CLOUD && !!BRIDGE || (!window.TIKTOK_HOSTED && /^https?:$/.test(location.protocol));
 const CFG = {
   goalsToWin: +Q.get('goals') || 3,
   sim: Q.has('sim'),
@@ -167,7 +169,7 @@ function newRound() {
 const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE doubles likes (shared/hype.js)
 function handle(ev) {
   if (!ev || !ev.type) return;
-  if (ev.type === 'status') { if ('connected' in ev) S.connected = ev.connected; if (ev.username) S.username = ev.username; return; }
+  if (ev.type === 'status') { if ('connected' in ev) S.connected = ev.connected; if ('note' in ev) S.note = ev.note; if (ev.username) S.username = ev.username; return; }
   if (ev.type === 'viewers') { S.viewers = ev.count; return; }
   if (!ev.user) return;
   if (window.HYPE) HYPE.feed(ev);
@@ -270,7 +272,7 @@ function drawHeader(time) {
   // connection + viewers
   const dot = S.connected ? '#22c55e' : S.mode === 'sim' ? '#f59e0b' : '#64748b';
   g.fillStyle = dot; g.beginPath(); g.arc(46, 46, 10, 0, 7); g.fill();
-  const label = S.connected ? (S.username ? '@' + S.username : 'connected') : S.mode === 'sim' ? 'simulator' : 'waiting for LIVE';
+  const label = S.connected ? (S.username ? '@' + S.username : 'connected') : S.note || (S.mode === 'sim' ? 'simulator' : 'waiting for LIVE');
   text(label, 66, 56, 26, '#94a3b8', 600);
   text(`👀 ${S.viewers}   ❤️ ${S.totalLikes}`, W - 34, 56, 26, '#94a3b8', 600, 'right');
 }
@@ -460,7 +462,7 @@ function connect() {
   ws.onclose = () => { ws = null; S.connected = false; setTimeout(connect, 3000); };
   ws.onerror = () => {};
 }
-connect();
+if (CLOUD && window.TikTokCloud) TikTokCloud.start(CLOUD, handle); else connect();
 
 // ---------------- simulator ----------------
 const NAMES = ['Kai', 'Zara', 'Leo', 'Maya', 'Thabo', 'Lena', 'Omar', 'Sofia', 'Jay', 'Nia', 'Luca', 'Aiden', 'Priya', 'Mateo', 'Amara', 'Finn', 'Yuki', 'Sipho', 'Chloe', 'Ravi', 'Ivy', 'Ben', 'Noor', 'Tariq'];

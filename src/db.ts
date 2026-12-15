@@ -99,6 +99,9 @@ async function migrate() {
   // Find clients: businesses found on OpenStreetMap, their check and the email waiting to be sent (see prospects.ts)
   await db.execute("CREATE TABLE IF NOT EXISTS prospects (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, osm_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, town TEXT NOT NULL, area TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, overall REAL, rating TEXT, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', error TEXT, created_at TEXT NOT NULL, checked_at TEXT, sent_at TEXT, UNIQUE (workspace_id, osm_id))");
   await db.execute("CREATE INDEX IF NOT EXISTS prospects_status ON prospects(status, created_at)");
+  // TikTok LIVE games: the TikTok username the games connect to, and the Euler Stream key (encrypted) they use (see tiktokLive.ts)
+  await db.execute("CREATE TABLE IF NOT EXISTS tiktok_live (workspace_id TEXT PRIMARY KEY, username TEXT NOT NULL, euler_key_enc TEXT, euler_account INTEGER, updated_at TEXT NOT NULL)");
+  await db.execute("CREATE INDEX IF NOT EXISTS tiktok_live_user ON tiktok_live(username)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;

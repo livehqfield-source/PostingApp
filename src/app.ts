@@ -17,6 +17,7 @@ import { decrypt } from "./security.js";
 import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
 import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, rootPlaceOf, starterPlace, titleOf, universeOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
+import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tiktokLive.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
@@ -148,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -987,6 +988,40 @@ app.post("/api/ai/variant", async (c) => {
 const GAME_COLS = "id, url, note, status, title, error, created_at, finished_at";
 // A claim the task never finished (it stopped part-way) goes back in the queue after 3 hours.
 const requeueStale = (w: string) => run("UPDATE game_reports SET status='queued' WHERE workspace_id=? AND status='working' AND finished_at < ?", w, new Date(Date.now() - 3 * 3600_000).toISOString());
+/* ---------------- TikTok LIVE games (public/tiktok/, cloud connection through Euler Stream) ---------------- */
+interface TikTokLiveRow { username: string; euler_key_enc: string | null; euler_account: number | null; updated_at: string }
+app.get("/api/tiktok/settings", async (c) => {
+  const r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE workspace_id=?", ws(c));
+  return c.json({ username: r?.username ?? "", hasKey: !!r?.euler_key_enc, keyHint: r?.euler_key_enc ? "…" + decrypt(r.euler_key_enc).slice(-4) : "", updatedAt: r?.updated_at ?? null });
+});
+app.put("/api/tiktok/settings", async (c) => {
+  const b = z.object({ username: z.string().max(100), eulerKey: z.string().trim().max(300).optional() }).parse(await c.req.json());
+  const username = cleanTikTokUser(b.username);
+  if (!username) throw new HttpError(400, "That doesn't look like a TikTok username. Use the name after the @, e.g. thesportsgame.");
+  const taken = await get<{ workspace_id: string }>("SELECT workspace_id FROM tiktok_live WHERE username=? AND workspace_id<>?", username, ws(c));
+  if (taken) throw new HttpError(409, "Another workspace already uses that TikTok username.");
+  const old = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE workspace_id=?", ws(c));
+  let keyEnc = old?.euler_key_enc ?? null, account = old?.euler_account ?? null;
+  if (b.eulerKey) {
+    try { account = (await eulerAccount(b.eulerKey)).id; } catch (e) { throw new HttpError(400, `Euler Stream didn't accept that key: ${(e as Error).message}`); }
+    keyEnc = encrypt(b.eulerKey);
+  }
+  await run("INSERT INTO tiktok_live (workspace_id, username, euler_key_enc, euler_account, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET username=excluded.username, euler_key_enc=excluded.euler_key_enc, euler_account=excluded.euler_account, updated_at=excluded.updated_at", ws(c), username, keyEnc, account, now());
+  await logActivity(ws(c), b.eulerKey ? `Saved the TikTok LIVE games connection for @${username} (new Euler Stream key)` : `Set the TikTok LIVE games username to @${username}`);
+  return c.json({ ok: true, username, hasKey: !!keyEnc });
+});
+// Public: a game page (in TikTok LIVE Studio or OBS, not logged in) asks for a short-lived token for the saved username only.
+app.get("/api/tiktok/token", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const user = cleanTikTokUser(c.req.query("user") ?? "");
+  const r = user ? await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE username=?", user) : undefined;
+  if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
+  if (!r.euler_key_enc || !r.euler_account) return c.json({ error: "no Euler Stream key in HQ" }, 409);
+  if (!tokenAllowed(user)) return c.json({ error: "too many tries, waiting" }, 429);
+  try { return c.json({ token: await eulerToken(decrypt(r.euler_key_enc), r.euler_account, user), user }); }
+  catch (e) { return c.json({ error: "Euler Stream: " + (e as Error).message }, 502); }
+});
+
 app.get("/api/games", async (c) => {
   await requeueStale(ws(c));
   return c.json(await all(`SELECT ${GAME_COLS} FROM game_reports WHERE workspace_id=? ORDER BY created_at DESC LIMIT 100`, ws(c)));
