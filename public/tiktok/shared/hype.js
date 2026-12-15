@@ -64,6 +64,13 @@
   document.readyState === 'loading' ? addEventListener('DOMContentLoaded', mount) : mount();
 
   // ---------- sound ----------
+  if (new URLSearchParams(location.search).get('sound') === '0') {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      class Muted extends AC { constructor(...a) { super(...a); this._m = super.createGain(); this._m.gain.value = 0; this._m.connect(super.destination); } get destination() { return this._m || super.destination; } }
+      window.AudioContext = window.webkitAudioContext = Muted;
+    }
+  }
   let ac = null;
   const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
   addEventListener('pointerdown', audio);
@@ -74,28 +81,63 @@
     v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.03); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(v).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
   };
-  // HYPE MODE beat: kick, clap and bass at 128 bpm, scheduled a little ahead
-  let beatNext = 0, beatStep = 0;
-  function noise(a, t, dur, vol, hp) {
+  // HYPE MODE music: a 4-chord loop (Am F C G) at 120 bpm with drums, bass, pads and a lead that changes
+  // every few bars. It fades in and out, has its own volume, and keeps time with its own timer (not the
+  // game's frame rate, which can be low in LIVE Studio). ?music=0 turns it off.
+  const MUSIC_ON = new URLSearchParams(location.search).get('music') !== '0';
+  const BPM = 120, STEP = 60 / BPM / 4; // sixteenth notes
+  const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // MIDI notes: Am F C G
+  const LEADS = [[0, 1, 2, 1], [2, 1, 0, 1], [0, 2, 1, 2], [2, 0, 1, 0]];
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  let bus = null, musicStep = 0, musicNext = 0, musicTimer = 0, musicWant = 0;
+  function noise(a, t, dur, vol, hp, out) {
     const b = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const src = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain();
     src.buffer = b; f.type = 'highpass'; f.frequency.value = hp; v.gain.value = vol;
-    src.connect(f).connect(v).connect(a.destination); src.start(t);
+    src.connect(f).connect(v).connect(out); src.start(t);
   }
-  function beat() {
+  function note(a, out, f, t, dur, type, vol, cutoff = 4000) {
+    const o = a.createOscillator(), v = a.createGain(), lp = a.createBiquadFilter();
+    o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cutoff;
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(vol, t + Math.min(0.02, dur / 4));
+    v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp).connect(v).connect(out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function musicTick() {
     const a = ac; if (!a || a.state !== 'running') return;
-    const spb = 60 / 128 / 2; // eighth notes
-    if (beatNext < a.currentTime) beatNext = a.currentTime + 0.05;
-    while (beatNext < a.currentTime + 0.2) {
-      const t = beatNext, k = beatStep % 8;
-      if (k % 2 === 0) { const o = a.createOscillator(), v = a.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); v.gain.setValueAtTime(0.32, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(v).connect(a.destination); o.start(t); o.stop(t + 0.2); }
-      else noise(a, t, 0.04, 0.05, 7000);
-      if (k === 2 || k === 6) noise(a, t, 0.12, 0.12, 1500);
-      const bass = [55, 55, 65.4, 49][Math.floor(beatStep / 8) % 4];
-      if (k % 2 === 1) { const o = a.createOscillator(), v = a.createGain(); o.type = 'sawtooth'; o.frequency.value = bass; v.gain.setValueAtTime(0.06, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(v).connect(a.destination); o.start(t); o.stop(t + 0.22); }
-      beatNext += spb; beatStep++;
+    if (!bus) { // master: fade, soft limiter
+      const comp = a.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+      bus = a.createGain(); bus.gain.value = 0.0001; bus.connect(comp).connect(a.destination);
     }
+    bus.gain.setTargetAtTime(musicWant ? 0.9 : 0.0001, a.currentTime, musicWant ? 0.6 : 0.8);
+    if (!musicWant && bus.gain.value < 0.003) { clearInterval(musicTimer); musicTimer = 0; return; }
+    if (musicNext < a.currentTime) musicNext = a.currentTime + 0.05;
+    while (musicNext < a.currentTime + 0.25) {
+      const t = musicNext, s = musicStep % 16, bar = Math.floor(musicStep / 16), chord = CHORDS[bar % 4];
+      const section = Math.floor(bar / 4) % 4;             // 0 intro, 1 groove, 2 lead, 3 lead + breakdown at the end
+      const breakdown = section === 3 && bar % 4 === 3;
+      if (!breakdown && s % 4 === 0) { // kick on every beat, softer on the off-beats of a bar
+        const o = a.createOscillator(), v = a.createGain();
+        o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        v.gain.setValueAtTime(s % 8 === 0 ? 0.5 : 0.36, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(v).connect(bus); o.start(t); o.stop(t + 0.25);
+      }
+      if (s === 4 || s === 12) noise(a, t, 0.16, 0.14, 1200, bus);                // clap
+      if (section > 0 && s % 2 === 1) noise(a, t, 0.03, s % 4 === 3 ? 0.05 : 0.025, 8000, bus); // hats
+      if (!breakdown && s % 2 === 0) note(a, bus, hz(chord[0] - 24 + (s % 8 === 6 ? 12 : 0)), t, STEP * 1.8, 'triangle', 0.2, 900); // bass
+      if (s === 0) chord.forEach(n => note(a, bus, hz(n), t, STEP * 15, 'sawtooth', 0.025, 1400)); // pad
+      if (section >= 2) { // lead arpeggio: pattern changes every 4 bars
+        const pat = LEADS[(Math.floor(bar / 4) + bar) % LEADS.length];
+        if (s % 2 === 0 && !(s === 14 && bar % 2)) note(a, bus, hz(chord[pat[(s / 2) % 4]] + 12), t, STEP * 1.6, 'square', 0.035, 2600);
+      }
+      musicNext += STEP; musicStep++;
+    }
+  }
+  function music(on) {
+    if (!MUSIC_ON) return;
+    musicWant = on ? 1 : 0;
+    if (on && !musicTimer) { if (!ac) audio(); musicStep = 0; musicNext = 0; musicTimer = setInterval(musicTick, 50); }
   }
   const sfx = {
     level: n => { tone(220, 880 * n, 0.6, 'sawtooth', 0.05); tone(330, 1320 * n, 0.6, 'square', 0.03, 0.05); },
@@ -133,7 +175,7 @@
   function setLevel(n) {
     if (n === level) return;
     const up = n > level; level = n;
-    root.classList.toggle('on', n === 3);
+    root.classList.toggle('on', n === 3); music(n === 3);
     if (n === 3) hypeUntil = now + HYPE_HOLD;
     if (up && n > 0) {
       const el = $('.lvl'), L = LEVELS[n];
@@ -216,6 +258,7 @@
     mult: () => (level === 3 ? 2 : 1),
     level: () => level,
     likes: () => likes,
+    musicState: () => ({ step: musicStep, on: !!musicWant, gain: bus ? +bus.gain.value.toFixed(3) : 0, ctx: ac ? ac.state : 'none' }),
     celebrate: (x, y) => { confetti(x ?? W / 2, y ?? 800, 220); confetti(200, 1200, 80); confetti(880, 1200, 80); },
     confetti,
     /** Where the meter sits: { meterTop, meterBottom } in stage pixels. */
@@ -243,7 +286,6 @@
     }
 
     g.clearRect(0, 0, W, H);
-    if (level === 3) beat();
     if (opts.speedLines && level === 3) {
       for (let k = 0; k < 3; k++) if (lines.length < 60) { const a = Math.random() * Math.PI * 2; lines.push({ a, r: 380 + Math.random() * 200, v: 2600 + Math.random() * 1600, len: 120 + Math.random() * 220, t: 0 }); }
     }
