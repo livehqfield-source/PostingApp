@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goal Rush LIVE</title>
+<script>window.TIKTOK_HOSTED = true;</script>
+<style>
+  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{height:100%;max-width:100%;aspect-ratio:9/16;object-fit:contain;display:block}
+  #sim h3{cursor:pointer;user-select:none}#sim.min>*:not(h3){display:none}#sim.min{width:auto}#sim.min h3{margin:0}
+  #sim{position:fixed;right:12px;top:12px;width:230px;background:#111827ee;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:10px;font-size:13px;display:none;z-index:5}
+  #sim h3{margin:0 0 8px;font-size:14px}
+  #sim button{width:100%;margin:3px 0;padding:7px;border:0;border-radius:8px;background:#1f2937;color:#f9fafb;font-size:13px;cursor:pointer;text-align:left}
+  #sim button:hover{background:#374151}
+  #sim .row{display:flex;gap:4px}
+  #sim .row button{text-align:center}
+  #sim small{color:#9ca3af;display:block;margin-top:6px;line-height:1.35}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1920"></canvas></div>
+<div id="sim">
+  <h3>Simulator (test without going live)</h3>
+  <div class="row"><button data-t="join1">Join 1</button><button data-t="join2">Join 2</button><button data-t="join3">Join 3</button><button data-t="join4">Join 4</button></div>
+  <button data-t="comment">💬 Comment (random viewer)</button>
+  <button data-t="likes">❤️ 15 likes</button>
+  <button data-t="follow">➕ Follow</button>
+  <button data-t="share">↗️ Share</button>
+  <button data-t="rose">🌹 Rose (1 coin)</button>
+  <button data-t="mid">🍩 Donut (30 coins)</button>
+  <button data-t="big">🦁 Lion (100+ coins)</button>
+  <button data-t="storm" id="stormBtn">🤖 Start bot crowd</button>
+  <small>Keys: 1-4 join · C comment · L likes · F follow · S share · G gift · B bot crowd · R reset round</small>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

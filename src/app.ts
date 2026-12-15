@@ -54,8 +54,8 @@ app.use("*", async (c, next) => {
   else if (c.req.method === "GET" && c.res.status === 200 && !c.res.headers.has("Cache-Control") && /\.(webp|jpe?g|png|svg|ico|woff2)$/.test(c.req.path)) c.header("Cache-Control", "public, max-age=604800");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
-  // The game hub (public/hub/) is shown inside the Game store page, so only it may be framed, and only by this site
-  c.header("X-Frame-Options", c.req.path.startsWith("/hub/") ? "SAMEORIGIN" : "DENY");
+  // The game hub (public/hub/) and TikTok games (public/tiktok/) are shown inside the app's pages, so only they may be framed, and only by this site
+  c.header("X-Frame-Options", /^\/(hub|tiktok)\//.test(c.req.path) ? "SAMEORIGIN" : "DENY");
 });
 
 // CSRF guard: state-changing API calls must be JSON, which a cross-site form can't send.

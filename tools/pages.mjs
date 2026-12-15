@@ -31,7 +31,7 @@ const pages = [];
 for (const p of walk(OUT)) {
   if (p.endsWith(".html")) {
     writeFileSync(p, fixHtml(readFileSync(p, "utf8")));
-    if (!/\/work\/|\/hub\/|(404|app|login|review)\.html$/.test(p)) pages.push(relative(OUT, p).replace(/(index)?\.html$/, ""));
+    if (!/\/work\/|\/hub\/|\/tiktok\/|(404|app|login|review)\.html$/.test(p)) pages.push(relative(OUT, p).replace(/(index)?\.html$/, ""));
   } else if (p.endsWith(".css")) writeFileSync(p, readFileSync(p, "utf8").replace(/url\((['"]?)(\/[^)'"]*)\1\)/g, (_, q, u) => `url(${q}${fix(u)}${q})`));
 }
 writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${SITE}/sitemap.xml\n`);

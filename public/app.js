@@ -84,8 +84,8 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['games', 'Game store'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', tiktok: '<path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.5 5 5"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['games', 'Game store'], ['tiktok', 'TikTok'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0, leadCount = 0;
 async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
@@ -744,6 +744,30 @@ async function vGames() {
     <div class="row">${g.status === 'failed' ? `<button class="btn sm pri" data-act="gretry" data-id="${esc(g.id)}">Try again</button>` : `<button class="btn sm${g.status === 'done' ? ' pri' : ''}" data-act="gopen" data-id="${esc(g.id)}">${g.status === 'done' ? 'Open' : 'View'}</button>`}<button class="btn sm" data-act="gdel" data-id="${esc(g.id)}">Delete</button></div></div>`).join('')}</div>`
     : '<div class="empty">No games yet. Paste a game\'s link above.</div>'}`;
 }
+/* TikTok LIVE games (public/tiktok/, exported from thesportsgame-youtube's tiktok-live). They play a demo here;
+   on a LIVE they run in TikTok LIVE Studio or OBS, linked to the bridge on your own computer with ?bridge=localhost:8080. */
+const TT_GAMES = [
+  { id: 'snow-day', name: '❄️ Snow Day Stadium', about: 'The pitch is buried under 1,000,000 kg of snow and the viewers clear it before kick-off. Likes speed up the groundskeeper\'s snowblower, comments put named shovellers on the pitch, follows and shares bring a squad and a snowblower, and gifts send plow trucks or sabotage with blizzards, snowmen and avalanches.',
+    gifts: [['Rose', 'shovel helper'], ['Ice Cream Cone', 'snowball the keeper (bad)'], ['Finger Heart', 'snowblower helper'], ['Rosa', 'shovel squad ×5'], ['Perfume', 'snow cloud (bad)'], ['Doughnut', 'snow plow'], ['Paper Crane', 'blizzard (bad)'], ['Confetti', 'giant snowman (bad)'], ['Hand Hearts', 'plow fleet ×3'], ['Corgi', 'heat wave'], ['Money Gun', 'avalanche (bad)']] },
+  { id: 'bomb-run', name: '💣 Bomb Run', about: 'A runner carries a lit bomb through a 10-level obstacle course. Likes make them run faster; gifts boost, add fuse time, shield or skip levels, or sabotage: drop the bomb, freeze the runner, or send them back a level.',
+    gifts: [['Rose', 'speed boost'], ['Finger Heart', 'more fuse time'], ['Rosa', 'shield'], ['Perfume', 'drop the bomb (bad)'], ['Doughnut', 'freeze (bad)'], ['Paper Crane', 'skip half a level'], ['Hand Hearts', 'back a level (bad)'], ['Confetti', 'skip a level'], ['Corgi', 'detonate (bad)'], ['Money Gun', 'skip 2 levels']] },
+  { id: 'goal-rush', name: '⚽ Goal Rush', about: 'Four teams race their balls into the net. Viewers comment 1, 2, 3 or 4 to join a team; their comments, likes, follows, shares and gifts push the team\'s ball forward. First team to 3 goals wins the round.',
+    gifts: [['Any gift', 'pushes the sender\'s team forward (3 per coin)'], ['30+ coins (Doughnut…)', 'power shot'], ['100+ coins (Hand Hearts, Corgi…)', 'super strike: instant goal']] },
+];
+function vTikTok() {
+  const g = TT_GAMES.find(x => x.id === ui.tt) || TT_GAMES[0], url = `/tiktok/${g.id}/`, live = location.origin + url + '?bridge=localhost:8080';
+  return `<div class="head"><div><h1>TikTok</h1><p class="sub">Interactive games for TikTok LIVE: viewers play through comments, likes, follows, shares and gifts. Each one plays a demo here with a pretend crowd; tap <b>▸ Simulator</b> at the top of a game to send test gifts yourself.</p></div></div>
+  <div class="row" style="margin-bottom:14px">${TT_GAMES.map(x => `<button class="btn${x.id === g.id ? ' pri' : ''}" data-act="ttpick" data-id="${x.id}"${x.id === g.id ? ' aria-pressed="true"' : ''}>${esc(x.name)}</button>`).join('')}</div>
+  <section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>${esc(g.name)}</h2><a class="btn pri" href="${url}" target="_blank" rel="noopener">Open full screen</a></div>
+  <p class="note" style="margin-top:4px">${esc(g.about)}</p>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;align-items:flex-start">
+  <iframe src="${url}" title="${esc(g.name)}" allow="autoplay; fullscreen" style="display:block;height:min(80vh,860px);aspect-ratio:9/16;max-width:100%;border:0;border-radius:12px;background:#0b1020"></iframe>
+  <div style="flex:1;min-width:240px"><h2 style="font-size:16px">Gifts</h2><table class="stack" style="margin-top:6px"><tbody>${g.gifts.map(([n, e]) => `<tr><td data-l="Gift">${esc(n)}</td><td data-l="Does">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div></section>
+  <section class="panel tint gsec"><div class="row" style="justify-content:space-between"><h2>Use it on your LIVE</h2><button class="btn" data-act="ttcopy" data-t="${esc(live)}">Copy LIVE Studio link</button></div>
+  <ol class="steps"><li>On the computer you stream from, start the TikTok bridge: in <b>tiktok-live</b> (thesportsgame-youtube repo) run <code>npm install</code> once, then <code>TIKTOK_USERNAME=yourname npm start</code>. It reads your LIVE's comments, likes and gifts.</li>
+  <li>In TikTok LIVE Studio (or OBS), add a <b>Link / Browser source</b> of 1080 × 1920 with this address: <code>${esc(live)}</code></li>
+  <li>Go live. The game says <b>@yourname</b> at the top once the bridge is connected. Without the bridge it plays the demo.</li></ol></section>`;
+}
 /** Small, safe Markdown renderer for breakdowns: headings, tables, lists, quotes, code, bold, italics, links. Everything is escaped first. */
 function md(src) {
   const inl = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
@@ -794,7 +818,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, games: vGames, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, games: vGames, tiktok: vTikTok, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -921,6 +945,8 @@ const handlers = {
   async logout() { await api('POST', '/api/auth/logout', {}); ME = null; location.replace('/login'); },
   gopen(el) { ui.game = el.dataset.id; render(); window.scrollTo(0, 0); },
   gback() { ui.game = null; render(); },
+  ttpick(el) { ui.tt = el.dataset.id; render(); },
+  async ttcopy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
   async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); },
   async gcopy(el) { const t = ui.gameDoc?.[el.dataset.w] || ''; try { await navigator.clipboard.writeText(t); toast(el.dataset.w === 'roblox' ? 'Roblox prompt copied' : el.dataset.w === 'prompt' ? 'Build prompt copied' : 'Breakdown copied'); } catch { toast('Copy blocked by the browser. Select the text and copy it.'); } },

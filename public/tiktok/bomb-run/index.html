@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bomb Run LIVE</title>
+<script>window.TIKTOK_HOSTED = true;</script>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #stage{position:absolute;left:50%;top:50%;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;color:#fff}
+  #stage canvas{position:absolute;inset:0;width:1080px;height:1920px}
+  .hud{position:absolute;pointer-events:none}
+  .panel{box-sizing:border-box;background:rgba(8,12,28,.78);border-radius:26px;border:2px solid rgba(255,255,255,.08)}
+  #top{left:30px;right:30px;top:24px;padding:18px 26px 20px}
+  #title{display:flex;align-items:center;gap:16px;font-size:58px;font-weight:900;letter-spacing:1px}
+  #live{font-size:24px;background:#ef4444;padding:6px 14px;border-radius:999px;font-weight:900}
+  #conn{margin-left:auto;font-size:22px;color:#94a3b8;font-weight:600;text-align:right}
+  #lvlrow{display:flex;align-items:baseline;gap:18px;margin-top:6px}
+  #level{font-size:44px;font-weight:900;color:#fde047}
+  #runinfo{font-size:24px;color:#cbd5e1;font-weight:700}
+  #chips{margin-left:auto;display:flex;gap:10px}
+  .chip{font-size:26px;font-weight:800;padding:6px 14px;border-radius:999px;background:#1e293b}
+  #fusewrap{margin-top:14px;display:flex;align-items:center;gap:16px}
+  #fuseicon{font-size:46px}
+  #fusebar{flex:1;height:44px;border-radius:22px;background:#1e293b;overflow:hidden;position:relative}
+  #fusefill{position:absolute;inset:0;width:100%;background:linear-gradient(90deg,#ef4444,#f97316,#fde047);border-radius:22px}
+  #fusetext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;text-shadow:0 2px 4px #000}
+  #fusewrap.danger #fusebar{animation:shake .25s infinite}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  #course{margin-top:14px;height:16px;border-radius:8px;background:#1e293b;position:relative}
+  #coursefill{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:#22c55e}
+  .cp{position:absolute;top:-5px;width:6px;height:26px;margin-left:-3px;background:#64748b;border-radius:3px}
+  .cp.done{background:#22c55e}
+  #me{position:absolute;top:-17px;font-size:34px;margin-left:-17px;transition:left .2s}
+  #gifts{left:30px;top:1180px;width:1020px;padding:16px 22px;transition:opacity .5s}
+  .cine #gifts{opacity:0}
+  #gifts h3,#boards h3{margin:0 0 8px;font-size:28px;font-weight:900;color:#fde047}
+  #gifts .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}
+  .g{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:700;white-space:nowrap}
+  .g .n{color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;max-width:205px}
+  .g .c{color:#94a3b8;font-size:19px}
+  .g .e{margin-left:auto;font-weight:900}
+  .good{color:#4ade80}.bad{color:#f87171}
+  #free{margin-top:8px;font-size:20px;color:#cbd5e1;font-weight:600}
+  #boards{left:30px;top:1530px;width:1020px;height:360px;display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:14px}
+  #boards .panel{padding:16px 18px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:700;margin:7px 0;white-space:nowrap}
+  .row .nm{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  .row .pt{margin-left:auto;font-weight:900}
+  .av{width:34px;height:34px;border-radius:50%;flex:none;background:#475569;display:grid;place-items:center;font-size:18px;font-weight:900;background-size:cover}
+  .feed{font-size:21px;font-weight:600;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:8px;align-items:center}
+  .feed b{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+  .empty{color:#64748b;font-size:22px}
+  #banner{left:0;right:0;top:350px;display:flex;justify-content:center}
+  #banner .b{padding:20px 44px;border-radius:30px;background:rgba(2,6,23,.9);border:5px solid #fde047;text-align:center;transform:scale(.6);opacity:0;transition:transform .2s,opacity .2s;max-width:900px}
+  #banner .b.on{transform:scale(1);opacity:1}
+  #banner .t{font-size:84px;font-weight:900;line-height:1.05}
+  #banner .s{font-size:32px;font-weight:700;color:#e2e8f0;margin-top:6px}
+  #flash{inset:0;background:#fff;opacity:0}
+  #sim h3{cursor:pointer;user-select:none}#sim.min>*:not(h3){display:none}#sim.min{width:auto}#sim.min h3{margin:0}
+  #sim{position:fixed;right:12px;top:12px;width:250px;background:#111827ee;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:10px;font-size:13px;display:none;z-index:5;max-height:96vh;overflow:auto}
+  #sim h3{margin:0 0 6px;font-size:14px}
+  #sim button{width:100%;margin:2px 0;padding:6px 8px;border:0;border-radius:8px;background:#1f2937;color:#f9fafb;font-size:13px;cursor:pointer;text-align:left}
+  #sim button:hover{background:#374151}
+  #sim button.good{border-left:4px solid #22c55e}#sim button.bad{border-left:4px solid #ef4444}
+  #sim small{color:#9ca3af;display:block;margin-top:6px}
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="stage">
+  <div id="flash" class="hud"></div>
+  <div id="top" class="hud panel">
+    <div id="title">💣 BOMB RUN <span id="live">● LIVE</span><span id="conn">connecting…</span></div>
+    <div id="lvlrow"><span id="level">LEVEL 1 / 10</span><span id="runinfo">Run #1</span><span id="chips"></span></div>
+    <div id="fusewrap"><span id="fuseicon">🧨</span><div id="fusebar"><div id="fusefill"></div><div id="fusetext">32.0 s</div></div></div>
+    <div id="course"><div id="coursefill"></div><span id="me">🏃</span></div>
+  </div>
+  <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
+  <div id="gifts" class="hud panel">
+    <h3>🎁 GIFTS CONTROL THE RUN</h3>
+    <div class="cols" id="giftlist"></div>
+    <div id="free">❤️ Tap likes = run faster · 💬 Comments cheer · ➕ Follow = <span id="followfx"></span> · ↗️ Share = <span id="sharefx"></span></div>
+  </div>
+  <div id="boards" class="hud">
+    <div class="panel"><h3>💚 HELPERS</h3><div id="helpers"></div></div>
+    <div class="panel"><h3>💀 SABOTEURS</h3><div id="saboteurs"></div></div>
+    <div class="panel"><h3>⚡ LIVE FEED</h3><div id="feed"></div></div>
+  </div>
+</div>
+<div id="sim">
+  <h3>Simulator (no live needed)</h3>
+  <button data-a="likes">❤️ 20 likes</button>
+  <button data-a="comment">💬 Comment</button>
+  <button data-a="follow">➕ Follow</button>
+  <button data-a="share">↗️ Share</button>
+  <div id="simgifts"></div>
+  <button data-a="storm" id="stormBtn">🤖 Start bot crowd</button>
+  <small>Keys: L likes · C comment · F follow · S share · B bot crowd · 1-9,0 gifts in list order</small>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
