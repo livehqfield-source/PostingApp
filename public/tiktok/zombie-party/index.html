@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zombie Block Party LIVE</title>
+<script>window.TIKTOK_HOSTED = true;</script>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #stage{position:absolute;left:50%;top:50%;width:1080px;height:1920px;overflow:hidden;color:#fff;transform-origin:50% 50%}
+  #stage canvas{position:absolute;inset:0;width:1080px;height:1920px}
+  #labels{position:absolute;inset:0;pointer-events:none;z-index:0}
+  .hud{position:absolute;pointer-events:none;z-index:2}
+  .panel{box-sizing:border-box;background:rgba(10,18,40,.8);border-radius:26px;border:2px solid rgba(255,255,255,.1)}
+  #top{left:30px;right:30px;top:24px;padding:16px 26px 20px;text-align:center}
+  #title{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:900;letter-spacing:.5px}
+  #live{font-size:22px;background:#ef4444;padding:5px 12px;border-radius:999px;font-weight:900}
+  #conn{margin-left:auto;font-size:21px;color:#94a3b8;font-weight:600}
+  #lbl{font-size:30px;font-weight:900;color:#bae6fd;margin-top:4px;letter-spacing:3px}
+  #count{font-size:118px;font-weight:900;line-height:1;margin:2px 0 6px;font-variant-numeric:tabular-nums;
+         background:linear-gradient(180deg,#fff,#bfe3ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+  #count small{font-size:50px}
+  #bar{height:22px;border-radius:11px;background:#1e293b;overflow:hidden}
+  #barfill{height:100%;width:0;background:linear-gradient(90deg,#22c55e,#a3e635);border-radius:11px}
+  #sub{display:flex;justify-content:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+  .chip{font-size:24px;font-weight:800;padding:5px 14px;border-radius:999px;background:#1e293b}
+  #cards{left:30px;width:660px;bottom:470px;display:flex;flex-direction:column-reverse;gap:10px}
+  .card{border-radius:20px;background:rgba(10,18,40,.92);border-left:10px solid #22c55e;padding:12px 18px;display:flex;gap:14px;align-items:center;animation:pop .25s ease-out}
+  .card.bad{border-left-color:#ef4444}
+  .card .ic{font-size:50px}
+  .card .t{font-size:30px;font-weight:900}
+  .card .s{font-size:22px;color:#cbd5e1;font-weight:600}
+  .card.out{opacity:0;transform:translateX(-40px);transition:all .4s}
+  @keyframes pop{from{transform:scale(.7) translateX(-60px);opacity:0}to{transform:none;opacity:1}}
+  #bottom{left:30px;right:30px;bottom:24px;height:430px;display:grid;grid-template-columns:1fr 1.15fr;gap:14px}
+  #bottom .panel{padding:14px 18px;overflow:hidden}
+  h3{margin:0 0 6px;font-size:26px;font-weight:900;color:#fde047}
+  .row{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:700;margin:6px 0;white-space:nowrap}
+  .row .nm{overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  .row .pt{margin-left:auto;font-weight:900;font-variant-numeric:tabular-nums}
+  .av{width:34px;height:34px;border-radius:50%;flex:none;background:#475569;display:grid;place-items:center;font-size:17px;font-weight:900;background-size:cover}
+  .g{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;white-space:nowrap;margin:1px 0}
+  .g .n{color:#e2e8f0}
+  .g .c{color:#94a3b8;font-size:18px}
+  .g .e{margin-left:auto;font-weight:900}
+  .good{color:#4ade80}.bad{color:#f87171}
+  .free{font-size:17px;color:#cbd5e1;font-weight:600;margin-top:6px;line-height:1.35}
+  .empty{color:#64748b;font-size:21px}
+  .sep{height:2px;background:rgba(255,255,255,.08);margin:8px 0}
+  #banner{left:0;right:0;top:420px;display:flex;justify-content:center}
+  #banner .b{padding:22px 46px;border-radius:30px;background:rgba(2,6,23,.9);border:5px solid #fde047;text-align:center;transform:scale(.6);opacity:0;transition:transform .25s,opacity .25s;max-width:920px}
+  #banner .b.on{transform:scale(1);opacity:1}
+  #banner .t{font-size:88px;font-weight:900;line-height:1.05;color:#fde047}
+  #banner .s{font-size:32px;font-weight:700;color:#e2e8f0;margin-top:8px}
+  #flash{inset:0;background:#fff;opacity:0}
+  .tag{padding:4px 12px;border-radius:999px;background:rgba(10,18,40,.85);color:#fff;font:800 20px system-ui,sans-serif;white-space:nowrap;border:3px solid #22c55e;transform:translateY(-6px)}
+  .tag.bad{border-color:#ef4444}
+  .tag.keeper{border-color:#fde047}
+
+  #herorow{display:flex;align-items:center;gap:18px;margin-top:10px}
+  #lvl{flex:none;width:150px;height:150px;border-radius:30px;background:linear-gradient(160deg,#facc15,#f97316);color:#1c1917;display:grid;place-items:center;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+  #lvl b{display:block;font-size:26px;font-weight:900;letter-spacing:2px;margin-top:10px}
+  #lvl span{display:block;font-size:78px;font-weight:900;line-height:.9;margin-bottom:12px}
+  #bars{flex:1;display:flex;flex-direction:column;gap:12px;text-align:left}
+  .bl{display:flex;justify-content:space-between;font-size:26px;font-weight:900;margin-bottom:4px}
+  .bar{height:30px;border-radius:15px;background:#1e293b;overflow:hidden;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:15px;transition:width .25s}
+  #xpfill{background:linear-gradient(90deg,#38bdf8,#a78bfa)}
+  #hpfill{background:linear-gradient(90deg,#ef4444,#f97316)}
+  #hpfill.shield{background:linear-gradient(90deg,#38bdf8,#e0f2fe)}
+  #lbl{font-size:24px}
+  .tag .hp{height:7px;border-radius:4px;background:#334155;margin-top:4px;overflow:hidden}
+  .tag .hp i{display:block;height:100%;background:#ef4444}
+  .tag.z1{border-color:#84cc16}.tag.z2{border-color:#ef4444}.tag.z3{border-color:#a855f7}.tag.z4{border-color:#64748b}.tag.z5{border-color:#f43f5e;font-size:28px;background:rgba(127,29,29,.9)}
+  .tag.hero{border-color:#facc15;font-size:24px}
+  .tag.dead{opacity:0;transition:opacity .5s}
+  #cards{top:392px;bottom:auto;flex-direction:column;width:600px}
+  #cards .card{padding:8px 16px}#cards .card .ic{font-size:40px}#cards .card .t{font-size:26px}
+  #banner{top:600px}
+  #sim h3{cursor:pointer;user-select:none}#sim.min>*:not(h3){display:none}#sim.min{width:auto}#sim.min h3{margin:0}
+  #sim{position:fixed;right:12px;top:12px;width:260px;background:#111827ee;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:10px;font-size:13px;display:none;z-index:5;max-height:96vh;overflow:auto}
+  #sim h3{margin:0 0 6px;font-size:14px;color:#fff}
+  #sim button{width:100%;margin:2px 0;padding:6px 8px;border:0;border-radius:8px;background:#1f2937;color:#f9fafb;font-size:13px;cursor:pointer;text-align:left}
+  #sim button:hover{background:#374151}
+  #sim button.good{border-left:4px solid #22c55e}#sim button.bad{border-left:4px solid #ef4444}
+  #sim small{color:#9ca3af;display:block;margin-top:6px}
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="stage">
+  <div id="labels"></div>
+  <div id="flash" class="hud"></div>
+  <div id="top" class="hud panel">
+    <div id="title">🧟 ZOMBIE BLOCK PARTY <span id="live">● LIVE</span><span id="conn">connecting…</span></div>
+    <div id="herorow">
+      <div id="lvl"><b>LEVEL</b><span id="lvln">1</span></div>
+      <div id="bars">
+        <div><div class="bl"><span>⭐ XP</span><span id="xptxt">0 / 10</span></div><div class="bar"><i id="xpfill"></i></div></div>
+        <div><div class="bl"><span>❤️ BARRICADE</span><span id="hptxt">100 / 100</span></div><div class="bar"><i id="hpfill"></i></div></div>
+      </div>
+    </div>
+    <div id="sub"></div>
+  </div>
+  <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
+  <div id="cards" class="hud"></div>
+  <div id="bottom" class="hud">
+    <div class="panel"><h3 style="color:#a3e635">🧟 TOP ZOMBIE SENDERS</h3><div id="senders"></div><div class="sep"></div><h3 style="color:#38bdf8">🛡️ TOP DEFENDERS</h3><div id="defenders"></div></div>
+    <div class="panel"><h3>🎁 GIFTS</h3><div id="giftlist"></div>
+      <div class="free">❤️ Every like = 1 zombie Lv 1 with your name · 💬 Comment = +XP for the hero<br>➕ Follow = <span id="followfx"></span> · ↗️ Share = <span id="sharefx"></span></div></div>
+  </div>
+</div>
+<div id="sim">
+  <h3>Simulator (no live needed)</h3>
+  <button data-a="likes">❤️ 10 likes (10 zombies)</button>
+  <button data-a="comment">💬 Comment (new viewer)</button>
+  <button data-a="follow">➕ Follow</button>
+  <button data-a="share">↗️ Share</button>
+  <div id="simgifts"></div>
+  <button data-a="levelup">⭐ Hero +1 level (test)</button>
+  <button data-a="storm" id="stormBtn">🤖 Start bot crowd</button>
+  <small>Keys: L likes · C comment · F follow · S share · U level up · B bot crowd · 1-9,0,- gifts in list order</small>
+</div>
+<script src="../shared/hype.js"></script>
+<script src="../shared/tiktok-cloud.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
