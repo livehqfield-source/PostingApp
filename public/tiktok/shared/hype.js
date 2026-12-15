@@ -1,0 +1,213 @@
+// Hype layer shared by every game: crowd hype meter (HYPE MODE doubles likes), floating like hearts,
+// full-screen moments for big gifts, gift combos and confetti. Draws in its own 1080×1920 layer over the game.
+// A game calls HYPE.feed(ev) for every event, HYPE.mult() to scale likes, and HYPE.celebrate() on a win.
+(() => {
+  const W = 1080, H = 1920;
+  const LEVELS = [
+    { at: 0, name: '', c1: '#64748b', c2: '#94a3b8' },
+    { at: 150, name: 'WARMING UP', c1: '#22d3ee', c2: '#38bdf8' },
+    { at: 450, name: '🔥 ON FIRE', c1: '#f97316', c2: '#facc15' },
+    { at: 850, name: '⚡ HYPE MODE', c1: '#ff2d75', c2: '#25f4ee' },
+  ];
+  const MAX = 1000, TAU = 6, HYPE_HOLD = 15, MEGA_COINS = 99;
+
+  const css = `
+  #hype{position:fixed;left:50%;top:50%;width:${W}px;height:${H}px;pointer-events:none;z-index:4;overflow:hidden;transform-origin:50% 50%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+  #hype canvas{position:absolute;inset:0;width:${W}px;height:${H}px}
+  #hype .edge{position:absolute;inset:0;opacity:0;transition:opacity .6s;box-shadow:inset 0 0 60px 18px #ff2d75,inset 0 0 140px 40px #25f4ee66;animation:hyEdge 1.1s ease-in-out infinite alternate}
+  #hype.on .edge{opacity:1}
+  @keyframes hyEdge{from{filter:hue-rotate(0)}to{filter:hue-rotate(60deg)}}
+  #hype .meter{position:absolute;right:8px;width:16px;border-radius:9px;background:rgba(10,14,30,.75);border:2px solid rgba(255,255,255,.18);overflow:hidden}
+  #hype .fill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:7px;transition:height .25s,background .4s;box-shadow:0 0 18px currentColor}
+  #hype.on .fill{animation:hyRain 0.8s linear infinite;background:linear-gradient(0deg,#ff2d75,#facc15,#25f4ee,#ff2d75)!important;background-size:100% 200%!important}
+  @keyframes hyRain{to{background-position:0 200%}}
+  #hype .mlabel{position:absolute;right:8px;width:16px;text-align:center;font:900 13px system-ui,sans-serif;letter-spacing:3px;color:#fff;writing-mode:vertical-rl;transform:rotate(180deg);text-shadow:0 2px 6px #000;opacity:.9}
+  #hype .lvl{position:absolute;left:0;right:0;top:930px;padding:30px 0;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,0,0,.6),transparent);text-align:center;font-weight:900;font-size:96px;letter-spacing:2px;opacity:0;transform:scale(.4);text-shadow:0 0 30px var(--c),0 6px 0 rgba(0,0,0,.45);-webkit-text-stroke:3px rgba(0,0,0,.35)}
+  #hype .lvl small{display:block;font-size:40px;letter-spacing:1px;-webkit-text-stroke:0;margin-top:6px}
+  #hype .lvl.go{animation:hyLvl 1.9s cubic-bezier(.2,1.4,.4,1) forwards}
+  @keyframes hyLvl{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.12)}25%{transform:scale(1)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
+  #hype .heart{position:absolute;font-size:56px;will-change:transform,opacity;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+  #hype .mega{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity .25s}
+  #hype .mega.on{opacity:1}
+  #hype .mega .dim{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.15),rgba(0,0,0,.7))}
+  #hype .mega .rays{position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;background:repeating-conic-gradient(from 0deg,rgba(255,215,90,.32) 0 8deg,transparent 8deg 20deg);animation:hySpin 7s linear infinite;mask:radial-gradient(circle,#000 10%,transparent 55%);-webkit-mask:radial-gradient(circle,#000 10%,transparent 55%)}
+  @keyframes hySpin{to{transform:rotate(360deg)}}
+  #hype .mega .box{position:relative;text-align:center;transform:scale(.3);transition:transform .45s cubic-bezier(.2,1.6,.4,1)}
+  #hype .mega.on .box{transform:scale(1)}
+  #hype .mega .tag{display:inline-block;font-size:40px;font-weight:900;letter-spacing:6px;padding:6px 26px;border-radius:999px;background:linear-gradient(90deg,#ff2d75,#facc15);color:#1a0b00;margin-bottom:26px;box-shadow:0 8px 30px rgba(255,45,117,.6)}
+  #hype .mega .av{width:250px;height:250px;margin:0 auto;border-radius:50%;border:12px solid #facc15;box-shadow:0 0 0 8px rgba(0,0,0,.35),0 0 80px #facc15;background:#334155 center/cover;display:grid;place-items:center;font-size:120px;font-weight:900}
+  #hype .mega .nm{font-size:84px;font-weight:900;margin-top:22px;text-shadow:0 6px 0 rgba(0,0,0,.5),0 0 40px rgba(250,204,21,.7);max-width:980px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #hype .mega .gf{font-size:50px;font-weight:800;color:#fde68a;text-shadow:0 4px 0 rgba(0,0,0,.5)}
+  #hype .combo{position:absolute;right:46px;text-align:right;font-weight:900;font-size:58px;line-height:1;color:#fde047;text-shadow:0 0 24px #f97316,0 5px 0 rgba(0,0,0,.5);animation:hyCombo 1.6s ease-out forwards}
+  #hype .combo small{display:block;font-size:28px;color:#fff;margin-bottom:4px}
+  @keyframes hyCombo{0%{opacity:0;transform:scale(2.2) rotate(-8deg)}12%{opacity:1;transform:scale(1) rotate(-4deg)}75%{opacity:1}100%{opacity:0;transform:translateY(-60px) rotate(-4deg)}}
+  `;
+  const root = document.createElement('div');
+  root.id = 'hype';
+  root.innerHTML = `<style>${css}</style><div class="edge"></div><canvas width="${W}" height="${H}"></canvas><div class="mega"><div class="dim"></div><div class="rays"></div><div class="box"><div class="tag">MEGA GIFT</div><div class="av"></div><div class="nm"></div><div class="gf"></div></div></div><div class="meter"><div class="fill"></div></div><div class="mlabel">HYPE</div><div class="lvl"></div>`;
+  const $ = s => root.querySelector(s);
+  const cv = $('canvas'), g = cv.getContext('2d');
+  const opts = { meterTop: 330, meterBottom: 1420 };
+  const fit = () => { root.style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / W, innerHeight / H)})`; };
+  const place = () => {
+    const m = $('.meter'), l = $('.mlabel');
+    m.style.top = opts.meterTop + 'px'; m.style.height = (opts.meterBottom - opts.meterTop) + 'px';
+    l.style.top = (opts.meterBottom - 90) + 'px';
+  };
+  addEventListener('resize', fit);
+  const mount = () => { document.body.appendChild(root); fit(); place(); };
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', mount) : mount();
+
+  // ---------- sound ----------
+  let ac = null;
+  const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
+  addEventListener('pointerdown', audio);
+  const tone = (f0, f1, dur, type = 'sawtooth', vol = 0.08, delay = 0) => {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + delay, o = a.createOscillator(), v = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.03); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(v).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+  };
+  const sfx = {
+    level: n => { tone(220, 880 * n, 0.6, 'sawtooth', 0.05); tone(330, 1320 * n, 0.6, 'square', 0.03, 0.05); },
+    mega: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.5, 'triangle', 0.09, i * 0.11)),
+    combo: n => tone(600 + n * 60, 900 + n * 80, 0.18, 'square', 0.04),
+  };
+
+  // ---------- state ----------
+  let energy = 0, level = 0, hypeUntil = 0, now = 0, last = performance.now();
+  const megaQ = []; let megaT = 0;
+  const combos = new Map();
+  const parts = [];   // confetti
+  const hearts = [];  // DOM hearts
+  const HEARTS = ['❤️', '💖', '💗', '💕', '💘', '🩷'];
+
+  const lvlFor = e => LEVELS.reduce((n, L, i) => (e >= L.at ? i : n), 0);
+  function setLevel(n) {
+    if (n === level) return;
+    const up = n > level; level = n;
+    root.classList.toggle('on', n === 3);
+    if (n === 3) hypeUntil = now + HYPE_HOLD;
+    if (up && n > 0) {
+      const el = $('.lvl'), L = LEVELS[n];
+      el.style.setProperty('--c', L.c1);
+      el.style.color = L.c2;
+      el.innerHTML = L.name + (n === 3 ? '<small>LIKES COUNT DOUBLE!</small>' : n === 2 ? '<small>keep tapping for HYPE MODE</small>' : '');
+      el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+      sfx.level(n);
+      if (n === 3) confetti(W / 2, 1000, 160);
+    }
+  }
+  const add = e => { energy = Math.min(MAX, energy + e); };
+
+  function heart(n) {
+    for (let i = 0; i < Math.min(n, 5); i++) {
+      if (hearts.length > 45) return;
+      const el = document.createElement('div');
+      el.className = 'heart'; el.textContent = HEARTS[(Math.random() * HEARTS.length) | 0];
+      root.appendChild(el);
+      hearts.push({ el, x: 960 + Math.random() * 50, y: 1560 + Math.random() * 60, vy: 260 + Math.random() * 180, ph: Math.random() * 6, amp: 25 + Math.random() * 35, s: 0.7 + Math.random() * 0.6, t: 0, life: 2.2 + Math.random() * 0.8 });
+    }
+  }
+
+  function confetti(x = W / 2, y = 700, n = 120) {
+    const cols = ['#ff2d75', '#25f4ee', '#facc15', '#4ade80', '#a78bfa', '#fb923c', '#ffffff'];
+    for (let i = 0; i < n && parts.length < 700; i++) {
+      const a = Math.random() * Math.PI * 2, s = 500 + Math.random() * 1100;
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 600, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14, w: 10 + Math.random() * 12, h: 6 + Math.random() * 8, c: cols[(Math.random() * cols.length) | 0], t: 0, life: 2.5 + Math.random() * 1.5 });
+    }
+  }
+
+  function mega(ev) {
+    if (megaQ.length < 4) megaQ.push(ev);
+  }
+  function showMega(ev) {
+    const m = $('.mega'), u = ev.user || {}, av = m.querySelector('.av');
+    av.style.backgroundImage = u.avatar ? `url("${String(u.avatar).replace(/["\\\n\r]/g, '')}")` : '';
+    av.textContent = u.avatar ? '' : (u.name || '?').trim().charAt(0).toUpperCase();
+    m.querySelector('.nm').textContent = u.name || 'Someone';
+    m.querySelector('.gf').textContent = `sent 🎁 ${ev.gift || 'a gift'}${ev.count > 1 ? ' ×' + ev.count : ''} · ${ev.diamonds || 0} coins`;
+    m.querySelector('.tag').textContent = (ev.diamonds || 0) >= 300 ? 'LEGENDARY GIFT' : 'MEGA GIFT';
+    m.classList.add('on'); megaT = 2.6;
+    sfx.mega(); confetti(W / 2, 960, 200);
+  }
+
+  function combo(ev) {
+    const id = (ev.user && (ev.user.id || ev.user.name)) || '?';
+    const c = combos.get(id);
+    const n = c && now - c.t < 6 ? c.n + 1 : 1;
+    combos.set(id, { n, t: now });
+    if (n < 2) return;
+    const el = document.createElement('div');
+    el.className = 'combo';
+    el.style.top = (1180 + Math.random() * 120) + 'px';
+    el.innerHTML = `<small></small>×${n} COMBO!`;
+    el.querySelector('small').textContent = (ev.user && ev.user.name) || '';
+    root.appendChild(el); setTimeout(() => el.remove(), 1700);
+    sfx.combo(Math.min(n, 10));
+  }
+
+  // ---------- public API ----------
+  window.HYPE = {
+    /** Every event from the bridge or the simulator. */
+    feed(ev) {
+      switch (ev.type) {
+        case 'like': { const n = ev.count || 1; add(n); heart(Math.ceil(n / 3)); break; }
+        case 'comment': add(6); break;
+        case 'follow': add(30); heart(3); break;
+        case 'share': add(30); break;
+        case 'join': add(1); break;
+        case 'gift': {
+          const d = ev.diamonds || 1;
+          add(Math.min(400, 20 + d * 10)); heart(2); combo(ev);
+          if (d >= MEGA_COINS) mega(ev);
+          break;
+        }
+      }
+    },
+    /** Likes count this many times over (2 in HYPE MODE). */
+    mult: () => (level === 3 ? 2 : 1),
+    level: () => level,
+    celebrate: (x, y) => { confetti(x ?? W / 2, y ?? 800, 220); confetti(200, 1200, 80); confetti(880, 1200, 80); },
+    confetti,
+    /** Where the meter sits: { meterTop, meterBottom } in stage pixels. */
+    layout(o) { Object.assign(opts, o); place(); },
+  };
+
+  // ---------- loop ----------
+  function frame(t) {
+    const dt = Math.min(0.1, (t - last) / 1000); last = t; now += dt;
+    energy *= Math.exp(-dt / TAU);
+    if (level === 3 && now < hypeUntil) energy = Math.max(energy, LEVELS[3].at);
+    let n = lvlFor(energy);
+    if (n < level && level - n === 1 && energy > LEVELS[level].at - 60) n = level; // a little hysteresis
+    setLevel(n);
+    const f = $('.fill'), L = LEVELS[Math.max(1, level)];
+    f.style.height = (energy / MAX * 100).toFixed(1) + '%';
+    f.style.background = `linear-gradient(0deg,${L.c1},${L.c2})`; f.style.color = L.c1;
+
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i]; h.t += dt;
+      if (h.t > h.life) { h.el.remove(); hearts.splice(i, 1); continue; }
+      const k = h.t / h.life, x = h.x + Math.sin(h.ph + h.t * 3) * h.amp - k * 60, y = h.y - h.vy * h.t;
+      h.el.style.transform = `translate(${x}px,${y}px) scale(${h.s * Math.min(1, h.t * 6)})`;
+      h.el.style.opacity = String(1 - k * k);
+    }
+
+    g.clearRect(0, 0, W, H);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t += dt;
+      if (p.t > p.life || p.y > H + 40) { parts.splice(i, 1); continue; }
+      p.vx *= Math.exp(-dt * 1.6); p.vy = p.vy * Math.exp(-dt * 1.6) + 1400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      g.save(); g.globalAlpha = Math.min(1, (p.life - p.t) * 2); g.translate(p.x, p.y); g.rotate(p.r);
+      g.scale(1, Math.abs(Math.cos(p.t * 8 + p.r))); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
+    }
+
+    if (megaT > 0) { megaT -= dt; if (megaT <= 0) { $('.mega').classList.remove('on'); megaT = -0.4; } }
+    else if (megaT < 0) megaT = Math.min(0, megaT + dt);
+    else if (megaQ.length) showMega(megaQ.shift());
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

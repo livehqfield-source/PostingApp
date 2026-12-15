@@ -230,7 +230,7 @@ function setLevelFromD() {
   const L = Math.min(CFG.levels - 1, Math.floor(G.d / LEN));
   if (L > G.level) {            // passed a checkpoint (or skipped)
     G.level = L; G.fuse = fuseFor(L); G.best = Math.max(G.best, L);
-    sfx.level(); banner(`LEVEL ${L + 1}!`, `Checkpoint reached · new fuse ${fuseFor(L)} s`, '#4ade80', 1.8);
+    sfx.level(); window.HYPE && HYPE.confetti(540, 900, 90); banner(`LEVEL ${L + 1}!`, `Checkpoint reached · new fuse ${fuseFor(L)} s`, '#4ade80', 1.8);
     particles(new THREE.Vector3(0, 3, zOf(L * LEN)), [0x22c55e, 0xffffff, 0xfde047], 50, 9, 1.8);
   }
 }
@@ -292,15 +292,17 @@ function giftEffect(name, coins) {
   for (const [c, e] of CFG.coinTiers) if (coins >= c) fx = e;
   return fx;
 }
+const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE doubles likes (shared/hype.js)
 function handle(ev) {
   if (!ev || !ev.type) return;
   if (ev.type === 'status') { if ('connected' in ev) G.connected = ev.connected; if (ev.username) G.username = ev.username; return; }
   if (ev.type === 'viewers') { G.viewers = ev.count; return; }
+  if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
   switch (ev.type) {
     case 'like': {
-      const n = Math.min(ev.count || 1, 50);
-      G.crowd = Math.min(CFG.maxCrowdSpeed, G.crowd + n * CFG.likeSpeed);
+      const n = Math.min(ev.count || 1, 50) * HM();
+      G.crowd = Math.min(CFG.maxCrowdSpeed * HM(), G.crowd + n * CFG.likeSpeed);
       score(G.helpers, u, n);
       if (n >= 15) feed(u, `tapped ${n} ❤️`, 'good');
       break;
@@ -431,7 +433,7 @@ function step(dt) {
     if (G.stateT > 1.4 && !G.thrown) {
       G.thrown = true;
       explosion(new THREE.Vector3(0, 4, zOf(COURSE + 22) + 1.8), 2.6);
-      sfx.win();
+      sfx.win(); window.HYPE && HYPE.celebrate();
       const secs = Math.floor((performance.now() - G.runStart) / 1000);
       setTimeout(() => banner('🏆 COURSE COMPLETE!', `Run #${G.run} in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} · thanks, helpers!`, '#fde047', 6), 600);
       G.state = 'won'; G.stateT = 0;
@@ -538,11 +540,15 @@ const SIM = {
   gift: name => simSend({ type: 'gift', gift: title(name), count: 1, diamonds: CFG.giftCoins[name] || 1 }),
 };
 let storm = null;
+let tapStorm = 0;
 function toggleStorm() {
   const b = $('stormBtn');
   if (storm) { clearInterval(storm); storm = null; b.textContent = '🤖 Start bot crowd'; return; }
   b.textContent = '⏹ Stop bot crowd';
   storm = setInterval(() => {
+    // now and then the bot crowd goes wild for a few seconds (a tap storm), as a real LIVE does
+    if (Math.random() < 0.004) tapStorm = 30;
+    if (tapStorm > 0) { tapStorm--; for (let k = 0; k < 3; k++) simSend({ type: 'like', count: 15 + Math.floor(Math.random() * 20) }); }
     const r = Math.random();
     if (r < 0.62) simSend({ type: 'like', count: 1 + Math.floor(Math.random() * 12) });
     else if (r < 0.85) SIM.comment();

@@ -147,13 +147,13 @@ function goal(ti, p) {
   t.score++; t.pos = 0; t.shown = 0;
   burst(940, laneY(ti) + 135, t.c, 60);
   if (t.score >= CFG.goalsToWin) return win(ti);
-  sfx.goal();
+  sfx.goal(); window.HYPE && HYPE.confetti(540, 700, 110);
   banner(`GOAL!`, `${t.emoji} ${t.name}  ·  scored by ${p.name}`, t.c, 2.2, p);
 }
 function win(ti) {
   const t = S.teams[ti];
   S.winner = t; S.winT = CFG.winScreenMs / 1000;
-  sfx.win();
+  sfx.win(); window.HYPE && HYPE.celebrate();
   for (let i = 0; i < 6; i++) setTimeout(() => burst(200 + Math.random() * 680, 500 + Math.random() * 700, i % 2 ? t.c : '#fde047', 80), i * 250);
 }
 function newRound() {
@@ -164,11 +164,13 @@ function newRound() {
   banner(`ROUND ${S.round}`, 'Comment 1, 2, 3 or 4 to pick your team!', '#fde047', 2.5);
 }
 
+const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE doubles likes (shared/hype.js)
 function handle(ev) {
   if (!ev || !ev.type) return;
   if (ev.type === 'status') { if ('connected' in ev) S.connected = ev.connected; if (ev.username) S.username = ev.username; return; }
   if (ev.type === 'viewers') { S.viewers = ev.count; return; }
   if (!ev.user) return;
+  if (window.HYPE) HYPE.feed(ev);
   const p = player(ev.user);
   switch (ev.type) {
     case 'join': return;
@@ -180,7 +182,7 @@ function handle(ev) {
       return;
     }
     case 'like': {
-      const n = Math.min(ev.count || 1, 50);
+      const n = Math.min(ev.count || 1, 50) * HM();
       S.totalLikes += n;
       push(p, n * CFG.pts.like, 'likes');
       if (n >= 10) addFeed(p, `sent ${n} likes ❤️`, '#f472b6');
@@ -477,11 +479,15 @@ const SIM = {
   big: () => simSend({ type: 'gift', user: randUser(), gift: 'Lion', count: 1, diamonds: 299 }),
 };
 let storm = null;
+let tapStorm = 0;
 function toggleStorm() {
   const btn = document.getElementById('stormBtn');
   if (storm) { clearInterval(storm); storm = null; btn.textContent = '🤖 Start bot crowd'; return; }
   btn.textContent = '⏹ Stop bot crowd';
   storm = setInterval(() => {
+    // now and then the bot crowd goes wild for a few seconds (a tap storm), as a real LIVE does
+    if (Math.random() < 0.004) tapStorm = 30;
+    if (tapStorm > 0) { tapStorm--; for (let k = 0; k < 3; k++) simSend({ type: 'like', user: randUser(), count: 15 + Math.floor(Math.random() * 20) }); }
     const r = Math.random();
     if (r < 0.18) simSend({ type: 'comment', user: randUser(), text: String(1 + Math.floor(Math.random() * 4)) });
     else if (r < 0.45) SIM.comment();

@@ -527,15 +527,17 @@ function giftEffect(name, coins) {
   const key = String(name || '').toLowerCase().trim(); if (CFG.gifts[key]) return CFG.gifts[key];
   let fx = CFG.coinTiers[0][1]; for (const [c, e] of CFG.coinTiers) if (coins >= c) fx = e; return fx;
 }
+const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE doubles likes (shared/hype.js)
 function handle(ev) {
   if (!ev || !ev.type) return;
   if (ev.type === 'status') { if ('connected' in ev) G.connected = ev.connected; if (ev.username) G.username = ev.username; return; }
   if (ev.type === 'viewers') { G.viewers = ev.count; return; }
+  if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
   switch (ev.type) {
     case 'like': {
-      const n = Math.min(ev.count || 1, 50);
-      G.likeBoost = Math.min(CFG.maxLikeSpeed, G.likeBoost + n * CFG.likeSpeed);
+      const n = Math.min(ev.count || 1, 50) * HM();
+      G.likeBoost = Math.min(CFG.maxLikeSpeed * HM(), G.likeBoost + n * CFG.likeSpeed);
       const e = G.likers.get(u.id) || { u, heat: 0 }; e.heat += n; e.u = u; G.likers.set(u.id, e);
       break;
     }
@@ -641,7 +643,7 @@ function step(dt) {
     G.state = 'win'; G.stateT = 0; G.matches++;
     const secs = Math.floor((performance.now() - G.stormStart) / 1000), mvp = [...G.helpers.values()].sort((a, b) => b.kg - a.kg)[0];
     banner('⚽ PITCH CLEAR!', `Kick-off! Storm #${G.storm} cleared in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}${mvp ? ' · MVP ' + mvp.name : ''}`, '#4ade80', CFG.winSeconds - 3);
-    sfx.win();
+    sfx.win(); window.HYPE && HYPE.celebrate();
   }
   if (G.state === 'win') {
     if (Math.random() < 0.6) for (let i = 0; i < 12; i++) emit(rand(-W / 2, W / 2), rand(8, 14), rand(-L / 2, L / 2), rand(-2, 2), rand(0, 3), rand(-2, 2), 3, pick([0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xffffff]), 3);
@@ -699,11 +701,15 @@ const SIM = {
   gift: n => simSend({ type: 'gift', gift: title(n), count: 1, diamonds: CFG.giftCoins[n] || 1 }),
 };
 let storm = null;
+let tapStorm = 0;
 function toggleStorm() {
   const b = $('stormBtn');
   if (storm) { clearInterval(storm); storm = null; b.textContent = '🤖 Start bot crowd'; return; }
   b.textContent = '⏹ Stop bot crowd';
   storm = setInterval(() => {
+    // now and then the bot crowd goes wild for a few seconds (a tap storm), as a real LIVE does
+    if (Math.random() < 0.004) tapStorm = 30;
+    if (tapStorm > 0) { tapStorm--; for (let k = 0; k < 3; k++) simSend({ type: 'like', count: 15 + Math.floor(Math.random() * 20) }); }
     const r = Math.random();
     if (r < 0.6) simSend({ type: 'like', count: 1 + Math.floor(Math.random() * 15) });
     else if (r < 0.85) SIM.comment();
