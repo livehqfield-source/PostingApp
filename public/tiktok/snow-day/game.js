@@ -285,7 +285,7 @@ const keeper = (() => {
   const t = tag(rig.g, '👷 Groundskeeper', 'keeper');
   return { rig, blower, t, lane: 0, dir: -1, dazed: 0, laneStep: 1 };
 })();
-const LANES = []; for (let x = -W / 2 + 0.8; x <= W / 2 - 0.7; x += 1.35) LANES.push(x);
+const LANES = []; { const a = -W / 2 + 0.55, n = Math.ceil((W - 1.1) / 1.35); for (let i = 0; i <= n; i++) LANES.push(a + i * (W - 1.1) / n); }   // evenly spread, touchline to touchline
 function keeperSpeed() { return keeper.dazed > 0 || G.state !== 'play' ? 0 : CFG.keeperSpeed + G.likeBoost; }
 function updateKeeper(dt) {
   const k = keeper, g = k.rig.g;
@@ -309,7 +309,7 @@ function updateKeeper(dt) {
     g.position.z += Math.sign(dz) * st; moved = st; turn(g, headingTo(0, k.dir), dt);
     if (Math.abs(dz) < 0.02) {
       k.dir = -k.dir; k.lane += k.laneStep;
-      if (k.lane >= LANES.length || k.lane < 0) { k.laneStep = -k.laneStep; k.lane += 2 * k.laneStep; }
+      if (k.lane >= LANES.length || k.lane < 0) { k.laneStep = -k.laneStep; k.lane += k.laneStep; }   // redo the edge lane the other way, so every lane gets driven both ways (no uncleared strips at the ends)
     }
   }
   g.position.y = 0;
