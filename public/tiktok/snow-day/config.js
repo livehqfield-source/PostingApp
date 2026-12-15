@@ -8,6 +8,7 @@ window.SNOW_DAY_CONFIG = {
   likeSpeed: 0.08,        // extra speed per like (fades out over a few seconds)
   maxLikeSpeed: 3.5,      // cap on the speed likes can add
   commentHelperSecs: 25,  // a comment puts you on the pitch with a shovel for this long
+  likeHelperSecs: 12,     // a like puts you on the pitch with a shovel for this long (each like tops it up)
   maxShovelFans: 24,      // most shovel helpers on the pitch at once
   winSeconds: 12,         // celebration before the next storm
 

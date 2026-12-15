@@ -345,10 +345,10 @@ function bestSpot(x, z, r, samples = 24) {
   }
   return bs > 0.05 ? best : null;
 }
-function spawnFan(u, life, coat) {
+function spawnFan(u, life, coat, cap = CFG.maxShovelFans) {
   const existing = G.units.find(v => v.kind === 'fan' && v.u.id === u.id && !v.leaving);
   if (existing) { existing.life = Math.max(existing.life, life); return existing; }
-  if (G.units.filter(v => v.kind === 'fan').length >= CFG.maxShovelFans) return null;
+  if (G.units.filter(v => v.kind === 'fan').length >= cap) return null;
   const rig = person(coat || pick(COATS), pick(COATS));
   const sh = new THREE.Group(); sh.position.set(0.2, 1.12, -0.42); sh.add(clone('shovel')); rig.g.add(sh);
   const side = Math.random() < 0.5 ? -1 : 1;
@@ -541,6 +541,8 @@ function handle(ev) {
       const n = Math.min(ev.count || 1, 50) * HM();
       G.likeBoost = Math.min(CFG.maxLikeSpeed * HM(), G.likeBoost + n * CFG.likeSpeed);
       const e = G.likers.get(u.id) || { u, heat: 0 }; e.heat += n; e.u = u; G.likers.set(u.id, e);
+      // likers walk onto the pitch with a shovel too (a few spots stay free for commenters)
+      spawnFan(u, CFG.likeHelperSecs ?? 12, undefined, CFG.maxShovelFans - 4);
       break;
     }
     case 'comment': {
@@ -685,7 +687,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-banner('❄️ SNOW DAY!', 'Clear the pitch before kick-off · comment to grab a shovel', '#bae6fd', 3.5);
+banner('❄️ SNOW DAY!', 'Clear the pitch before kick-off · like or comment to grab a shovel', '#bae6fd', 3.5);
 
 // ---------------- bridge server ----------------
 let ws = null;
