@@ -12,34 +12,54 @@ window.ZOMBIE_CONFIG = {
   follow: 'medkit',       // what a follow does
   share: 'grenade',       // what a share does
 
-  // Gift name (lower case) -> effect. Shown on screen in this order.
+  // Gift name (lower case) -> effect. Shown on screen in this order. Bigger gifts send scarier zombies.
   gifts: {
     'rose': 'runner',
+    'gg': 'randomgun',
     'ice cream cone': 'medkit',
     'finger heart': 'grenade',
     'rosa': 'brute',
     'perfume': 'shield',
-    'doughnut': 'horde',
+    'doughnut': 'crawlers',
     'paper crane': 'turret',
-    'confetti': 'tank',
+    'confetti': 'exploders',
     'hand hearts': 'rapid',
+    'sunglasses': 'armored',
     'corgi': 'boss',
     'money gun': 'airstrike',
   },
   // Coin value shown next to each named gift (only for the on-screen list).
-  giftCoins: { 'rose': 1, 'ice cream cone': 1, 'finger heart': 5, 'rosa': 10, 'perfume': 20, 'doughnut': 30,
-               'paper crane': 99, 'confetti': 100, 'hand hearts': 100, 'corgi': 299, 'money gun': 500 },
+  giftCoins: { 'rose': 1, 'gg': 1, 'ice cream cone': 1, 'finger heart': 5, 'rosa': 10, 'perfume': 20, 'doughnut': 30,
+               'paper crane': 99, 'confetti': 100, 'hand hearts': 100, 'sunglasses': 199, 'corgi': 299, 'money gun': 500 },
   // Any other gift: the highest tier whose coin value is <= the gift's coins.
-  coinTiers: [[1, 'runner'], [5, 'grenade'], [10, 'brute'], [20, 'shield'], [30, 'horde'], [99, 'turret'],
-              [100, 'tank'], [199, 'jam'], [299, 'boss'], [500, 'airstrike'], [1000, 'levelup']],
+  coinTiers: [[1, 'runner'], [5, 'grenade'], [10, 'brute'], [20, 'shield'], [30, 'crawlers'], [49, 'horde'], [99, 'turret'],
+              [100, 'exploders'], [150, 'tank'], [199, 'armored'], [250, 'jam'], [299, 'boss'], [500, 'airstrike'], [1000, 'levelup']],
+
+  // The hero's gun changes at these levels (pistol before the first one).
+  weaponLevels: { shotgun: 4, minigun: 8, laser: 12 },
+  randomGunSecs: 20,      // how long a random weapon (GG gift) lasts
+
+  // Kill streaks: kills less than streakWindow seconds apart. Number of kills -> what pops up.
+  streakWindow: 1.5,
+  streaks: { 2: 'DOUBLE KILL', 3: 'TRIPLE KILL', 5: 'MULTI KILL', 8: 'MEGA KILL', 12: 'RAMPAGE', 20: 'UNSTOPPABLE', 35: 'GODLIKE', 60: 'APOCALYPSE' },
+
+  // Records (best night, top level, most kills, best streak) are kept on this computer between streams.
+  // The run itself (level, wins, night, kills, leaderboards) carries on after a page reload for this many hours.
+  // Add ?reset=1 to the page address to start a fresh run, or ?reset=all to also clear the records.
+  resumeHours: 6,
 
   // Zombie types: hp, speed (m/s), damage per hit (1 hit a second at the barricade), XP for the kill, size.
+  // crawl: low and hard to hit (dodge = share of bullets that miss). explode: blows up on the barricade, or on the
+  // zombies around it when shot. armor: plain bullets only do this share of damage (piercing rounds, the laser and explosions do full).
   zombies: {
-    walker: { level: 1, hp: 3,   speed: 1.4, dmg: 2,  xp: 1,   size: 1.0 },
-    runner: { level: 2, hp: 14,  speed: 3.2, dmg: 6,  xp: 4,   size: 1.0,  shirt: 0xdc2626 },
-    brute:  { level: 3, hp: 45,  speed: 1.2, dmg: 12, xp: 12,  size: 1.45, shirt: 0x7c3aed },
-    tank:   { level: 4, hp: 140, speed: 0.9, dmg: 25, xp: 35,  size: 2.0,  shirt: 0x334155 },
-    boss:   { level: 5, hp: 450, speed: 0.7, dmg: 45, xp: 120, size: 2.8,  shirt: 0x111827 },
+    walker:   { level: 1, hp: 3,   speed: 1.4, dmg: 2,  xp: 1,   size: 1.0 },
+    runner:   { level: 2, hp: 14,  speed: 3.2, dmg: 6,  xp: 4,   size: 1.0,  shirt: 0xdc2626 },
+    crawler:  { level: 2, hp: 7,   speed: 2.4, dmg: 4,  xp: 4,   size: 1.0,  shirt: 0x57534e, crawl: true, dodge: 0.35 },
+    exploder: { level: 3, hp: 12,  speed: 1.7, dmg: 30, xp: 8,   size: 1.2,  shirt: 0xc2410c, explode: true },
+    brute:    { level: 3, hp: 45,  speed: 1.2, dmg: 12, xp: 12,  size: 1.45, shirt: 0x7c3aed },
+    armored:  { level: 4, hp: 70,  speed: 1.0, dmg: 14, xp: 30,  size: 1.5,  shirt: 0x475569, armor: 0.25 },
+    tank:     { level: 4, hp: 140, speed: 0.9, dmg: 25, xp: 35,  size: 2.0,  shirt: 0x334155 },
+    boss:     { level: 5, hp: 450, speed: 0.7, dmg: 45, xp: 120, size: 2.8,  shirt: 0x111827 },
   },
 };
 
@@ -52,6 +72,10 @@ window.ZOMBIE_EFFECTS = {
   tank:      { icon: '🦍', label: 'Tank zombie Lv 4',     good: false },
   jam:       { icon: '🔧', label: 'Jam the gun 6 s',      good: false },
   boss:      { icon: '👹', label: 'BOSS zombie Lv 5',     good: false },
+  crawlers:  { icon: '🕷️', label: 'Crawlers ×5',          good: false },
+  exploders: { icon: '💥', label: 'Exploders ×3',         good: false },
+  armored:   { icon: '🛡️', label: 'Armoured zombie Lv 4', good: false },
+  randomgun: { icon: '🎲', label: 'Random weapon 20 s',   good: true },
   medkit:    { icon: '🩹', label: 'Medkit +30 HP',        good: true },
   grenade:   { icon: '💣', label: 'Grenade',              good: true },
   shield:    { icon: '🛡️', label: 'Shield 15 s',          good: true },

@@ -76,7 +76,34 @@
   .tag.dead{opacity:0;transition:opacity .5s}
   #cards{top:392px;bottom:auto;flex-direction:column;width:600px}
   #cards .card{padding:8px 16px}#cards .card .ic{font-size:40px}#cards .card .t{font-size:26px}
-  #banner{top:600px}
+  #banner{top:880px}
+
+  .tag .tr{display:flex;align-items:center;gap:7px}
+  .tag .pf{width:34px;height:34px;border-radius:50%;flex:none;background:#475569 center/cover;display:grid;place-items:center;font-size:17px;font-weight:900;border:2px solid rgba(255,255,255,.7);margin-left:-6px}
+  .tag.small{font-size:17px;padding:3px 10px}.tag.small .pf{width:26px;height:26px;font-size:13px}
+  .tag.z5 .pf{width:46px;height:46px}
+  .av{background-size:cover;background-position:center}
+  .dmg{font:900 26px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.8);pointer-events:none;white-space:nowrap}
+  .dmg.big{font-size:38px;color:#fde047}.dmg.blocked{color:#94a3b8;font-size:22px}.dmg.miss{color:#cbd5e1;font-size:22px;font-style:italic}
+  #rec{margin-top:8px;font-size:19px;font-weight:700;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #rec b{color:#fff7cc}
+  #boss{left:30px;right:30px;top:var(--below,432px);display:none;align-items:center;gap:16px;padding:12px 20px;background:rgba(60,8,20,.9);border:4px solid #f43f5e;border-radius:26px;box-sizing:border-box}
+  #boss .bpf{width:86px;height:86px;border-radius:50%;flex:none;background:#7f1d1d center/cover;border:4px solid #fda4af;display:grid;place-items:center;font-size:40px;font-weight:900}
+  #boss .bi{flex:1;min-width:0}
+  #boss .bt{font-size:34px;font-weight:900;color:#fecdd3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #boss .bar{height:28px;margin-top:6px}
+  #bossfill{background:linear-gradient(90deg,#be123c,#fb7185)}
+  #boss .bhp{font-size:22px;font-weight:900;color:#fecdd3;flex:none}
+  #stage.hasboss #cards{top:calc(var(--below,432px) + 138px)}
+  #streak{left:0;right:0;top:1040px;text-align:center;opacity:0}
+  #streak.on{animation:streak 1.4s ease-out forwards}
+  #streak .t{font-size:78px;font-weight:900;font-style:italic;letter-spacing:2px;background:linear-gradient(180deg,#fff7ae,#f97316 60%,#dc2626);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 rgba(0,0,0,.6))}
+  #streak .n{font-size:30px;font-weight:900;color:#fde68a;text-shadow:0 3px 0 #000}
+  @keyframes streak{0%{opacity:0;transform:scale(2.2)}12%{opacity:1;transform:scale(.92)}20%{transform:scale(1.05)}28%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
+  .card .cpf{width:56px;height:56px;border-radius:50%;flex:none;background:#475569 center/cover;display:grid;place-items:center;font-size:26px;font-weight:900}
+  #cards{top:var(--below,432px)}
+  .g{font-size:18px;margin:0}
+  #sub{gap:8px}#sub .chip{font-size:22px;padding:5px 12px;white-space:nowrap}
   #sim h3{cursor:pointer;user-select:none}#sim.min>*:not(h3){display:none}#sim.min{width:auto}#sim.min h3{margin:0}
   #sim{position:fixed;right:12px;top:12px;width:260px;background:#111827ee;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:10px;font-size:13px;display:none;z-index:5;max-height:96vh;overflow:auto}
   #sim h3{margin:0 0 6px;font-size:14px;color:#fff}
@@ -102,7 +129,10 @@
       </div>
     </div>
     <div id="sub"></div>
+    <div id="rec"></div>
   </div>
+  <div id="boss" class="hud"><span class="bpf"></span><div class="bi"><div class="bt"></div><div class="bar"><i id="bossfill"></i></div></div><div class="bhp"></div></div>
+  <div id="streak" class="hud"><div class="t"></div><div class="n"></div></div>
   <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
   <div id="cards" class="hud"></div>
   <div id="bottom" class="hud">
@@ -120,7 +150,7 @@
   <div id="simgifts"></div>
   <button data-a="levelup">⭐ Hero +1 level (test)</button>
   <button data-a="storm" id="stormBtn">🤖 Start bot crowd</button>
-  <small>Keys: L likes · C comment · F follow · S share · U level up · B bot crowd · 1-9,0,- gifts in list order</small>
+  <small>Keys: L likes · C comment · F follow · S share · U level up · B bot crowd · 1-9,0,-,=,[ gifts in list order</small>
 </div>
 <script src="../shared/hype.js"></script>
 <script src="../shared/tiktok-cloud.js"></script>
