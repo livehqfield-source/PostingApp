@@ -104,6 +104,40 @@
   #cards{top:var(--below,432px)}
   .g{font-size:18px;margin:0}
   #sub{gap:8px}#sub .chip{font-size:22px;padding:5px 12px;white-space:nowrap}
+  /* a boss on the street: the night turns blood red round the edges */
+  #redglow{inset:0;opacity:var(--red,0);box-shadow:inset 0 0 220px 60px rgba(190,18,40,.75);background:radial-gradient(ellipse 80% 70% at 50% 45%,transparent 55%,rgba(120,8,25,.35))}
+  /* boss entrance card */
+  #bossintro{left:60px;right:60px;top:1180px;display:flex;align-items:center;gap:26px;padding:24px 30px;border-radius:34px;background:linear-gradient(120deg,rgba(76,5,25,.95),rgba(20,4,10,.92));border:6px solid #f43f5e;box-shadow:0 0 60px rgba(244,63,94,.6);opacity:0;pointer-events:none}
+  #bossintro.on{animation:bossIn 3.2s cubic-bezier(.2,1.3,.4,1) forwards}
+  @keyframes bossIn{0%{opacity:0;transform:translateX(-120px) scale(.7)}10%{opacity:0}22%{opacity:1;transform:none}84%{opacity:1;transform:none}100%{opacity:0;transform:translateX(120px)}}
+  #bossintro .pf{width:170px;height:170px;border-radius:50%;flex:none;background:#7f1d1d center/cover;border:7px solid #fda4af;box-shadow:0 0 40px #f43f5e;display:grid;place-items:center;font-size:80px;font-weight:900}
+  #bossintro .k{font-size:34px;font-weight:900;letter-spacing:5px;color:#fda4af}
+  #bossintro .nm{font-size:66px;font-weight:900;line-height:1.05;color:#fff;text-shadow:0 4px 0 #000;max-width:640px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bossintro .sb{font-size:32px;font-weight:800;color:#fecdd3}
+  /* end-of-night recap */
+  #recap{inset:0;display:grid;place-items:center;opacity:0;transition:opacity .5s;background:radial-gradient(circle at 50% 50%,rgba(2,6,23,.55),rgba(2,6,23,.88));pointer-events:none}
+  #recap.on{opacity:1}
+  #recap .rc{width:980px;text-align:center;transform:scale(.85);transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
+  #recap.on .rc{transform:none}
+  #recap .rt{font-size:82px;font-weight:900;text-shadow:0 6px 0 rgba(0,0,0,.5)}
+  #recap .rl{font-size:34px;font-weight:800;color:#cbd5e1;letter-spacing:4px;margin:10px 0 26px}
+  #recap .pod{display:flex;justify-content:center;align-items:flex-end;gap:22px;min-height:470px}
+  #recap .p{width:290px;display:flex;flex-direction:column;align-items:center}
+  #recap .ph{width:150px;height:150px;border-radius:50%;background:#475569 center/cover;border:8px solid #cbd5e1;display:grid;place-items:center;font-size:70px;font-weight:900;box-shadow:0 0 30px rgba(0,0,0,.6)}
+  #recap .p1 .ph{width:200px;height:200px;border-color:#facc15;box-shadow:0 0 50px #facc15}
+  #recap .p3 .ph{border-color:#d97706}
+  #recap .pn{font-size:38px;font-weight:900;margin-top:10px;max-width:290px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 3px 0 #000}
+  #recap .pp{font-size:28px;font-weight:800;color:#fde68a}
+  #recap .blk{width:100%;margin-top:12px;border-radius:18px 18px 0 0;display:grid;place-items:center;font-size:76px;background:linear-gradient(180deg,#64748b,#334155);height:110px}
+  #recap .p1 .blk{height:190px;background:linear-gradient(180deg,#facc15,#a16207)}
+  #recap .p2 .blk{height:150px;background:linear-gradient(180deg,#e2e8f0,#64748b)}
+  #recap .p3 .blk{background:linear-gradient(180deg,#f59e0b,#78350f)}
+  #recap .none .blk{opacity:.3}
+  #recap .empty{font-size:40px;font-weight:800;color:#cbd5e1;max-width:800px;align-self:center}
+  #recap .rs{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:30px}
+  #recap .rs span{font-size:32px;font-weight:700;padding:10px 22px;border-radius:999px;background:rgba(30,41,59,.9);border:2px solid rgba(255,255,255,.15)}
+  #recap .rs b{color:#fde047}
+  #recap .rn{font-size:36px;font-weight:800;color:#a78bfa;margin-top:30px}
   #sim h3{cursor:pointer;user-select:none}#sim.min>*:not(h3){display:none}#sim.min{width:auto}#sim.min h3{margin:0}
   #sim{position:fixed;right:12px;top:12px;width:260px;background:#111827ee;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:10px;font-size:13px;display:none;z-index:5;max-height:96vh;overflow:auto}
   #sim h3{margin:0 0 6px;font-size:14px;color:#fff}
@@ -119,6 +153,7 @@
 <div id="stage">
   <div id="labels"></div>
   <div id="flash" class="hud"></div>
+  <div id="redglow" class="hud"></div>
   <div id="top" class="hud panel">
     <div id="title">🧟 ZOMBIE BLOCK PARTY <span id="live">● LIVE</span><span id="conn">connecting…</span></div>
     <div id="herorow">
@@ -133,6 +168,8 @@
   </div>
   <div id="boss" class="hud"><span class="bpf"></span><div class="bi"><div class="bt"></div><div class="bar"><i id="bossfill"></i></div></div><div class="bhp"></div></div>
   <div id="streak" class="hud"><div class="t"></div><div class="n"></div></div>
+  <div id="bossintro" class="hud"><span class="pf"></span><div><div class="k">👹 BOSS INCOMING</div><div class="nm"></div><div class="sb"></div></div></div>
+  <div id="recap" class="hud"><div class="rc"><div class="rt"></div><div class="rl">TONIGHT'S TOP PLAYERS</div><div class="pod"></div><div class="rs"></div><div class="rn"></div></div></div>
   <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
   <div id="cards" class="hud"></div>
   <div id="bottom" class="hud">

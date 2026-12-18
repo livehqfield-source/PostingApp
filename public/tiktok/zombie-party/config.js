@@ -46,6 +46,10 @@ window.ZOMBIE_CONFIG = {
   // Records (best night, top level, most kills, best streak) are kept on this computer between streams.
   // The run itself (level, wins, night, kills, leaderboards) carries on after a page reload for this many hours.
   // Add ?reset=1 to the page address to start a fresh run, or ?reset=all to also clear the records.
+  // every night looks different, in this order, then it repeats: clear, rain, storm (lightning), fire (burning cars)
+  weather: ['clear', 'rain', 'storm', 'fire'],
+  // after a night is survived, the recap (podium, top gift, stats) shows this long before the next night starts
+  recapSeconds: 10,
   resumeHours: 6,
 
   // Zombie types: hp, speed (m/s), damage per hit (1 hit a second at the barricade), XP for the kill, size.

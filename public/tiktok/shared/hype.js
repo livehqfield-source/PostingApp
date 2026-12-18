@@ -42,6 +42,9 @@
   #hype .mega .tag{display:inline-block;font-size:40px;font-weight:900;letter-spacing:6px;padding:6px 26px;border-radius:999px;background:linear-gradient(90deg,#ff2d75,#facc15);color:#1a0b00;margin-bottom:26px;box-shadow:0 8px 30px rgba(255,45,117,.6)}
   #hype .mega .av{width:250px;height:250px;margin:0 auto;border-radius:50%;border:12px solid #facc15;box-shadow:0 0 0 8px rgba(0,0,0,.35),0 0 80px #facc15;background:#334155 center/cover;display:grid;place-items:center;font-size:120px;font-weight:900}
   #hype .mega .nm{font-size:84px;font-weight:900;margin-top:22px;text-shadow:0 6px 0 rgba(0,0,0,.5),0 0 40px rgba(250,204,21,.7);max-width:980px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #hype .mega .fx{display:inline-block;margin-top:18px;font-size:46px;font-weight:900;padding:8px 30px;border-radius:999px;background:#16a34a;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+  #hype .mega .fx.bad{background:#dc2626}
+  #hype .mega .fx:empty{display:none}
   #hype .mega .gf{font-size:50px;font-weight:800;color:#fde68a;text-shadow:0 4px 0 rgba(0,0,0,.5)}
   #hype .combo{position:absolute;right:46px;text-align:right;font-weight:900;font-size:58px;line-height:1;color:#fde047;text-shadow:0 0 24px #f97316,0 5px 0 rgba(0,0,0,.5);animation:hyCombo 1.6s ease-out forwards}
   #hype .combo small{display:block;font-size:28px;color:#fff;margin-bottom:4px}
@@ -49,7 +52,7 @@
   `;
   const root = document.createElement('div');
   root.id = 'hype';
-  root.innerHTML = `<style>${css}</style><div class="edge"></div><canvas width="${W}" height="${H}"></canvas><div class="mega"><div class="dim"></div><div class="rays"></div><div class="box"><div class="tag">MEGA GIFT</div><div class="av"></div><div class="nm"></div><div class="gf"></div></div></div><div class="meter"><div class="fill"></div></div><div class="mlabel">HYPE</div><div class="lvl"></div><div class="mile"></div>`;
+  root.innerHTML = `<style>${css}</style><div class="edge"></div><canvas width="${W}" height="${H}"></canvas><div class="mega"><div class="dim"></div><div class="rays"></div><div class="box"><div class="tag">MEGA GIFT</div><div class="av"></div><div class="nm"></div><div class="gf"></div><div class="fx"></div></div></div><div class="meter"><div class="fill"></div></div><div class="mlabel">HYPE</div><div class="lvl"></div><div class="mile"></div>`;
   const $ = s => root.querySelector(s);
   const cv = $('canvas'), g = cv.getContext('2d');
   const opts = { meterTop: 330, meterBottom: 1420, speedLines: false };
@@ -217,6 +220,9 @@
     m.querySelector('.nm').textContent = u.name || 'Someone';
     m.querySelector('.gf').textContent = `sent 🎁 ${ev.gift || 'a gift'}${ev.count > 1 ? ' ×' + ev.count : ''} · ${ev.diamonds || 0} coins`;
     m.querySelector('.tag').textContent = (ev.diamonds || 0) >= 300 ? 'LEGENDARY GIFT' : 'MEGA GIFT';
+    // a game can say what the gift does (HYPE.describe(ev) -> { text, good })
+    let d = null; try { d = window.HYPE.describe && window.HYPE.describe(ev); } catch {}
+    const fx = m.querySelector('.fx'); fx.textContent = d ? d.text : ''; fx.classList.toggle('bad', !!(d && !d.good));
     m.classList.add('on'); megaT = 2.6;
     sfx.mega(); confetti(W / 2, 960, 200);
   }
