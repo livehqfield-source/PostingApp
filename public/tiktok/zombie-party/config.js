@@ -57,6 +57,8 @@ window.ZOMBIE_CONFIG = {
   // Add ?reset=1 to the page address to start a fresh run, or ?reset=all to also clear the records.
   // every night looks different, in this order, then it repeats: clear, rain, storm (lightning), fire (burning cars)
   weather: ['clear', 'rain', 'storm', 'fire'],
+  // How much lightning lights up the street on storm nights: 0 = no flash (you still see the bolt and hear thunder), 1 = full flash
+  lightningFlash: 0.3,
   // after a night is survived, the recap (podium, top gift, stats) shows this long before the next night starts
   recapSeconds: 10,
   // quiet street: after this many seconds with no likes, comments or gifts, an unnamed horde keeps coming so the

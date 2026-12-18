@@ -197,6 +197,8 @@ for (let i = 0; i < 8; i++) {
 // clear (mist), rain (wet shiny street), thunderstorm (rain + lightning), fire (the wrecked cars burn); then it repeats
 const WEATHER = { clear: '🌙 Clear night', rain: '🌧️ Rain tonight', storm: '⛈️ Thunderstorm tonight', fire: '🔥 The cars are on fire tonight' };
 const WX = { kind: 'clear', rain: false, wet: 0, red: 0, flash: 0, nextBolt: 6, skyKey: '' };
+// how much lightning brightens the street: 0 = no flash (the bolt and thunder stay), 1 = full; ?flash=0.5 overrides the config
+const FLASH = Math.max(0, Math.min(1, Q.has('flash') ? +Q.get('flash') || 0 : CFG.lightningFlash ?? 0.3));
 const RAIN_N = LITE ? 500 : 1600;
 const rainPos = new Float32Array(RAIN_N * 6), rainGeo = new THREE.BufferGeometry();
 rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
@@ -279,13 +281,13 @@ function updateWeather(dt, t, boss, HL) {
   WX.red += ((boss ? 1 : 0) - WX.red) * Math.min(1, dt * 1.2);
   WX.wet += ((WX.rain ? 1 : 0) - WX.wet) * Math.min(1, dt * 0.5);
   ROADMAT.roughness = 0.85 - 0.5 * WX.wet;
-  if (WX.kind === 'storm' && G.state !== 'dawn' && (WX.nextBolt -= dt) <= 0) { WX.nextBolt = rand(8, 16); lightning(); }
-  WX.flash = Math.max(0, WX.flash - dt * 2.6); bolt.l.visible = WX.flash > 0.75;
-  scene.fog.color.copy(FOG0).lerp(FOG_RED, WX.red).lerp(FOG_FLASH, WX.flash * 0.6);
+  if (WX.kind === 'storm' && G.state !== 'dawn' && (WX.nextBolt -= dt) <= 0) { WX.nextBolt = rand(14, 24); lightning(); }
+  WX.flash = Math.max(0, WX.flash - dt * 1.6); bolt.l.visible = WX.flash > 0.75;
+  scene.fog.color.copy(FOG0).lerp(FOG_RED, WX.red).lerp(FOG_FLASH, WX.flash * 0.6 * FLASH);
   stage.style.setProperty('--red', WX.red.toFixed(3));
   if (G.state === 'dawn') { hemi.color.setHex(0xffd1a1); hemi.intensity = 0.9 + Math.min(1, G.stateT / 2) * 0.8; }
   else if (HL === 3) { hemi.color.setHSL((t * 0.15) % 1, 0.7, 0.7); hemi.intensity = 1.1; }
-  else { hemi.color.copy(HEMI0).lerp(HEMI_RED, WX.red * 0.6); hemi.intensity = 0.9 + WX.flash * 2.2; }
+  else { hemi.color.copy(HEMI0).lerp(HEMI_RED, WX.red * 0.6); hemi.intensity = 0.9 + WX.flash * 2.2 * FLASH; }
   // rain
   rain.material.opacity += ((WX.rain ? 0.4 : 0) - rain.material.opacity) * Math.min(1, dt * 1.5);
   rain.visible = rain.material.opacity > 0.01;
@@ -1498,6 +1500,6 @@ if (SIM_MODE) {
 // test hook: advance the game without waiting for frames (used by automated checks)
 const advance = (secs, dt = 0.05) => { for (let t = 0; t < secs; t += dt) { step(dt); updateParticles(dt); } };
 window.zombieParty = { handle, state: G, sim: SIM, apply, advance, hurt, checkRecords, stats, xpNeed, camera, camPos, camLook, spawnZombie, sendZombie, records: () => REC, smooth, goSmooth, saveRun, simUsers,
-  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }), host: HOST, hostSay };
+  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, flashAmount: FLASH, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }), host: HOST, hostSay };
 // the hype layer's full-screen MEGA GIFT moment also says what the gift does in this game
 if (window.HYPE) HYPE.describe = ev => { const per = Math.max(1, Math.round((ev.diamonds || 1) / (ev.count || 1))), fx = FX[giftEffect(ev.gift, per)]; return fx && { text: `${fx.icon} ${fx.label.toUpperCase()}`, good: fx.good }; };
