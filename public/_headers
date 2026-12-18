@@ -1,0 +1,3 @@
+# The TikTok games change often: browsers and LIVE Studio must check for a newer copy on every load
+/tiktok/*
+  Cache-Control: no-cache
