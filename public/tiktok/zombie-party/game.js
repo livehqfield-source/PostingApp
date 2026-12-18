@@ -56,7 +56,7 @@ scene.environmentIntensity = 0.25;
 { const c = document.createElement('canvas'); c.width = 4; c.height = 512; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 512);
   g.addColorStop(0, '#05060f'); g.addColorStop(0.5, '#141a3a'); g.addColorStop(0.8, '#3b2a4f'); g.addColorStop(1, '#6b3a4a');
   x.fillStyle = g; x.fillRect(0, 0, 4, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
-scene.fog = new THREE.Fog(0x1a1630, 34, 82);
+scene.fog = new THREE.Fog(0x1a1630, 38, 94);   // thin enough to see zombies come in at the far end
 const camera = new THREE.PerspectiveCamera(52, 1080 / 1920, 0.5, 300);
 const hemi = new THREE.HemisphereLight(0x8fa6ff, 0x2a1f2e, 0.9); scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xc8d6ff, 1.6);
@@ -156,6 +156,15 @@ const ROADMAT = pbr('fresh_black_asphalt', 3, 27, { color: 0x8a8a95, roughness: 
     const pool = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), new THREE.MeshBasicMaterial({ map: GLOWTEX, color: 0xffa04a, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(p.position.x - s * 0.6, 0.03, z); scene.add(pool);
   }
+  // floodlights at the far end where the zombies come in, with an eerie green glow in the mist behind them
+  const gate = new THREE.PointLight(0xc8ffd8, 110, 22, 1.4); gate.position.set(0, 6, -27); scene.add(gate);
+  for (const s of [-1, 1]) {
+    const l = clone('lamp'); l.position.set(s * (ROAD / 2 + 0.8), 0.2, -27); l.rotation.y = s < 0 ? 0 : Math.PI; l.scale.setScalar(1.3); scene.add(l);
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    h.material.color.setHex(0xd2ffe0).multiplyScalar(1.6); h.position.set(s * (ROAD / 2 - 0.9), 6.8, -27); h.scale.setScalar(4); scene.add(h);
+  }
+  const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
+  haze.material.color.setHex(0x5dff8f); haze.position.set(0, 2.5, -36); haze.scale.set(24, 8, 1); scene.add(haze);
   // puddles that catch the lamp light
   const PUDDLE = new THREE.MeshStandardMaterial({ color: 0x2a3448, roughness: 0.03, metalness: 0.85, envMapIntensity: 2.5, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   for (const [x, z, sx, sz] of [[-2.5, 6, 2.2, 1.2], [3, -4, 1.6, 1], [-1, -16, 2.6, 1.4], [2.4, -27, 2, 1.1], [-3.2, -6, 1.2, 0.8], [0.8, 9.5, 1.4, 0.9], [3.6, 2, 1, 0.7]]) {
@@ -412,7 +421,11 @@ const G = {
 };
 const xpNeed = l => Math.round(6 * Math.pow(l, 1.7));
 const maxHp = () => CFG.heroHp + 15 * (G.level - 1);
-const HM = () => (window.HYPE ? HYPE.mult() : 1);   // HYPE MODE: the hero fires twice as fast
+// HYPE MODE: every like sends double zombies, and the hero fires a little faster to keep up
+const HM = () => (window.HYPE ? HYPE.mult() : 1);
+// LAST STAND: with the barricade under 35 % the hero fires faster (a close call, not a sure loss)
+const lastStand = () => G.state === 'play' && G.hp < maxHp() * 0.35;
+const HYPE_FIRE = () => (HM() > 1 ? CFG.hypeFire ?? 1.25 : 1);
 function credit(map, u, pts) {
   if (!u || pts <= 0) return; const e = map.get(u.id) || { name: u.name, avatar: u.avatar, pts: 0 }; e.pts += pts; e.name = u.name || e.name; e.avatar = u.avatar || e.avatar; map.set(u.id, e);
   if (G.ns && map !== G.ns.people) credit(G.ns.people, u, pts);   // tonight's podium counts everyone who played
@@ -436,7 +449,7 @@ const GUN_ORDER = ['pistol', 'shotgun', 'minigun', 'laser'];
 const weaponFor = L => (L >= CFG.weaponLevels.laser ? 'laser' : L >= CFG.weaponLevels.minigun ? 'minigun' : L >= CFG.weaponLevels.shotgun ? 'shotgun' : 'pistol');
 const curGun = () => (G.tempGunT > 0 ? G.tempGun : weaponFor(G.level));
 function stats() {
-  const L = G.level, D = 1.6 + 0.7 * (L - 1), w = curGun(), boost = (G.rapidT > 0 ? 2.5 : 1) * HM();
+  const L = G.level, D = 1.6 + 0.7 * (L - 1), w = curGun(), boost = (G.rapidT > 0 ? 2.5 : 1) * HYPE_FIRE() * (lastStand() ? CFG.lastStand ?? 1.4 : 1);
   const over = lv => Math.max(0, L - lv);
   let s;
   if (w === 'pistol') s = { dmg: D, rate: Math.min(12, 4 + 0.5 * (L - 1)), pellets: 1, spread: 0.02, pierce: L >= 6 ? 1 : 0, speed: 48, life: 1.4 };
@@ -548,10 +561,10 @@ function spawnZombie({ kind, u }) {
   if (T.crawl) r.g.rotation.x = 1.25;   // on all fours, head first
   const x = rand(-X_MAX + s * 0.3, X_MAX - s * 0.3);
   r.g.position.set(x, 0, SPAWN_Z - rand(0, 5)); scene.add(r.g);
-  const hp = T.hp * (1 + CFG.nightGrowth * (G.night - 1));
+  const hp = T.hp * (1 + CFG.nightGrowth * (G.night - 1)) * (1 + (CFG.levelGrowth ?? 0) * (G.level - 1));
   const big = T.level >= 3 && kind !== 'boss';
   const t = tag(r.g, `<div class="tr">${pfp(u)}<span>Lv${T.level} ${ICON[kind]}${esc(u.name)}</span></div>${big ? '<div class="hp"><i style="width:100%"></i></div>' : ''}`, 'z' + T.level + (kind === 'walker' ? ' small' : ''), T.crawl ? 1.4 : 2.25);
-  const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * rand(0.85, 1.15),
+  const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * (CFG.zombieSpeed ?? 1) * (1 + (CFG.nightSpeedGrowth ?? 0) * (G.night - 1)) * rand(0.85, 1.15),
     mats: [skin, shirt], flashT: 0, fl: 0, gait: T.crawl ? 'crawl' : kind === 'runner' ? 'run' : pick(['shamble', 'limp', 'lurch']), tilt: rand(-0.06, 0.06) };
   G.zombies.push(z);
   if (kind === 'boss') bossIntro(z);
@@ -638,7 +651,9 @@ function updateZombie(z, dt) {
     // don't walk through zombies already at the barricade: queue up behind them
     let stop = front;
     for (const o of G.zombies) if (o !== z && o.state === 'attack' && Math.abs(o.r.g.position.x - g.position.x) < 0.45 * (s + o.s)) stop = Math.min(stop, o.r.g.position.z - 0.55 * (s + o.s));
-    const st = Math.max(0, Math.min(z.speed * dt, stop - g.position.z));
+    // close to the barricade they lunge: CFG.lunge times faster for the last CFG.lungeRange metres
+    const lunge = front - g.position.z < (CFG.lungeRange ?? 0) ? CFG.lunge ?? 1 : 1;
+    const st = Math.max(0, Math.min(z.speed * lunge * dt, stop - g.position.z));
     g.position.z += st; moved = st;
     z.sway += dt * (z.T.crawl ? 4 : 2); g.position.x = clamp(z.x + Math.sin(z.sway) * (z.T.crawl ? 0.6 : 0.25), -X_MAX, X_MAX);
     if (g.position.z >= front - 0.02 || (st < 0.0005 && stop < front)) {
@@ -813,7 +828,9 @@ function fire(from, target, s, mat, off = 0, scale = 1) {
 }
 function targets(n) {
   // nearest zombies to the barricade that are on screen (out of the fog)
-  return G.zombies.filter(z => z.state !== 'dying' && z.r.g.position.z > SPAWN_Z + 5).sort((a, b) => b.r.g.position.z - a.r.g.position.z).slice(0, n);
+  // the hero's guns reach this far down the street (CFG.gunRange metres from the barricade)
+  const reach = Math.max(SPAWN_Z + 5, BARRIER_Z - (CFG.gunRange ?? 99));
+  return G.zombies.filter(z => z.state !== 'dying' && z.r.g.position.z > reach).sort((a, b) => b.r.g.position.z - a.r.g.position.z).slice(0, n);
 }
 const mp = new THREE.Vector3(), bEnd = new THREE.Vector3();
 let lastFired = 0;
@@ -891,15 +908,20 @@ function updateShooting(dt) {
   } else hero.turret.visible = false;
   updateCasings(dt);
   for (let i = G.bullets.length - 1; i >= 0; i--) {
-    const b = G.bullets[i]; b.life -= dt; b.m.position.addScaledVector(b.v, dt);
+    const b = G.bullets[i]; b.life -= dt;
     let done = b.life <= 0 || b.m.position.z < SPAWN_Z - 6;
-    if (!done) for (const z of G.zombies) {
-      if (z.state === 'dying' || b.hit.has(z)) continue;
-      const p = z.r.g.position, r = 0.45 * z.s;
-      if (Math.abs(p.z - b.m.position.z) < r + 0.4 && Math.abs(p.x - b.m.position.x) < r && b.m.position.y < (z.T.crawl ? 0.9 : 2.1) * z.s) {
-        b.hit.add(z); hurt(z, b.dmg, b.src);
-        for (let k = 0; k < 3; k++) emit(b.m.position.x, b.m.position.y, b.m.position.z, rand(-2, 2), rand(0, 3), rand(-3, 0), 0.3, 0x9ae66e, 6);
-        if (b.pierce-- <= 0) { done = true; break; }
+    // move in short hops so a fast bullet can't skip through a zombie on a slow frame
+    const hops = Math.max(1, Math.ceil(b.v.length() * dt / 0.5));
+    for (let h = 0; h < hops && !done; h++) {
+      b.m.position.addScaledVector(b.v, dt / hops);
+      for (const z of G.zombies) {
+        if (z.state === 'dying' || b.hit.has(z)) continue;
+        const p = z.r.g.position, r = 0.45 * z.s;
+        if (Math.abs(p.z - b.m.position.z) < r + 0.4 && Math.abs(p.x - b.m.position.x) < r && b.m.position.y < (z.T.crawl ? 0.9 : 2.1) * z.s) {
+          b.hit.add(z); hurt(z, b.dmg, b.src);
+          for (let k = 0; k < 3; k++) emit(b.m.position.x, b.m.position.y, b.m.position.z, rand(-2, 2), rand(0, 3), rand(-3, 0), 0.3, 0x9ae66e, 6);
+          if (b.pierce-- <= 0) { done = true; break; }
+        }
       }
     }
     if (done) { scene.remove(b.m); bulletPool.push(b.m); G.bullets.splice(i, 1); }
@@ -1068,7 +1090,7 @@ function handle(ev) {
   if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
   switch (ev.type) {
-    case 'like': sendZombie(CFG.like, u, Math.min(ev.count || 1, 30)); break;   // one zombie per like
+    case 'like': sendZombie(CFG.like, u, Math.min((ev.count || 1) * HM(), 40)); break;   // one zombie per like (two in HYPE MODE)
     case 'comment': {
       const now = performance.now(); if (now - (lastComment.get(u.id) || 0) < 3000) return; lastComment.set(u.id, now);
       gainXp(CFG.commentXp); credit(G.defenders, u, 1);
@@ -1276,7 +1298,7 @@ function step(dt) {
     if (G.recapOn) $('recap').querySelector('.rn').textContent = `Night ${G.night + 1} starts in ${Math.max(1, Math.ceil(D - G.stateT))}…`;
     if (G.stateT > D) {
       hideRecap(); G.state = 'play'; G.night++; G.nightT = 0; G.hp = maxHp(); G.ns = nightStats(); setWeather(G.night);
-      banner(`🌙 NIGHT ${G.night}`, `${WEATHER[WX.kind]} · zombies ${Math.round(CFG.nightGrowth * (G.night - 1) * 100)}% tougher`, '#a78bfa', 2.8);
+      banner(`🌙 NIGHT ${G.night}`, `${WEATHER[WX.kind]} · zombies ${Math.round(CFG.nightGrowth * (G.night - 1) * 100)}% tougher and faster`, '#a78bfa', 2.8);
     }
   }
   G.zombies = G.zombies.filter(z => {
@@ -1289,6 +1311,8 @@ function step(dt) {
   updateNums(dt);
   updatePlanks(dt);
   updateLimbs(dt);
+  if (lastStand() && !G.lsOn) { G.lsOn = true; banner('🔥 LAST STAND!', 'The barricade is breaking · the hero fires faster', '#fb923c', 2.2); }
+  else if (G.lsOn && G.hp > maxHp() * 0.5) G.lsOn = false;
   const h = hero.r; h.body.position.y = Math.sin(performance.now() / 400) * 0.02; h.legL.rotation.x = 0.15; h.legR.rotation.x = -0.25;
 }
 function frame(now) {
@@ -1379,7 +1403,7 @@ if (SIM_MODE) {
   if (Q.has('auto')) toggleStorm();
 }
 // test hook: advance the game without waiting for frames (used by automated checks)
-const advance = secs => { for (let t = 0; t < secs; t += 0.05) { step(0.05); updateParticles(0.05); } };
+const advance = (secs, dt = 0.05) => { for (let t = 0; t < secs; t += dt) { step(dt); updateParticles(dt); } };
 window.zombieParty = { handle, state: G, sim: SIM, apply, advance, hurt, checkRecords, stats, xpNeed, camera, camPos, camLook, spawnZombie, sendZombie, records: () => REC, smooth, goSmooth, saveRun, simUsers,
   weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }) };
 // the hype layer's full-screen MEGA GIFT moment also says what the gift does in this game

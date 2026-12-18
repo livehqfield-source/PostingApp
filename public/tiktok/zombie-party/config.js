@@ -4,6 +4,15 @@
 window.ZOMBIE_CONFIG = {
   nightSeconds: 180,      // survive this long to win the night (+1 win)
   nightGrowth: 0.15,      // zombies get this much tougher each night (0.15 = +15 % HP)
+  // difficulty: raise these to make it harder, lower them to make it easier
+  zombieSpeed: 1.6,       // every zombie walks this many times its speed below
+  nightSpeedGrowth: 0.05, // and 5 % faster each night
+  hypeFire: 1.25,         // in HYPE MODE likes send double zombies and the hero fires this much faster
+  levelGrowth: 0.3,       // zombies get 30 % more HP for every level the hero has, so a strong hero still has to fight
+  gunRange: 22,           // the hero only opens fire on zombies within this many metres of the barricade
+  lungeRange: 10,         // zombies this close to the barricade lunge at it...
+  lunge: 1.8,             // ...this many times faster
+  lastStand: 1.4,         // with the barricade under 35 % the hero fires this much faster
   maxZombies: 45,         // most zombies on the street at once (the rest wait in line)
   heroHp: 150,            // barricade health at level 1 (+15 per level)
   commentXp: 2,           // a comment cheers the hero on: XP per comment (once per 3 s per viewer)
@@ -56,7 +65,7 @@ window.ZOMBIE_CONFIG = {
   // crawl: low and hard to hit (dodge = share of bullets that miss). explode: blows up on the barricade, or on the
   // zombies around it when shot. armor: plain bullets only do this share of damage (piercing rounds, the laser and explosions do full).
   zombies: {
-    walker:   { level: 1, hp: 3,   speed: 1.4, dmg: 2,  xp: 1,   size: 1.0 },
+    walker:   { level: 1, hp: 7,   speed: 1.4, dmg: 2,  xp: 1,   size: 1.0 },
     runner:   { level: 2, hp: 14,  speed: 3.2, dmg: 6,  xp: 4,   size: 1.0,  shirt: 0xdc2626 },
     crawler:  { level: 2, hp: 7,   speed: 2.4, dmg: 4,  xp: 4,   size: 1.0,  shirt: 0x57534e, crawl: true, dodge: 0.35 },
     exploder: { level: 3, hp: 12,  speed: 1.7, dmg: 30, xp: 8,   size: 1.2,  shirt: 0xc2410c, explode: true },
