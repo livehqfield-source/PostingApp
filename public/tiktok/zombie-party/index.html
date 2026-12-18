@@ -106,6 +106,13 @@
   #sub{gap:8px}#sub .chip{font-size:22px;padding:5px 12px;white-space:nowrap}
   /* a boss on the street: the night turns blood red round the edges */
   #redglow{inset:0;opacity:var(--red,0);box-shadow:inset 0 0 220px 60px rgba(190,18,40,.75);background:radial-gradient(ellipse 80% 70% at 50% 45%,transparent 55%,rgba(120,8,25,.35))}
+  /* quiet street: the horde is coming, invite viewers in */
+  #idle{left:0;right:0;top:1385px;display:flex;justify-content:center;opacity:0;transition:opacity .6s}
+  #idle.on{opacity:1}
+  #idle .b{padding:14px 34px;border-radius:999px;background:rgba(2,6,23,.85);border:4px solid #a3e635;font-size:34px;font-weight:900;color:#ecfccb;text-align:center;animation:idlePulse 1.6s ease-in-out infinite}
+  #idle .b small{display:block;font-size:26px;font-weight:700;color:#bef264}
+  @keyframes idlePulse{50%{transform:scale(1.05);box-shadow:0 0 34px rgba(163,230,53,.6)}}
+  .tag.bot{border-color:#64748b;background:rgba(30,41,59,.75);color:#cbd5e1}
   /* boss entrance card */
   #bossintro{left:60px;right:60px;top:1180px;display:flex;align-items:center;gap:26px;padding:24px 30px;border-radius:34px;background:linear-gradient(120deg,rgba(76,5,25,.95),rgba(20,4,10,.92));border:6px solid #f43f5e;box-shadow:0 0 60px rgba(244,63,94,.6);opacity:0;pointer-events:none}
   #bossintro.on{animation:bossIn 3.2s cubic-bezier(.2,1.3,.4,1) forwards}
@@ -169,6 +176,7 @@
   <div id="boss" class="hud"><span class="bpf"></span><div class="bi"><div class="bt"></div><div class="bar"><i id="bossfill"></i></div></div><div class="bhp"></div></div>
   <div id="streak" class="hud"><div class="t"></div><div class="n"></div></div>
   <div id="bossintro" class="hud"><span class="pf"></span><div><div class="k">👹 BOSS INCOMING</div><div class="nm"></div><div class="sb"></div></div></div>
+  <div id="idle" class="hud"><div class="b">🧟 The horde is coming!<small>Tap ❤️ to send YOUR zombies with your name</small></div></div>
   <div id="recap" class="hud"><div class="rc"><div class="rt"></div><div class="rl">TONIGHT'S TOP PLAYERS</div><div class="pod"></div><div class="rs"></div><div class="rn"></div></div></div>
   <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
   <div id="cards" class="hud"></div>

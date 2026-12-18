@@ -59,6 +59,10 @@ window.ZOMBIE_CONFIG = {
   weather: ['clear', 'rain', 'storm', 'fire'],
   // after a night is survived, the recap (podium, top gift, stats) shows this long before the next night starts
   recapSeconds: 10,
+  // quiet street: after this many seconds with no likes, comments or gifts, an unnamed horde keeps coming so the
+  // game never looks dead (it's not on any leaderboard and stops as soon as a viewer joins in). 0 or ?idle=0 turns it off.
+  idleAfter: 20,
+  idleRate: 0.7,          // horde zombies per second
   resumeHours: 6,
 
   // Zombie types: hp, speed (m/s), damage per hit (1 hit a second at the barricade), XP for the kill, size.

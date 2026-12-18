@@ -416,6 +416,7 @@ const G = {
   level: 1, xp: 0, hp: CFG.heroHp, wins: 0, night: 1, nightT: 0, kills: 0, state: 'play', stateT: 0,
   zombies: [], queue: [], bullets: [], fx: [], nums: [], senders: new Map(), defenders: new Map(),
   shieldT: 0, rapidT: 0, jamT: 0, turretT: 0, fireCd: 0, turretCd: 0, tempGun: null, tempGunT: 0,
+  quietT: 0, idle: false, idleAcc: 0,
   streak: 0, streakT: 9, bestStreak: 0, slowT: 0, slowFocus: new THREE.Vector3(), intro: null, turretDrop: 0, ns: null, recapOn: false,
   connected: false, username: null, mode: 'offline', note: '',
 };
@@ -427,7 +428,8 @@ const HM = () => (window.HYPE ? HYPE.mult() : 1);
 const lastStand = () => G.state === 'play' && G.hp < maxHp() * 0.35;
 const HYPE_FIRE = () => (HM() > 1 ? CFG.hypeFire ?? 1.25 : 1);
 function credit(map, u, pts) {
-  if (!u || pts <= 0) return; const e = map.get(u.id) || { name: u.name, avatar: u.avatar, pts: 0 }; e.pts += pts; e.name = u.name || e.name; e.avatar = u.avatar || e.avatar; map.set(u.id, e);
+  if (!u || u.bot || pts <= 0) return;   // the horde is nobody: it never goes on a leaderboard
+  const e = map.get(u.id) || { name: u.name, avatar: u.avatar, pts: 0 }; e.pts += pts; e.name = u.name || e.name; e.avatar = u.avatar || e.avatar; map.set(u.id, e);
   if (G.ns && map !== G.ns.people) credit(G.ns.people, u, pts);   // tonight's podium counts everyone who played
 }
 // what happened tonight, for the recap at dawn
@@ -541,7 +543,7 @@ const HELMET_GEO = new THREE.SphereGeometry(0.27, 16, 10, 0, Math.PI * 2, 0, Mat
 const ICON = { walker: '', runner: '🏃', crawler: '🕷️', exploder: '💥', brute: '💪', armored: '🛡️', tank: '🦍', boss: '👹' };
 function sendZombie(kind, u, n = 1) {
   for (let i = 0; i < n; i++) G.queue.push({ kind, u });
-  G.ns.sent += n;
+  if (!u.bot) G.ns.sent += n;
   credit(G.senders, u, CFG.zombies[kind].level * n);
   if (G.queue.length > 400) G.queue.splice(0, G.queue.length - 400);
 }
@@ -563,7 +565,7 @@ function spawnZombie({ kind, u }) {
   r.g.position.set(x, 0, SPAWN_Z - rand(0, 5)); scene.add(r.g);
   const hp = T.hp * (1 + CFG.nightGrowth * (G.night - 1)) * (1 + (CFG.levelGrowth ?? 0) * (G.level - 1));
   const big = T.level >= 3 && kind !== 'boss';
-  const t = tag(r.g, `<div class="tr">${pfp(u)}<span>Lv${T.level} ${ICON[kind]}${esc(u.name)}</span></div>${big ? '<div class="hp"><i style="width:100%"></i></div>' : ''}`, 'z' + T.level + (kind === 'walker' ? ' small' : ''), T.crawl ? 1.4 : 2.25);
+  const t = tag(r.g, `<div class="tr">${pfp(u)}<span>Lv${T.level} ${ICON[kind]}${esc(u.name)}</span></div>${big ? '<div class="hp"><i style="width:100%"></i></div>' : ''}`, 'z' + T.level + (kind === 'walker' ? ' small' : '') + (u.bot ? ' bot' : ''), T.crawl ? 1.4 : 2.25);
   const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * (CFG.zombieSpeed ?? 1) * (1 + (CFG.nightSpeedGrowth ?? 0) * (G.night - 1)) * rand(0.85, 1.15),
     mats: [skin, shirt], flashT: 0, fl: 0, gait: T.crawl ? 'crawl' : kind === 'runner' ? 'run' : pick(['shamble', 'limp', 'lurch']), tilt: rand(-0.06, 0.06) };
   G.zombies.push(z);
@@ -687,6 +689,7 @@ function damageHero(d, z) {
   if (G.state !== 'play') return;
   const x = z ? z.r.g.position.x : 0;
   if (G.shieldT > 0) { emit(x, 1.5, BARRIER_Z - 0.9, rand(-2, 2), rand(1, 3), -2, 0.4, 0x7dd3fc, 4); return; }
+  if (z && z.u.bot) d *= 0.5;   // the horde only scratches the barricade
   G.hp -= d; barShake = 1;
   if (hurtCd <= 0) { $('flash').style.background = '#ef4444'; $('flash').style.opacity = 0.18; setTimeout(() => ($('flash').style.opacity = 0), 90); hurtCd = 0.6; sfx.hit(); }
   for (let i = 0; i < 4; i++) emit(x, 1.2, BARRIER_Z - 0.3, rand(-1, 1), rand(1, 3), rand(0, 2), 0.5, 0xa16207, 9);
@@ -700,6 +703,14 @@ function overrun() {
   for (const z of G.zombies) if (z.state !== 'dying') { z.state = 'dying'; z.dieT = 0; z.t.element.classList.add('dead'); }
   for (let i = 0; i < 5; i++) boom(rand(-5, 5), BARRIER_Z - rand(1, 8), 4);
   G.queue.length = 0; G.streak = 0; sfx.boom(); sfx.lose();
+}
+
+// ---------------- quiet street ----------------
+const HORDE = { id: 'horde', name: 'Horde', bot: true };
+const IDLE_AFTER = Q.get('idle') === '0' ? 0 : CFG.idleAfter ?? 20;
+function quietStreet(on) {
+  G.idle = on; G.idleAcc = on ? 3.5 : 0;
+  $('idle').classList.toggle('on', on);
 }
 
 // ---------------- boss: health bar across the top with the sender's photo, slow motion when it falls ----------------
@@ -1089,6 +1100,7 @@ function handle(ev) {
   if (ev.type === 'viewers') { G.viewers = ev.count; return; }
   if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
+  G.quietT = 0; if (G.idle) quietStreet(false);   // a real viewer is here: the horde stops
   switch (ev.type) {
     case 'like': sendZombie(CFG.like, u, Math.min((ev.count || 1) * HM(), 40)); break;   // one zombie per like (two in HYPE MODE)
     case 'comment': {
@@ -1283,6 +1295,16 @@ function step(dt) {
       banner('🌅 NIGHT SURVIVED!', `+1 win · ${G.wins} total · night ${G.night + 1} will be tougher`, '#4ade80', 4);
       sfx.win(); window.HYPE && HYPE.celebrate();
       for (const z of G.zombies) if (z.state !== 'dying') { z.state = 'dying'; z.dieT = 0; z.t.element.classList.add('dead'); }
+    }
+    // quiet street: nothing from the LIVE for a while, so an unnamed horde keeps coming (it never gets on a leaderboard,
+    // only does half damage and holds back while the barricade is under half); it stops the moment a viewer does anything
+    if (IDLE_AFTER > 0) {
+      G.quietT += dt;
+      if (!G.idle && G.quietT > IDLE_AFTER) quietStreet(true);
+      if (G.idle && G.hp > maxHp() * 0.5 && G.queue.length < 10 && (G.idleAcc += dt * (CFG.idleRate ?? 0.7)) >= 4) {
+        const n = Math.floor(G.idleAcc); G.idleAcc -= n;
+        sendZombie(Math.random() < 0.12 ? pick(['runner', 'crawler', 'brute']) : 'walker', HORDE, Math.random() < 0.12 ? 1 : n);
+      }
     }
     // zombies groan, louder the closer they get to the barricade
     if (Math.random() < dt * Math.min(1.5, G.zombies.length * 0.03) && groans < 3) {
