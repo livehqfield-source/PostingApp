@@ -569,7 +569,7 @@ function spawnZombie({ kind, u }) {
   const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * (CFG.zombieSpeed ?? 1) * (1 + (CFG.nightSpeedGrowth ?? 0) * (G.night - 1)) * rand(0.85, 1.15),
     mats: [skin, shirt], flashT: 0, fl: 0, gait: T.crawl ? 'crawl' : kind === 'runner' ? 'run' : pick(['shamble', 'limp', 'lurch']), tilt: rand(-0.06, 0.06) };
   G.zombies.push(z);
-  if (kind === 'boss') bossIntro(z);
+  if (kind === 'boss') { bossIntro(z); hostSay('boss', { name: '@' + handleOf(u) }, 'scared', true); }
   return z;
 }
 // src: { bullet, pierce, boom, beam } — armour only stops plain bullets; crawlers dodge some bullets
@@ -620,6 +620,7 @@ function levelUp(byGift) {
   const now = weaponFor(G.level);
   if (now !== before && G.tempGunT <= 0) { announceGun(now, `Hero reached Lv ${G.level}`); return; }
   const st = stats(), perk = { 5: ' · NEW HELMET!', 6: ' · PIERCING ROUNDS!', 9: ' · BODY ARMOUR!', 13: ' · POWER AURA!' }[G.level] || '';
+  if (perk) hostSay('level', { level: G.level }, 'cheer');
   banner(`⭐ LEVEL ${G.level}!`, `Hero is stronger: ${st.dmg.toFixed(1)} dmg · ${st.rate.toFixed(1)} shots/s${perk}`, '#facc15', 2.2);
   sfx.level();
 }
@@ -696,6 +697,7 @@ function damageHero(d, z) {
   if (G.hp <= 0) overrun();
 }
 function overrun() {
+  hostSay('overrun', {}, 'scared', true);
   G.hp = 0; G.state = 'overrun'; G.stateT = 0;
   const lost = G.level > 1;
   banner('💀 OVERRUN!', `The zombies broke through${lost ? ' · hero drops to Lv ' + (G.level - 1) : ''}${G.wins > 0 ? ' · -1 win' : ''}`, '#ef4444', 3.5);
@@ -703,6 +705,71 @@ function overrun() {
   for (const z of G.zombies) if (z.state !== 'dying') { z.state = 'dying'; z.dieT = 0; z.t.element.classList.add('dead'); }
   for (let i = 0; i < 5; i++) boom(rand(-5, 5), BARRIER_Z - rand(1, 8), 4);
   G.queue.length = 0; G.streak = 0; sfx.boom(); sfx.lose();
+}
+
+// ---------------- the host: your hero talks to the viewers (speech bubbles) and waves, cheers and dances ----------------
+// It runs on its own, so the LIVE feels looked after even when you step away. The lines are in config.js (host.lines).
+const HOST_ON = Q.get('host') !== '0' && (CFG.host?.on ?? true);
+const HOST = { q: [], t: 0, emote: null, emoteT: 0, el: null, last: {}, idleT: 6, recentChat: [], likers: new Map() };
+{
+  // the bubble sits inside a wrapper, because the label renderer moves the wrapper with an inline transform
+  const wrap = document.createElement('div'), el = document.createElement('div'); el.className = 'say'; wrap.appendChild(el);
+  const o = new CSS2DObject(wrap); o.position.set(0, 3.3, 0); hero.r.g.add(o); HOST.el = el;
+}
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+// say a line: kind picks a random line from host.lines[kind]; urgent lines jump the queue
+function hostSay(kind, vars = {}, emote, urgent) {
+  if (!HOST_ON) return;
+  const list = CFG.host?.lines?.[kind]; if (!list || !list.length) return;
+  const item = { text: fill(pick(list), vars), emote };
+  if (urgent) HOST.q.unshift(item); else HOST.q.push(item);
+  if (HOST.q.length > 4) HOST.q.length = 4;
+}
+const every = (k, secs) => { const n = performance.now(); if (n - (HOST.last[k] || -1e9) < secs * 1000) return false; HOST.last[k] = n; return true; };
+function hostHears(ev) {
+  if (!HOST_ON || !ev.user) return;
+  const name = '@' + handleOf(ev.user);
+  switch (ev.type) {
+    case 'join': if (every('join', 7)) hostSay('welcome', { name }, 'wave'); break;
+    case 'follow': hostSay('follow', { name }, 'cheer'); break;
+    case 'share': if (every('share', 4)) hostSay('share', { name }, 'cheer'); break;
+    case 'gift': if (every('gift:' + ev.user.id, 3)) hostSay((ev.diamonds || 0) >= 99 ? 'bigGift' : 'gift', { name, gift: title(String(ev.gift || 'gift')) }, (ev.diamonds || 0) >= 99 ? 'dance' : 'cheer', (ev.diamonds || 0) >= 99); break;
+    case 'comment': HOST.recentChat.push(name); if (HOST.recentChat.length > 10) HOST.recentChat.shift(); if (every('chat', 30)) hostSay('chat', { name: pick(HOST.recentChat) }, 'point'); break;
+    case 'like': {
+      HOST.likers.set(name, (HOST.likers.get(name) || 0) + (ev.count || 1));
+      if (every('likes', 25)) { const top = [...HOST.likers.entries()].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] >= 10) hostSay('likes', { name: top[0] }, 'point'); HOST.likers.clear(); }
+      break;
+    }
+  }
+}
+const EMOTE_SECS = { wave: 2.2, cheer: 1.8, dance: 3.5, point: 1.8, scared: 1.6, shrug: 1.8 };
+function updateHost(dt, busy) {
+  if (!HOST_ON) return;
+  // when nothing is happening, the host calls viewers in
+  if (G.state === 'play' && (G.idle || G.quietT > 12) && (HOST.idleT -= dt) <= 0) { HOST.idleT = rand(8, 12); hostSay('idle', {}, pick(['wave', 'point', 'shrug', 'dance'])); }
+  HOST.t -= dt;
+  if (HOST.t <= 0 && HOST.q.length) {
+    const it = HOST.q.shift(); HOST.t = 3.2;
+    HOST.el.textContent = it.text; HOST.el.classList.remove('on'); void HOST.el.offsetWidth; HOST.el.classList.add('on');
+    if (it.emote) { HOST.emote = it.emote; HOST.emoteT = 0; }
+    sfx.blip();
+  } else if (HOST.t <= 0) HOST.el.classList.remove('on');
+  // emotes play when there's nothing in range to shoot (or the night is over); while fighting it just talks
+  const r = hero.r, e = HOST.emote, canEmote = e && (!busy || G.state !== 'play');
+  if (e) { HOST.emoteT += dt; if (HOST.emoteT > EMOTE_SECS[e]) HOST.emote = null; }
+  if (!canEmote) {
+    if (HOST.posed) { HOST.posed = false; r.armL.rotation.set(1.45, 0, -0.35); r.armR.rotation.set(1.45, 0, 0.15); r.g.position.y = 0; hero.holder.visible = true; }
+    return;
+  }
+  HOST.posed = true; hero.holder.visible = e === 'point';
+  const t = HOST.emoteT, face = Math.PI;   // turn round to face the camera (the viewers)
+  if (e === 'dance') { turn(r.g, face + Math.sin(t * 5) * 0.7, dt, 8); r.g.position.y = Math.abs(Math.sin(t * 8)) * 0.18; r.armL.rotation.set(2.2 + Math.sin(t * 8) * 0.6, 0, -0.6); r.armR.rotation.set(2.2 - Math.sin(t * 8) * 0.6, 0, 0.6); r.legL.rotation.x = Math.max(0, Math.sin(t * 8)) * 0.7; r.legR.rotation.x = Math.max(0, -Math.sin(t * 8)) * 0.7; return; }
+  turn(r.g, face, dt, 8);
+  if (e === 'wave') { r.armL.rotation.set(0.1, 0, -0.1); r.armR.rotation.set(2.9, 0, 0.35 + Math.sin(t * 10) * 0.4); r.g.position.y = 0; }
+  else if (e === 'cheer') { const k = Math.sin(t * 9) * 0.2; r.armL.rotation.set(3, 0, -0.4 + k); r.armR.rotation.set(3, 0, 0.4 - k); r.g.position.y = Math.abs(Math.sin(t * 7)) * 0.3; }
+  else if (e === 'point') { r.armL.rotation.set(0.1, 0, -0.1); r.armR.rotation.set(1.5 + Math.sin(t * 12) * 0.08, 0, 0.1); r.g.position.y = 0; }
+  else if (e === 'scared') { const s = Math.sin(t * 40) * 0.06; r.armL.rotation.set(2.6 + s, 0, -0.7); r.armR.rotation.set(2.6 - s, 0, 0.7); r.g.position.y = Math.max(0, 0.25 - t * 0.6); }
+  else if (e === 'shrug') { const k = Math.min(1, t * 4); r.armL.rotation.set(0.6, 0, -1.1 * k); r.armR.rotation.set(0.6, 0, 1.1 * k); r.g.position.y = 0; }
 }
 
 // ---------------- quiet street ----------------
@@ -820,6 +887,7 @@ function streakPop(name, n) {
   const el = $('streak'); el.querySelector('.t').textContent = name; el.querySelector('.n').textContent = `${n} KILLS`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); streakT = 1.4;
   sfx.streak(Object.keys(CFG.streaks).indexOf(String(n)));
+  if (n >= 12) hostSay('streak', { streak: name }, 'cheer');
 }
 
 // ---------------- shooting ----------------
@@ -887,7 +955,8 @@ function updateShooting(dt) {
       const spinUp = performance.now() - lastFired > 600; lastFired = performance.now();
       sfx.shot(s.gun, spinUp);
     }
-  } else turn(hero.r.g, 0, dt, 4);
+  } else if (!HOST.emote) turn(hero.r.g, 0, dt, 4);
+  updateHost(dt, tg.length > 0);
   // minigun barrels spin while it fires; the laser core pulses; a new gun spins in
   hero.spinV += ((performance.now() - lastFired < 250 ? 40 : 0) - hero.spinV) * Math.min(1, dt * 4);
   if (gun.spin) gun.spin.rotation.z += hero.spinV * dt;
@@ -1101,6 +1170,7 @@ function handle(ev) {
   if (window.HYPE) HYPE.feed(ev);
   const u = ev.user; if (!u) return;
   G.quietT = 0; if (G.idle) quietStreet(false);   // a real viewer is here: the horde stops
+  hostHears(ev);
   switch (ev.type) {
     case 'like': sendZombie(CFG.like, u, Math.min((ev.count || 1) * HM(), 40)); break;   // one zombie per like (two in HYPE MODE)
     case 'comment': {
@@ -1221,6 +1291,7 @@ const sfx = {
   hammer() { noiseBurst(0.04, 2500, 0.12, 'bandpass'); tone(520, 0.06, 'square', 0.015); },
   tink() { const n = performance.now(); if (n - (sfx.lt || 0) < 60) return; sfx.lt = n; tone(3200 + Math.random() * 1500, 0.05, 'sine', 0.008); },
   thud() { noiseBurst(0.35, 160, 0.5); tone(60, 0.3, 'sine', 0.12, 0, 35); },
+  blip() { tone(880, 0.06, 'sine', 0.025); tone(1320, 0.08, 'sine', 0.02, 0.05); },
   recap() { [392, 494, 587, 784].forEach((f, i) => tone(f, 0.5, 'triangle', 0.05, i * 0.14)); },
 };
 // ---------------- night sounds: wind, crickets, rain, the fire crackling ----------------
@@ -1293,7 +1364,7 @@ function step(dt) {
     if (G.nightT >= CFG.nightSeconds) {
       G.state = 'dawn'; G.stateT = 0; G.wins++; G.intro = null;
       banner('🌅 NIGHT SURVIVED!', `+1 win · ${G.wins} total · night ${G.night + 1} will be tougher`, '#4ade80', 4);
-      sfx.win(); window.HYPE && HYPE.celebrate();
+      sfx.win(); window.HYPE && HYPE.celebrate(); hostSay('dawn', {}, 'dance', true);
       for (const z of G.zombies) if (z.state !== 'dying') { z.state = 'dying'; z.dieT = 0; z.t.element.classList.add('dead'); }
     }
     // quiet street: nothing from the LIVE for a while, so an unnamed horde keeps coming (it never gets on a leaderboard,
@@ -1333,7 +1404,7 @@ function step(dt) {
   updateNums(dt);
   updatePlanks(dt);
   updateLimbs(dt);
-  if (lastStand() && !G.lsOn) { G.lsOn = true; banner('🔥 LAST STAND!', 'The barricade is breaking · the hero fires faster', '#fb923c', 2.2); }
+  if (lastStand() && !G.lsOn) { G.lsOn = true; banner('🔥 LAST STAND!', 'The barricade is breaking · the hero fires faster', '#fb923c', 2.2); hostSay('help', {}, 'scared', true); }
   else if (G.lsOn && G.hp > maxHp() * 0.5) G.lsOn = false;
   const h = hero.r; h.body.position.y = Math.sin(performance.now() / 400) * 0.02; h.legL.rotation.x = 0.15; h.legR.rotation.x = -0.25;
 }
@@ -1427,6 +1498,6 @@ if (SIM_MODE) {
 // test hook: advance the game without waiting for frames (used by automated checks)
 const advance = (secs, dt = 0.05) => { for (let t = 0; t < secs; t += dt) { step(dt); updateParticles(dt); } };
 window.zombieParty = { handle, state: G, sim: SIM, apply, advance, hurt, checkRecords, stats, xpNeed, camera, camPos, camLook, spawnZombie, sendZombie, records: () => REC, smooth, goSmooth, saveRun, simUsers,
-  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }) };
+  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }), host: HOST, hostSay };
 // the hype layer's full-screen MEGA GIFT moment also says what the gift does in this game
 if (window.HYPE) HYPE.describe = ev => { const per = Math.max(1, Math.round((ev.diamonds || 1) / (ev.count || 1))), fx = FX[giftEffect(ev.gift, per)]; return fx && { text: `${fx.icon} ${fx.label.toUpperCase()}`, good: fx.good }; };

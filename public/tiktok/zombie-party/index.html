@@ -106,6 +106,10 @@
   #sub{gap:8px}#sub .chip{font-size:22px;padding:5px 12px;white-space:nowrap}
   /* a boss on the street: the night turns blood red round the edges */
   #redglow{inset:0;opacity:var(--red,0);box-shadow:inset 0 0 220px 60px rgba(190,18,40,.75);background:radial-gradient(ellipse 80% 70% at 50% 45%,transparent 55%,rgba(120,8,25,.35))}
+  /* the host's speech bubble over the hero */
+  .say{background:#fff;color:#0f172a;font-size:34px;font-weight:900;padding:14px 26px;border-radius:30px;max-width:620px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5);transform:translateY(-30px) scale(.4);opacity:0;transition:transform .25s cubic-bezier(.2,1.6,.4,1),opacity .2s;white-space:normal;line-height:1.15;position:relative}
+  .say.on{transform:translateY(-30px) scale(1);opacity:1}
+  .say::after{content:'';position:absolute;left:50%;bottom:-16px;margin-left:-14px;border:14px solid transparent;border-top-color:#fff;border-bottom:0}
   /* quiet street: the horde is coming, invite viewers in */
   #idle{left:0;right:0;top:1385px;display:flex;justify-content:center;opacity:0;transition:opacity .6s}
   #idle.on{opacity:1}

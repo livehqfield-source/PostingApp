@@ -63,6 +63,28 @@ window.ZOMBIE_CONFIG = {
   // game never looks dead (it's not on any leaderboard and stops as soon as a viewer joins in). 0 or ?idle=0 turns it off.
   idleAfter: 20,
   idleRate: 0.7,          // horde zombies per second
+  // the host: your hero talks to the viewers in speech bubbles and waves, cheers and dances (works while you're away).
+  // Write your own lines: {name} is the viewer's @name, {gift} the gift, {level} the hero's level, {streak} the kill streak.
+  // A random line is picked each time. on: false (or ?host=0 on the link) turns the host off.
+  host: {
+    on: true,
+    lines: {
+      welcome: ['Welcome {name}! 👋', 'Yo {name}, grab a seat! 🍿', 'Hey {name}! Tap ❤️ to send me zombies 🧟'],
+      follow: ['Thanks for the follow {name}! ❤️', '{name} just joined the squad! 🙌'],
+      share: ['{name} shared the LIVE! Legend 🙌', 'Thanks for sharing {name}! 📣'],
+      gift: ['Thank you {name} for the {gift}! 🎁', '{name} with the {gift}! 🙏', 'Appreciate the {gift} {name}! 💜'],
+      bigGift: ['{name}!!! THANK YOU for the {gift}! 🤯', 'NO WAY {name}! The {gift}!! 🔥'],
+      chat: ['Thanks for chatting {name}! 💬', '{name}, send some zombies my way! 😤', 'I see you {name} 👀'],
+      likes: ['{name} is sending zombies like crazy 😤', '{name} wants me gone! 😂 Keep tapping!'],
+      boss: ['{name} sent a BOSS?! 😱', 'Who sent THAT?! {name}!! 😱'],
+      streak: ['{streak}! I\'m on fire 🔥', '{streak}! Too easy 😎'],
+      level: ['Level {level}! Check the new gear 😎', 'Level {level}! Let\'s gooo 💪'],
+      help: ['Help! Send a medkit 🩹 (Ice Cream Cone)', 'The barricade is breaking! 😰 Shield me (Perfume)!'],
+      overrun: ['Nooo! They got through 😭', 'Overrun! Send help next time 😭'],
+      dawn: ['We survived! GG everyone 🎉', 'Night done! You were amazing 🙌'],
+      idle: ['Quiet in here... tap ❤️ to send zombies with YOUR name!', 'Who\'s brave enough to send a BOSS? 👀 (Corgi)', 'Follow to send me a medkit 🩹', 'Comment to give me XP! 💬', 'Share the LIVE and I\'ll throw a grenade 💣', 'I can do this all night 😎'],
+    },
+  },
   resumeHours: 6,
 
   // Zombie types: hp, speed (m/s), damage per hit (1 hit a second at the barricade), XP for the kill, size.
