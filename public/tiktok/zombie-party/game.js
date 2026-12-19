@@ -421,9 +421,10 @@ const G = {
   quietT: 0, idle: false, idleAcc: 0,
   streak: 0, streakT: 9, bestStreak: 0, slowT: 0, slowFocus: new THREE.Vector3(), intro: null, turretDrop: 0, ns: null, recapOn: false,
   connected: false, username: null, mode: 'offline', note: '',
+  mod: null, modT: 0, modBoss: false, vote: null, rv: null, goal: { n: 0, need: 500, top: new Map() },
 };
 const xpNeed = l => Math.round(6 * Math.pow(l, 1.7));
-const maxHp = () => CFG.heroHp + 15 * (G.level - 1);
+const maxHp = () => Math.round((CFG.heroHp + 15 * (G.level - 1)) * (G.mod === 'wall' ? 1.4 : 1));
 // HYPE MODE: every like sends double zombies, and the hero fires a little faster to keep up
 const HM = () => (window.HYPE ? HYPE.mult() : 1);
 // LAST STAND: with the barricade under 35 % the hero fires faster (a close call, not a sure loss)
@@ -435,7 +436,7 @@ function credit(map, u, pts) {
   if (G.ns && map !== G.ns.people) credit(G.ns.people, u, pts);   // tonight's podium counts everyone who played
 }
 // what happened tonight, for the recap at dawn
-const nightStats = () => ({ kills: 0, sent: 0, bosses: 0, streak: 0, gifts: new Map(), people: new Map() });
+const nightStats = () => ({ kills: 0, sent: 0, bosses: 0, streak: 0, gifts: new Map(), people: new Map(), coins: new Map(), crown: null });
 G.ns = nightStats();
 // profile photos come from TikTok's image servers: only https addresses, with anything that could break out of url('') encoded
 const safeUrl = u => (typeof u === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : typeof u === 'string' && /^https:\/\//.test(u) ? u.replace(/[^A-Za-z0-9\-._~:/?#[\]@!$&*+,;=%]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')) : '');
@@ -453,7 +454,7 @@ const GUN_ORDER = ['pistol', 'shotgun', 'minigun', 'laser'];
 const weaponFor = L => (L >= CFG.weaponLevels.laser ? 'laser' : L >= CFG.weaponLevels.minigun ? 'minigun' : L >= CFG.weaponLevels.shotgun ? 'shotgun' : 'pistol');
 const curGun = () => (G.tempGunT > 0 ? G.tempGun : weaponFor(G.level));
 function stats() {
-  const L = G.level, D = 1.6 + 0.7 * (L - 1), w = curGun(), boost = (G.rapidT > 0 ? 2.5 : 1) * HYPE_FIRE() * (lastStand() ? CFG.lastStand ?? 1.4 : 1);
+  const L = G.level, D = 1.6 + 0.7 * (L - 1), w = curGun(), boost = (G.rapidT > 0 ? 2.5 : 1) * HYPE_FIRE() * (lastStand() ? CFG.lastStand ?? 1.4 : 1) * (G.mod === 'guns' ? 1.3 : 1);
   const over = lv => Math.max(0, L - lv);
   let s;
   if (w === 'pistol') s = { dmg: D, rate: Math.min(12, 4 + 0.5 * (L - 1)), pellets: 1, spread: 0.02, pierce: L >= 6 ? 1 : 0, speed: 48, life: 1.4 };
@@ -565,10 +566,10 @@ function spawnZombie({ kind, u }) {
   if (T.crawl) r.g.rotation.x = 1.25;   // on all fours, head first
   const x = rand(-X_MAX + s * 0.3, X_MAX - s * 0.3);
   r.g.position.set(x, 0, SPAWN_Z - rand(0, 5)); scene.add(r.g);
-  const hp = T.hp * (1 + CFG.nightGrowth * (G.night - 1)) * (1 + (CFG.levelGrowth ?? 0) * (G.level - 1));
+  const hp = T.hp * (1 + CFG.nightGrowth * (G.night - 1)) * (1 + (CFG.levelGrowth ?? 0) * (G.level - 1)) * (G.mod === 'giant' ? 1.5 : 1);
   const big = T.level >= 3 && kind !== 'boss';
-  const t = tag(r.g, `<div class="tr">${pfp(u)}<span>Lv${T.level} ${ICON[kind]}${esc(u.name)}</span></div>${big ? '<div class="hp"><i style="width:100%"></i></div>' : ''}`, 'z' + T.level + (kind === 'walker' ? ' small' : '') + (u.bot ? ' bot' : ''), T.crawl ? 1.4 : 2.25);
-  const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * (CFG.zombieSpeed ?? 1) * (1 + (CFG.nightSpeedGrowth ?? 0) * (G.night - 1)) * rand(0.85, 1.15),
+  const t = tag(r.g, `<div class="tr">${pfp(u)}<span>Lv${T.level} ${ICON[kind]}${G.ns.crown && G.ns.crown.u.id === u.id ? '👑' : ''}${esc(u.name)}</span></div>${big ? '<div class="hp"><i style="width:100%"></i></div>' : ''}`, 'z' + T.level + (kind === 'walker' ? ' small' : '') + (u.bot ? ' bot' : ''), T.crawl ? 1.4 : 2.25);
+  const z = { kind, T, u, r, t, s, hp, max: hp, x, state: 'walk', hitT: 0, dieT: 0, sway: rand(0, 6), speed: T.speed * (CFG.zombieSpeed ?? 1) * (1 + (CFG.nightSpeedGrowth ?? 0) * (G.night - 1)) * (G.mod === 'fast' ? 1.3 : 1) * rand(0.85, 1.15),
     mats: [skin, shirt], flashT: 0, fl: 0, gait: T.crawl ? 'crawl' : kind === 'runner' ? 'run' : pick(['shamble', 'limp', 'lurch']), tilt: rand(-0.06, 0.06) };
   G.zombies.push(z);
   if (kind === 'boss') { bossIntro(z); hostSay('boss', { name: '@' + handleOf(u) }, 'scared', true); }
@@ -600,7 +601,7 @@ function kill(z, src = {}, dmg = 0) {
   }
   for (let i = 0; i < 18 * z.s; i++) emit(p.x, rand(0.5, 1.6) * z.s, p.z, rand(-3, 3), rand(1, 5), rand(-3, 3), rand(0.4, 0.9), pick([0x84cc16, 0x65a30d, 0xbef264]), 12);
   splat(p.x, p.z, z.s * rand(0.9, 1.4), z.kind === 'boss' ? 0x7f1d1d : pick([0x3f6212, 0x4d7c0f, 0x365314]));
-  gainXp(z.T.xp);
+  gainXp(z.T.xp * (G.mod === 'fast' || G.mod === 'giant' ? 2 : 1));
   sfx.splat(z.T.level);
   // kill streaks
   G.streak = G.streakT < CFG.streakWindow ? G.streak + 1 : 1; G.streakT = 0;
@@ -692,11 +693,11 @@ function damageHero(d, z) {
   if (G.state !== 'play') return;
   const x = z ? z.r.g.position.x : 0;
   if (G.shieldT > 0) { emit(x, 1.5, BARRIER_Z - 0.9, rand(-2, 2), rand(1, 3), -2, 0.4, 0x7dd3fc, 4); return; }
-  if (z && z.u.bot) d *= 0.5;   // the horde only scratches the barricade
+  if (z && z.u.bot && !z.u.crowd) d *= 0.5;   // the horde only scratches the barricade
   G.hp -= d; barShake = 1;
   if (hurtCd <= 0) { $('flash').style.background = '#ef4444'; $('flash').style.opacity = 0.18; setTimeout(() => ($('flash').style.opacity = 0), 90); hurtCd = 0.6; sfx.hit(); }
   for (let i = 0; i < 4; i++) emit(x, 1.2, BARRIER_Z - 0.3, rand(-1, 1), rand(1, 3), rand(0, 2), 0.5, 0xa16207, 9);
-  if (G.hp <= 0) overrun();
+  if (G.hp <= 0) downed();
 }
 function overrun() {
   hostSay('overrun', {}, 'scared', true);
@@ -719,11 +720,49 @@ const HOST = { q: [], t: 0, emote: null, emoteT: 0, el: null, last: {}, idleT: 6
   const o = new CSS2DObject(wrap); o.position.set(0, 3.3, 0); hero.r.g.add(o); HOST.el = el;
 }
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+// the host can speak in YOUR voice: recordings listed in config.js (voice.<line type>) play with the bubble,
+// and the hero's mouth opens and closes with how loud the recording is. ?voice=0 turns voices off.
+const VOICE_ON = Q.get('voice') !== '0' && !!CFG.voice;
+const VOICE = { cache: new Map(), src: null, an: null, buf: null, level: 0, mouth: null };
+{
+  // a dark open mouth over the model's closed one; it only shows while the hero speaks
+  const m = hero.r.body.children.find(x => x.material && x.material.name === 'mouth');
+  if (m) {
+    m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()), sz = m.geometry.boundingBox.getSize(new THREE.Vector3());
+    const o = new THREE.Mesh(new THREE.BoxGeometry(Math.max(sz.x, 0.1), 0.07, Math.max(sz.z, 0.03) + 0.01), new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.8 }));
+    o.position.copy(c); o.scale.y = 0.01; o.visible = false; m.parent.add(o); VOICE.mouth = o;
+  }
+}
+function voiceClip(kind) {
+  const list = VOICE_ON && CFG.voice[kind]; if (!Array.isArray(list) || !list.length) return null;
+  const url = pick(list); let p = VOICE.cache.get(url);
+  if (!p) { p = fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => ac().decodeAudioData(b)).catch(() => null); VOICE.cache.set(url, p); }
+  return p;
+}
+function speak(kind) {
+  const p = voiceClip(kind); if (!p || VOICE.src) return;
+  p.then(buf => {
+    if (!buf || VOICE.src) return;
+    const a = ac(), s = a.createBufferSource(), g = a.createGain(), an = a.createAnalyser();
+    an.fftSize = 512; g.gain.value = CFG.voice.volume ?? 1; s.buffer = buf; s.connect(an).connect(g).connect(master);
+    VOICE.src = s; VOICE.an = an; VOICE.buf = new Uint8Array(an.fftSize);
+    HOST.t = Math.max(HOST.t, buf.duration + 0.6);
+    s.onended = () => { VOICE.src = null; VOICE.an = null; };
+    s.start();
+  });
+}
+function updateMouth(dt) {
+  const m = VOICE.mouth; if (!m) return;
+  let lv = 0;
+  if (VOICE.an) { VOICE.an.getByteTimeDomainData(VOICE.buf); let sum = 0; for (const v of VOICE.buf) { const d = (v - 128) / 128; sum += d * d; } lv = Math.min(1, Math.sqrt(sum / VOICE.buf.length) * 6); }
+  VOICE.level += (lv - VOICE.level) * Math.min(1, dt * 25);
+  m.visible = VOICE.level > 0.04; m.scale.y = 0.15 + VOICE.level * 1.1;
+}
 // say a line: kind picks a random line from host.lines[kind]; urgent lines jump the queue
 function hostSay(kind, vars = {}, emote, urgent) {
   if (!HOST_ON) return;
   const list = CFG.host?.lines?.[kind]; if (!list || !list.length) return;
-  const item = { text: fill(pick(list), vars), emote };
+  const item = { text: fill(pick(list), vars), emote, kind };
   if (urgent) HOST.q.unshift(item); else HOST.q.push(item);
   if (HOST.q.length > 4) HOST.q.length = 4;
 }
@@ -747,6 +786,7 @@ function hostHears(ev) {
 const EMOTE_SECS = { wave: 2.2, cheer: 1.8, dance: 3.5, point: 1.8, scared: 1.6, shrug: 1.8 };
 function updateHost(dt, busy) {
   if (!HOST_ON) return;
+  updateMouth(dt);
   // when nothing is happening, the host calls viewers in
   if (G.state === 'play' && (G.idle || G.quietT > 12) && (HOST.idleT -= dt) <= 0) { HOST.idleT = rand(8, 12); hostSay('idle', {}, pick(['wave', 'point', 'shrug', 'dance'])); }
   HOST.t -= dt;
@@ -754,7 +794,7 @@ function updateHost(dt, busy) {
     const it = HOST.q.shift(); HOST.t = 3.2;
     HOST.el.textContent = it.text; HOST.el.classList.remove('on'); void HOST.el.offsetWidth; HOST.el.classList.add('on');
     if (it.emote) { HOST.emote = it.emote; HOST.emoteT = 0; }
-    sfx.blip();
+    sfx.blip(); speak(it.kind);
   } else if (HOST.t <= 0) HOST.el.classList.remove('on');
   // emotes play when there's nothing in range to shoot (or the night is over); while fighting it just talks
   const r = hero.r, e = HOST.emote, canEmote = e && (!busy || G.state !== 'play');
@@ -776,6 +816,112 @@ function updateHost(dt, busy) {
 
 // ---------------- quiet street ----------------
 const HORDE = { id: 'horde', name: 'Horde', bot: true };
+// what the chat vote and the like goal send: nobody's name, never on a leaderboard, but full strength
+const CROWD = { id: 'chat', name: 'Chat', bot: true, crowd: true };
+
+// ---------------- CHAT VOTE: during the recap, chat types 1, 2 or 3 to pick a twist for the next night ----------------
+const MODS = {
+  guns:  { icon: '🔫', name: 'Bigger guns',     desc: 'the hero fires 30% faster',          good: true },
+  wall:  { icon: '🧱', name: 'Steel barricade', desc: '+40% barricade health',              good: true },
+  nades: { icon: '💣', name: 'Grenade rain',    desc: 'a free grenade every 20 s',          good: true },
+  fast:  { icon: '🏃', name: 'Fast zombies',    desc: 'zombies 30% faster · double XP',     good: false },
+  giant: { icon: '🦍', name: 'Giant zombies',   desc: 'zombies 50% tougher · double XP',    good: false },
+  boss:  { icon: '👹', name: 'Midnight boss',   desc: 'a boss walks in halfway through',    good: false },
+};
+const VOTE_ON = CFG.vote?.on !== false && Q.get('vote') !== '0';
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+const recapSecs = () => (VOTE_ON ? Math.max(CFG.recapSeconds ?? 10, CFG.vote?.seconds ?? 15) : CFG.recapSeconds ?? 10);
+function openVote() {
+  if (!VOTE_ON) return;
+  const ids = Object.keys(MODS), good = shuffle(ids.filter(k => MODS[k].good)), bad = shuffle(ids.filter(k => !MODS[k].good));
+  G.vote = { opts: shuffle([good[0], bad[0], pick([good[1], bad[1]])]), votes: new Map() };
+  renderVote(); hostSay('vote', {}, 'point', true);
+}
+function castVote(u, text) {
+  const m = /^\s*#?\s*([1-3])(?![0-9])/.exec(String(text || '')); if (!m || u.bot) return;
+  G.vote.votes.set(u.id, +m[1] - 1); renderVote();
+}
+function voteCounts(V) { const n = [0, 0, 0]; for (const i of V.votes.values()) n[i]++; return n; }
+function renderVote() {
+  const V = G.vote, el = $('recap').querySelector('.rv'); if (!V) { el.innerHTML = ''; return; }
+  const n = voteCounts(V), tot = V.votes.size;
+  el.innerHTML = `<div class="vh">🗳️ VOTE NEXT NIGHT'S TWIST · type <b>1</b>, <b>2</b> or <b>3</b> in chat</div>` + V.opts.map((k, i) => {
+    const M = MODS[k]; return `<div class="vo ${M.good ? 'good' : 'bad'}"><span class="vn">${i + 1}</span><span class="vi">${M.icon}</span><div class="vt"><b>${esc(M.name)}</b><small>${esc(M.desc)}</small><div class="vb"><i style="width:${tot ? n[i] / tot * 100 : 0}%"></i></div></div><span class="vc">${n[i]}</span></div>`;
+  }).join('');
+}
+// tonight's twist: the option with the most votes (a tie is decided at random); no votes, no twist
+function closeVote() {
+  const V = G.vote; G.vote = null; renderVote();
+  G.mod = null; G.modT = 0; G.modBoss = false;
+  if (!V || !V.votes.size) return '';
+  const n = voteCounts(V), best = Math.max(...n), win = pick(n.map((c, i) => (c === best ? i : -1)).filter(i => i >= 0));
+  G.mod = V.opts[win]; const M = MODS[G.mod];
+  return `🗳️ Chat picked ${M.icon} ${M.name} (${best} of ${V.votes.size} votes)`;
+}
+
+// ---------------- LIKE GOAL: everyone's likes fill one bar; when it's full the crowd gets a reward ----------------
+const GOAL = Object.assign({ start: 500, growth: 1.5, max: 5000, reward: 'airstrike' }, CFG.likeGoal || {});
+const GOAL_ON = CFG.likeGoal !== false && Q.get('goal') !== '0' && !!FX[GOAL.reward];
+G.goal.need = GOAL.start;
+function goalLikes(u, n) {
+  if (!GOAL_ON || u.bot) return;
+  const g = G.goal, e = g.top.get(u.id) || { u, n: 0 }; e.n += n; e.u = u; g.top.set(u.id, e); g.n += n;
+}
+function goalReached() {
+  const g = G.goal, top = [...g.top.values()].sort((a, b) => b.n - a.n)[0], u = top ? top.u : CROWD, fx = FX[GOAL.reward];
+  banner('🎯 LIKE GOAL REACHED!', `${g.need.toLocaleString('en-US')} likes → ${fx.icon} ${fx.label.toUpperCase()}${top ? ' · top tapper @' + handleOf(u) : ''}`, '#f472b6', 3.2);
+  apply(GOAL.reward, u, true); sfx.good(); window.HYPE && HYPE.confetti && HYPE.confetti();
+  hostSay('goal', { name: top ? '@' + handleOf(u) : 'everyone' }, 'cheer', true);
+  g.n -= g.need; g.need = Math.min(GOAL.max, Math.round(g.need * GOAL.growth / 50) * 50); g.top.clear();
+}
+
+// ---------------- REVIVE: when the barricade falls the hero goes down, and the viewers have a few seconds to save them ----------------
+const RV = Object.assign({ seconds: 15, points: 3, likesPerPoint: 25, instantCoins: 20 }, CFG.revive || {});
+const RV_ON = CFG.revive !== false && Q.get('revive') !== '0';
+if (!GOAL_ON) $('goal').style.display = 'none';
+if (CFG.crown === false) $('crown').style.display = 'none';
+$('revive').querySelector('.how').textContent = `Save the hero: ↗️ Share · ➕ Follow · 🎁 any gift · ❤️ ${RV.likesPerPoint} likes = 1 ❤️`;
+function downed() {
+  if (!RV_ON || G.idle) { overrun(); return; }   // nobody is watching: nobody to save the hero
+  G.hp = 0; G.state = 'downed'; G.stateT = 0; G.streak = 0; G.rv = { pts: 0, likes: 0, who: new Map() };
+  $('revive').classList.add('on'); renderRevive();
+  hostSay('down', {}, 'scared', true); sfx.bad();
+}
+function reviveHit(ev, u) {
+  const R = G.rv; let p = 0;
+  if (ev.type === 'share' || ev.type === 'follow') p = 1;
+  else if (ev.type === 'gift') p = (ev.diamonds || 0) >= RV.instantCoins ? RV.points : 1;
+  else if (ev.type === 'like') { R.likes += ev.count || 1; p = Math.floor(R.likes / RV.likesPerPoint); R.likes -= p * RV.likesPerPoint; }
+  if (!p) return;
+  R.pts += p; R.who.set(u.id, u); renderRevive(); sfx.blip();
+  if (R.pts >= RV.points) revive();
+}
+function revive() {
+  const who = [...G.rv.who.values()]; G.rv = null; $('revive').classList.remove('on');
+  G.state = 'play'; G.stateT = 0; G.hp = maxHp() * 0.5;
+  for (const u of who) credit(G.defenders, u, 10);
+  // a shockwave throws back the zombies at the barricade
+  for (const x of [-4.5, -1.5, 1.5, 4.5]) { boom(x, BARRIER_Z - 1.6, 2.6, 0x4ade80); dmgArea(x, BARRIER_Z - 1.6, 2.6, 40); }
+  const names = who.slice(0, 3).map(u => '@' + handleOf(u)).join(', ') + (who.length > 3 ? ` +${who.length - 3}` : '');
+  banner('❤️ HERO REVIVED!', `Saved by ${names}`, '#4ade80', 3);
+  hostSay('revived', { name: '@' + handleOf(who[who.length - 1]) }, 'cheer', true); sfx.good(); sfx.boom();
+}
+function renderRevive() {
+  const el = $('revive'), R = G.rv; if (!R) return;
+  el.querySelector('.rt').textContent = Math.max(0, Math.ceil(RV.seconds - G.stateT));
+  el.querySelector('.pips').textContent = '❤️'.repeat(Math.min(R.pts, RV.points)) + '🤍'.repeat(Math.max(0, RV.points - R.pts));
+}
+
+// ---------------- TOP FAN: whoever gifted the most coins tonight wears the crown ----------------
+function crownGift(u, coins) {
+  if (CFG.crown === false || u.bot || !coins) return;
+  const N = G.ns, e = N.coins.get(u.id) || { u, c: 0 }; e.c += coins; e.u = u; N.coins.set(u.id, e);
+  if (N.crown && N.crown.u.id === u.id) { N.crown = e; return; }
+  if (!N.crown || e.c > N.crown.c) {
+    N.crown = e; hostSay('crown', { name: '@' + handleOf(u) }, 'cheer');
+    card('👑', u.name, 'is tonight\'s TOP FAN', true, u);
+  }
+}
 const IDLE_AFTER = Q.get('idle') === '0' ? 0 : CFG.idleAfter ?? 20;
 function quietStreet(on) {
   G.idle = on; G.idleAcc = on ? 3.5 : 0;
@@ -829,11 +975,11 @@ function showRecap(survived) {
   el.querySelector('.pod').innerHTML = top.length ? spot(top[1], 2) + spot(top[0], 1) + spot(top[2], 3) : '<div class="empty">No players tonight: like, comment or gift to get on the podium!</div>';
   el.querySelector('.rs').innerHTML = [`💀 <b>${N.kills.toLocaleString('en-US')}</b> kills`, `🧟 <b>${N.sent.toLocaleString('en-US')}</b> zombies sent`, `👹 <b>${N.bosses}</b> ${N.bosses === 1 ? "boss" : "bosses"} down`, `🔥 best streak <b>×${N.streak}</b>`,
     gift ? `🎁 top gift <b>${esc(gift[0])} ×${gift[1]}</b>` : '🎁 no gifts yet', `⭐ hero <b>Lv ${G.level}</b>`].map(s => `<span>${s}</span>`).join('');
-  el.classList.add('on'); G.recapOn = true;
+  el.classList.add('on'); G.recapOn = true; stage.classList.add('recapon'); openVote();
   document.querySelector('#banner .b').classList.remove('on'); bannerT = 0;
   sfx.recap();
 }
-function hideRecap() { $('recap').classList.remove('on'); G.recapOn = false; }
+function hideRecap() { $('recap').classList.remove('on'); G.recapOn = false; stage.classList.remove('recapon'); }
 
 let bossShown = null;
 function updateBossBar() {
@@ -1114,13 +1260,14 @@ if (PERSIST) {
   if (run && Date.now() - run.t < CFG.resumeHours * 3600e3) {
     Object.assign(G, { level: run.level | 0 || 1, xp: +run.xp || 0, wins: run.wins | 0, night: run.night | 0 || 1, nightT: +run.nightT || 0, kills: run.kills | 0, bestStreak: run.bestStreak | 0 });
     for (const [m, list] of [[G.senders, run.senders], [G.defenders, run.defenders]]) for (const e of list || []) if (e && e.id) m.set(e.id, { name: String(e.name || ''), avatar: e.avatar || '', pts: +e.pts || 0 });
+    if (run.goal && run.goal.need > 0) { G.goal.n = Math.max(0, +run.goal.n || 0); G.goal.need = +run.goal.need; }
     G.hp = maxHp(); G.resumed = true;
   }
 }
 function saveRun() {
   if (!PERSIST) return;
   const top = m => [...m.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 10).map(([id, e]) => ({ id, name: e.name, avatar: e.avatar, pts: e.pts }));
-  save(KEY + ':run', { t: Date.now(), level: G.level, xp: G.xp, wins: G.wins, night: G.night, nightT: G.nightT, kills: G.kills, bestStreak: G.bestStreak, senders: top(G.senders), defenders: top(G.defenders) });
+  save(KEY + ':run', { t: Date.now(), level: G.level, xp: G.xp, wins: G.wins, night: G.night, nightT: G.nightT, kills: G.kills, bestStreak: G.bestStreak, senders: top(G.senders), defenders: top(G.defenders), goal: { n: G.goal.n, need: G.goal.need } });
 }
 function checkRecords() {
   if (!PERSIST) return;
@@ -1173,9 +1320,11 @@ function handle(ev) {
   const u = ev.user; if (!u) return;
   G.quietT = 0; if (G.idle) quietStreet(false);   // a real viewer is here: the horde stops
   hostHears(ev);
+  if (G.state === 'downed' && G.rv && !u.bot) reviveHit(ev, u);
   switch (ev.type) {
-    case 'like': sendZombie(CFG.like, u, Math.min((ev.count || 1) * HM(), 40)); break;   // one zombie per like (two in HYPE MODE)
+    case 'like': sendZombie(CFG.like, u, Math.min((ev.count || 1) * HM(), 40)); goalLikes(u, ev.count || 1); break;   // one zombie per like (two in HYPE MODE)
     case 'comment': {
+      if (G.vote) castVote(u, ev.text);
       const now = performance.now(); if (now - (lastComment.get(u.id) || 0) < 3000) return; lastComment.set(u.id, now);
       gainXp(CFG.commentXp); credit(G.defenders, u, 1);
       break;
@@ -1185,6 +1334,7 @@ function handle(ev) {
     case 'gift': {
       const per = Math.max(1, Math.round((ev.diamonds || 1) / (ev.count || 1)));
       { const gn = title(String(ev.gift || 'Gift')); G.ns.gifts.set(gn, (G.ns.gifts.get(gn) || 0) + (ev.count || 1)); }
+      crownGift(u, ev.diamonds || 0);
       const eff = giftEffect(ev.gift, per);
       const once = ['airstrike', 'shield', 'turret', 'rapid', 'jam', 'horde', 'boss', 'crawlers', 'exploders', 'randomgun'].includes(eff);
       const times = once ? 1 : Math.min(ev.count || 1, 10);
@@ -1230,13 +1380,15 @@ function updateHud(dt) {
   $('hpfill').style.width = clamp(G.hp / maxHp() * 100, 0, 100) + '%'; $('hpfill').classList.toggle('shield', G.shieldT > 0);
   const alive = G.zombies.filter(z => z.state !== 'dying').length;
   const st = stats(), W = WEAPONS[st.gun];
-  const buffs = [G.tempGunT > 0 && `🎲 ${Math.ceil(G.tempGunT)}s`, G.rapidT > 0 && `⚡ ${Math.ceil(G.rapidT)}s`, G.turretT > 0 && `🔫 ${Math.ceil(G.turretT)}s`, G.jamT > 0 && `🔧 JAMMED ${Math.ceil(G.jamT)}s`].filter(Boolean);
+  const buffs = [G.tempGunT > 0 && `🎲 ${Math.ceil(G.tempGunT)}s`, G.rapidT > 0 && `⚡ ${Math.ceil(G.rapidT)}s`, G.turretT > 0 && `🔫 ${Math.ceil(G.turretT)}s`, G.jamT > 0 && `🔧 JAMMED ${Math.ceil(G.jamT)}s`, G.mod && `${MODS[G.mod].icon} ${MODS[G.mod].name}`].filter(Boolean);
   $('sub').innerHTML = [`🌙 Night ${G.night} · ${mmss(Math.max(0, CFG.nightSeconds - G.nightT))}`, `🏆 ${G.wins} wins`, `🧟 ${alive + G.queue.length}`, `💀 ${G.kills.toLocaleString('en-US')}`, `${W.icon} ${W.name}`, ...buffs]
     .map(c => `<span class="chip">${c}</span>`).join('');
   $('conn').textContent = G.connected ? (G.username ? '@' + G.username : 'connected') : G.note || (G.mode === 'sim' ? 'simulator' : 'waiting for LIVE');
   if (bannerT > 0 && (bannerT -= dt) <= 0) document.querySelector('#banner .b').classList.remove('on');
   if (streakT > 0 && (streakT -= dt) <= 0) $('streak').classList.remove('on');
   updateBossBar();
+  if (GOAL_ON) { const g = G.goal, fx = FX[GOAL.reward]; $('goaln').textContent = `${Math.min(g.n, g.need).toLocaleString('en-US')} / ${g.need.toLocaleString('en-US')}`; $('goalfill').style.width = clamp(g.n / g.need * 100, 0, 100) + '%'; $('goalt').textContent = `❤️ LIKE GOAL → ${fx.icon} ${fx.label.toUpperCase()}`; }
+  if (CFG.crown !== false) { const c = G.ns.crown, h = c ? `👑 TOP FAN <b>${esc(c.u.name)}</b> · ${c.c.toLocaleString('en-US')}🪙` : '👑 Gift to be TOP FAN'; if (h !== G.crownH) { G.crownH = h; $('crown').innerHTML = h; } }
   { const top = $('top'), below = top.offsetTop + top.offsetHeight + 12; if (below !== G.below) { G.below = below; stage.style.setProperty('--below', below + 'px'); } }
   if ((hudTick += dt) > 0.5) {
     hudTick = 0; $('senders').innerHTML = board(G.senders, 4, 'bad', 'pts'); $('defenders').innerHTML = board(G.defenders, 3, 'good', 'pts');
@@ -1343,11 +1495,61 @@ function bmTick() {
 }
 function bossMusic(on) {
   if (!MUSIC) return;
+  if (ST.ok) on = false;   // the boss track plays instead
   if (on && window.HYPE && HYPE.musicState && HYPE.musicState().on) on = false;   // HYPE MODE's music already plays
   BM.want = on ? 1 : 0;
   if (on && !BM.timer) { try { const a = ac(); if (!BM.bus) { BM.bus = a.createGain(); BM.bus.gain.value = 0.0001; BM.bus.connect(master); } BM.step = 0; BM.next = 0; BM.timer = setInterval(bmTick, 50); } catch {} }
 }
 addEventListener('pointerdown', () => { try { ac().resume(); } catch {} });
+
+// ---------------- soundtrack: real music tracks (made with ACE-Step) that change with what's happening ----------------
+// night (two tracks, taking turns), boss (a boss on the street), hype (HYPE MODE) and dawn (the recap). Each loops with a
+// crossfade and the next mood fades in. If the tracks can't load, the built-in synth music plays as before.
+const ST_ON = MUSIC && CFG.music?.on !== false;
+const TRACKS = Object.assign({ night: ['music/night1.mp3', 'music/night2.mp3'], boss: ['music/boss.mp3'], hype: ['music/hype.mp3'], dawn: ['music/dawn.mp3'] }, CFG.music?.tracks || {});
+const MOOD_VOL = { night: 0.75, boss: 1, hype: 1, dawn: 1 };
+const ST = { ok: false, loading: false, bufs: {}, cur: null, bus: null, last: {} };
+function loadTracks() {
+  if (ST.loading || !ST_ON) return; ST.loading = true;
+  const a = actx;
+  ST.bus = a.createGain(); ST.bus.gain.value = CFG.music?.volume ?? 0.45; ST.bus.connect(master);
+  for (const [mood, list] of Object.entries(TRACKS)) {
+    ST.bufs[mood] = [];
+    for (const url of list) fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => a.decodeAudioData(b)).then(buf => {
+      ST.bufs[mood].push(buf);
+      if (mood === 'night' && !ST.ok) { ST.ok = true; window.HYPE_NO_MUSIC = true; }
+    }).catch(() => {});
+  }
+}
+function playTrack(mood, fadeIn) {
+  const list = ST.bufs[mood]; if (!list || !list.length) return null;
+  // take turns between a mood's tracks
+  const i = list.length > 1 ? (ST.last[mood] === 0 ? 1 : 0) % list.length : 0; ST.last[mood] = i;
+  const a = actx, s = a.createBufferSource(), g = a.createGain(), t = a.currentTime;
+  s.buffer = list[i]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(MOOD_VOL[mood], t + fadeIn);
+  s.connect(g).connect(ST.bus); s.start(t);
+  return { mood, s, g, end: t + list[i].duration };
+}
+function stopTrack(tr, fade) {
+  if (!tr) return; const t = actx.currentTime;
+  try { tr.g.gain.cancelScheduledValues(t); tr.g.gain.setValueAtTime(Math.max(0.0001, tr.g.gain.value), t); tr.g.gain.exponentialRampToValueAtTime(0.0001, t + fade); tr.s.stop(t + fade + 0.05); } catch {}
+}
+function updateSoundtrack() {
+  if (!ST_ON || !actx) return;
+  if (!ST.loading) loadTracks();
+  if (!ST.ok) return;
+  const boss = G.zombies.some(z => z.kind === 'boss' && z.state !== 'dying');
+  const mood = G.state === 'dawn' ? 'dawn' : HM() > 1 ? 'hype' : boss ? 'boss' : 'night';
+  const t = actx.currentTime, cur = ST.cur;
+  if (!cur || cur.mood !== mood) {
+    stopTrack(cur, mood === 'dawn' ? 0.8 : 1.6);
+    ST.cur = playTrack(mood, mood === 'dawn' ? 0.3 : 1.2) || (ST.bufs.night.length ? playTrack('night', 1.2) : null);
+  } else if (mood !== 'dawn' && t > cur.end - 2.5) {
+    stopTrack(cur, 2.5); ST.cur = playTrack(mood, 2.5);   // loop: crossfade into the next take
+  }
+  // the music ducks while the hero speaks in your voice
+  ST.bus.gain.setTargetAtTime((CFG.music?.volume ?? 0.45) * (VOICE.src ? 0.4 : 1), t, 0.15);
+}
 
 // ---------------- main loop ----------------
 const camPos = new THREE.Vector3(0, 20, 40), camLook = new THREE.Vector3(0, 0, 2), lookNow = camLook.clone();
@@ -1359,6 +1561,9 @@ function step(dt) {
   if (G.state === 'play') {
     G.nightT += dt;
     G.hp = Math.min(maxHp(), G.hp + stats().regen * dt);
+    if (G.mod === 'nades' && (G.modT += dt) >= 20) { G.modT = 0; apply('grenade', CROWD, true); }
+    if (G.mod === 'boss' && !G.modBoss && G.nightT > CFG.nightSeconds / 2) { G.modBoss = true; sendZombie('boss', CROWD); }
+    if (GOAL_ON && G.goal.n >= G.goal.need) goalReached();
     // release queued zombies a few at a time so a tap storm becomes a stream down the street
     spawnAcc += dt * (8 + G.queue.length * 0.2);
     while (spawnAcc >= 1 && G.queue.length && G.zombies.filter(z => z.state !== 'dying').length < maxZ()) { spawnAcc -= 1; spawnZombie(G.queue.shift()); }
@@ -1387,13 +1592,16 @@ function step(dt) {
   } else if (G.state === 'overrun' && G.stateT > 4) {
     G.state = 'play'; G.hp = maxHp(); G.nightT = 0; G.ns = nightStats();
     banner(`🌙 NIGHT ${G.night}`, 'Try again: hold the barricade!', '#a78bfa', 2.5);
+  } else if (G.state === 'downed') {
+    renderRevive();
+    if (G.stateT > RV.seconds) { G.rv = null; $('revive').classList.remove('on'); overrun(); }
   } else if (G.state === 'dawn') {
-    const D = CFG.recapSeconds ?? 10;
+    const D = recapSecs();
     if (G.stateT > 1.4 && !G.recapOn && G.stateT < D - 0.5) showRecap(true);
     if (G.recapOn) $('recap').querySelector('.rn').textContent = `Night ${G.night + 1} starts in ${Math.max(1, Math.ceil(D - G.stateT))}…`;
     if (G.stateT > D) {
-      hideRecap(); G.state = 'play'; G.night++; G.nightT = 0; G.hp = maxHp(); G.ns = nightStats(); setWeather(G.night);
-      banner(`🌙 NIGHT ${G.night}`, `${WEATHER[WX.kind]} · zombies ${Math.round(CFG.nightGrowth * (G.night - 1) * 100)}% tougher and faster`, '#a78bfa', 2.8);
+      hideRecap(); const tw = closeVote(); G.state = 'play'; G.night++; G.nightT = 0; G.hp = maxHp(); G.ns = nightStats(); setWeather(G.night);
+      banner(`🌙 NIGHT ${G.night}`, tw || `${WEATHER[WX.kind]} · zombies ${Math.round(CFG.nightGrowth * (G.night - 1) * 100)}% tougher and faster`, '#a78bfa', tw ? 3.6 : 2.8);
     }
   }
   G.zombies = G.zombies.filter(z => {
@@ -1420,7 +1628,7 @@ function frame(now) {
   updateParticles(rdt * ts);
   const HL = window.HYPE ? HYPE.level() : 0, t = now / 1000;
   updateWeather(rdt * ts, t, G.zombies.some(z => z.kind === 'boss' && z.state !== 'dying'), HL);
-  updateSound(rdt);
+  updateSound(rdt); updateSoundtrack();
   // the camera leans in on a falling boss and swoops to a new one, then settles back (it only shakes with &shake=1)
   const slow = G.slowT > 0, fov = slow ? 44 : 52;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, rdt * 4); camera.updateProjectionMatrix(); }
@@ -1458,6 +1666,7 @@ const giftNames = Object.keys(CFG.gifts), title = s => s.replace(/\b\w/g, c => c
 const SIM = {
   likes: () => simSend({ type: 'like', count: 10 }),
   comment: () => simSend({ type: 'comment', text: 'get them!' }),
+  vote: () => simSend({ type: 'comment', text: String(1 + Math.floor(Math.random() * 3)) }),
   follow: () => simSend({ type: 'follow' }),
   share: () => simSend({ type: 'share' }),
   levelup: () => apply('levelup', pick(simUsers)),
@@ -1500,6 +1709,6 @@ if (SIM_MODE) {
 // test hook: advance the game without waiting for frames (used by automated checks)
 const advance = (secs, dt = 0.05) => { for (let t = 0; t < secs; t += dt) { step(dt); updateParticles(dt); } };
 window.zombieParty = { handle, state: G, sim: SIM, apply, advance, hurt, checkRecords, stats, xpNeed, camera, camPos, camLook, spawnZombie, sendZombie, records: () => REC, smooth, goSmooth, saveRun, simUsers,
-  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, flashAmount: FLASH, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }), host: HOST, hostSay };
+  weather: WX, setWeather, lightning, showRecap, hideRecap, planks, heroLook, flashAmount: FLASH, music: () => ({ ok: ST.ok, mood: ST.cur && ST.cur.mood, loaded: Object.fromEntries(Object.entries(ST.bufs).map(([k, v]) => [k, v.length])) }), voiceState: () => ({ playing: !!VOICE.src, level: +VOICE.level.toFixed(2), mouth: !!VOICE.mouth && VOICE.mouth.visible }), MODS, openVote, closeVote, downed, revive, goalReached, bossMusicState: () => ({ want: BM.want, on: !!BM.timer }), host: HOST, hostSay };
 // the hype layer's full-screen MEGA GIFT moment also says what the gift does in this game
 if (window.HYPE) HYPE.describe = ev => { const per = Math.max(1, Math.round((ev.diamonds || 1) / (ev.count || 1))), fx = FX[giftEffect(ev.gift, per)]; return fx && { text: `${fx.icon} ${fx.label.toUpperCase()}`, good: fx.good }; };

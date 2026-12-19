@@ -61,6 +61,18 @@ window.ZOMBIE_CONFIG = {
   lightningFlash: 0.3,
   // after a night is survived, the recap (podium, top gift, stats) shows this long before the next night starts
   recapSeconds: 10,
+  // CHAT VOTE: during the recap, chat types 1, 2 or 3 to pick a twist for the next night (the recap then lasts this
+  // many seconds). on: false (or ?vote=0 on the link) turns it off.
+  vote: { on: true, seconds: 15 },
+  // LIKE GOAL: everyone's likes fill a bar; when it's full the crowd gets the reward (named after the top tapper) and the
+  // next goal is bigger (x growth, up to max). Set likeGoal: false (or ?goal=0) to turn it off.
+  likeGoal: { start: 500, growth: 1.5, max: 5000, reward: 'airstrike' },
+  // REVIVE: when the barricade falls the hero goes down, and viewers get this many seconds to save them before the night
+  // is lost. A share, a follow or a gift is 1 point (a gift worth instantCoins or more revives at once); every
+  // likesPerPoint likes is 1 point. Set revive: false (or ?revive=0) to turn it off.
+  revive: { seconds: 15, points: 3, likesPerPoint: 25, instantCoins: 20 },
+  // TOP FAN: the viewer who gifted the most coins tonight wears the crown 👑 (on the HUD and on their zombies).
+  crown: true,
   // quiet street: after this many seconds with no likes, comments or gifts, an unnamed horde keeps coming so the
   // game never looks dead (it's not on any leaderboard and stops as soon as a viewer joins in). 0 or ?idle=0 turns it off.
   idleAfter: 20,
@@ -84,9 +96,27 @@ window.ZOMBIE_CONFIG = {
       help: ['Help! Send a medkit 🩹 (Ice Cream Cone)', 'The barricade is breaking! 😰 Shield me (Perfume)!'],
       overrun: ['Nooo! They got through 😭', 'Overrun! Send help next time 😭'],
       dawn: ['We survived! GG everyone 🎉', 'Night done! You were amazing 🙌'],
+      down: ['HELP! Share or gift to save me! 😰', 'I\'m down! Share, follow or gift to revive me! 🙏'],
+      revived: ['{name} saved me! 🙏 Back in the fight!', 'REVIVED! Thank you {name}! 💪'],
+      goal: ['Like goal smashed! Thanks {name}! ✈️', 'You did it! {name} tapped the hardest! 🔥'],
+      crown: ['👑 {name} is the TOP FAN tonight!', '👑 {name} takes the crown! Who can beat that?'],
+      vote: ['Vote in chat! Type 1, 2 or 3 for the next night 🗳️', 'Chat decides! 1, 2 or 3? 🗳️'],
       idle: ['Quiet in here... tap ❤️ to send zombies with YOUR name!', 'Who\'s brave enough to send a BOSS? 👀 (Corgi)', 'Follow to send me a medkit 🩹', 'Comment to give me XP! 💬', 'Share the LIVE and I\'ll throw a grenade 💣', 'I can do this all night 😎'],
     },
   },
+  // YOUR VOICE: the host can speak with your own recordings. Put short mp3 clips in the zombie-party/voice folder and
+  // list them under the line type they fit, e.g. welcome: ['voice/welcome1.mp3', 'voice/welcome2.mp3'].
+  // A random clip plays with the speech bubble and the hero's mouth moves with it; line types with no clips just
+  // show the bubble. ?voice=0 on the link turns voices off.
+  voice: {
+    volume: 1,
+    welcome: [], follow: [], share: [], gift: [], bigGift: [], chat: [], likes: [], boss: [], streak: [], level: [],
+    help: [], overrun: [], dawn: [], idle: [], down: [], revived: [], goal: [], crown: [], vote: [],
+  },
+  // MUSIC: real music tracks (made with the ACE-Step music AI) that change with the game: night, boss, HYPE MODE and
+  // the dawn recap. volume 0-1. on: false (or ?music=0 on the link) turns all music off. To use your own tracks,
+  // list them here, e.g. tracks: { night: ['music/my-song.mp3'] } (mp3 files in the zombie-party/music folder).
+  music: { on: true, volume: 0.45 },
   resumeHours: 6,
 
   // Zombie types: hp, speed (m/s), damage per hit (1 hit a second at the barricade), XP for the kill, size.

@@ -111,6 +111,27 @@
   .say.on{transform:translateY(-30px) scale(1);opacity:1}
   .say::after{content:'';position:absolute;left:50%;bottom:-16px;margin-left:-14px;border:14px solid transparent;border-top-color:#fff;border-bottom:0}
   /* quiet street: the horde is coming, invite viewers in */
+  #goalrow{display:flex;gap:14px;align-items:flex-end;margin-top:12px}
+  #goal{flex:1;min-width:0}#goal .bl{font-size:21px}#goal .bar{height:22px}
+  #goalfill{background:linear-gradient(90deg,#f472b6,#fb7185)}
+  #crown{flex:0 1 46%;font-size:21px;font-weight:800;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(250,204,21,.12);border:3px solid rgba(250,204,21,.45);border-radius:14px;padding:6px 12px}
+  #crown b{color:#fff}
+  #recap .rv:not(:empty){margin:22px auto 0;width:900px;text-align:left}
+  #recap .vh{font-size:30px;font-weight:900;color:#fde68a;text-align:center;margin-bottom:12px}#recap .vh b{color:#fff;background:#334155;border-radius:8px;padding:0 10px}
+  #recap .vo{display:flex;align-items:center;gap:16px;padding:10px 16px;margin-top:10px;border-radius:18px;background:rgba(15,23,42,.85);border:3px solid #22c55e}
+  #recap .vo.bad{border-color:#f43f5e}
+  #recap .vn{width:56px;height:56px;border-radius:14px;background:#f8fafc;color:#0f172a;font-size:38px;font-weight:900;display:grid;place-items:center;flex:none}
+  #recap .vi{font-size:44px}#recap .vt{flex:1;min-width:0}#recap .vt b{font-size:30px;color:#fff}#recap .vt small{font-size:22px;color:#cbd5e1;margin-left:12px}
+  #recap .vb{height:14px;border-radius:7px;background:#1e293b;margin-top:6px;overflow:hidden}#recap .vb i{display:block;height:100%;background:#facc15;transition:width .3s}
+  #recap .vc{font-size:40px;font-weight:900;color:#facc15;min-width:60px;text-align:right}
+  #stage.recapon #bottom,#stage.recapon #cards{opacity:0;transition:opacity .4s}
+  #revive{left:0;right:0;top:1170px;display:flex;justify-content:center;opacity:0;transform:scale(.8);transition:opacity .3s,transform .4s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
+  #revive.on{opacity:1;transform:none}
+  #revive .b{padding:22px 40px;border-radius:30px;background:rgba(40,6,14,.92);border:6px solid #f43f5e;box-shadow:0 0 60px rgba(244,63,94,.55);text-align:center;animation:idlePulse 1s ease-in-out infinite}
+  #revive .k{font-size:58px;font-weight:900;color:#fecdd3}
+  #revive .row{display:flex;justify-content:center;align-items:center;gap:26px;margin:6px 0}
+  #revive .rt{font-size:72px;font-weight:900;color:#fff;min-width:100px}#revive .pips{font-size:54px;letter-spacing:6px}
+  #revive .how{font-size:28px;font-weight:800;color:#fda4af}
   #idle{left:0;right:0;top:1385px;display:flex;justify-content:center;opacity:0;transition:opacity .6s}
   #idle.on{opacity:1}
   #idle .b{padding:14px 34px;border-radius:999px;background:rgba(2,6,23,.85);border:4px solid #a3e635;font-size:34px;font-weight:900;color:#ecfccb;text-align:center;animation:idlePulse 1.6s ease-in-out infinite}
@@ -175,13 +196,15 @@
       </div>
     </div>
     <div id="sub"></div>
+    <div id="goalrow"><div id="goal"><div class="bl"><span id="goalt">❤️ LIKE GOAL</span><span id="goaln"></span></div><div class="bar"><i id="goalfill"></i></div></div><div id="crown"></div></div>
     <div id="rec"></div>
   </div>
   <div id="boss" class="hud"><span class="bpf"></span><div class="bi"><div class="bt"></div><div class="bar"><i id="bossfill"></i></div></div><div class="bhp"></div></div>
   <div id="streak" class="hud"><div class="t"></div><div class="n"></div></div>
   <div id="bossintro" class="hud"><span class="pf"></span><div><div class="k">👹 BOSS INCOMING</div><div class="nm"></div><div class="sb"></div></div></div>
   <div id="idle" class="hud"><div class="b">🧟 The horde is coming!<small>Tap ❤️ to send YOUR zombies with your name</small></div></div>
-  <div id="recap" class="hud"><div class="rc"><div class="rt"></div><div class="rl">TONIGHT'S TOP PLAYERS</div><div class="pod"></div><div class="rs"></div><div class="rn"></div></div></div>
+  <div id="recap" class="hud"><div class="rc"><div class="rt"></div><div class="rl">TONIGHT'S TOP PLAYERS</div><div class="pod"></div><div class="rs"></div><div class="rv"></div><div class="rn"></div></div></div>
+  <div id="revive" class="hud"><div class="b"><div class="k">💀 HERO DOWN!</div><div class="row"><span class="rt">15</span><span class="pips"></span></div><div class="how">Save the hero: ↗️ Share · ➕ Follow · 🎁 any gift · ❤️ tap tap tap!</div></div></div>
   <div id="banner" class="hud"><div class="b"><div class="t"></div><div class="s"></div></div></div>
   <div id="cards" class="hud"></div>
   <div id="bottom" class="hud">
@@ -194,6 +217,7 @@
   <h3>Simulator (no live needed)</h3>
   <button data-a="likes">❤️ 10 likes (10 zombies)</button>
   <button data-a="comment">💬 Comment (new viewer)</button>
+  <button data-a="vote">🗳️ Vote 1/2/3 (during the recap)</button>
   <button data-a="follow">➕ Follow</button>
   <button data-a="share">↗️ Share</button>
   <div id="simgifts"></div>

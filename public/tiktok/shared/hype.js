@@ -139,6 +139,7 @@
   }
   function music(on) {
     if (!MUSIC_ON) return;
+    if (window.HYPE_NO_MUSIC) on = false;   // the game plays its own music tracks
     musicWant = on ? 1 : 0;
     if (on && !musicTimer) { if (!ac) audio(); musicStep = 0; musicNext = 0; musicTimer = setInterval(musicTick, 50); }
   }
