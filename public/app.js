@@ -766,27 +766,35 @@ async function ttCreators() {
   const when = iso => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
   const stat = Object.fromEntries((d.stats || []).map(x => [x.username, x]));
   const link = code => location.origin + d.seedBase + code;
+  const gname = id => id ? (TT_GAMES.find(g => g.id === id) || { name: id }).name : 'All games';
+  const gsel = (sel, attrs) => `<select ${attrs}><option value="">All games</option>${TT_GAMES.map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
   const inv = d.invites.map(i => {
     const status = !i.opened_at ? '<span class="pill">Not opened yet</span>' : Date.parse(i.expires_at) > nowT ? `<span class="pill" style="background:#dcfce7;color:#166534">Active · ${left(i.expires_at)}</span>` : '<span class="pill" style="background:#fee2e2;color:#991b1b">Ended</span>';
     return `<tr><td data-l="Creator"><b>${esc(i.label || i.code)}</b> <button class="link" data-act="ttrename" data-code="${esc(i.code)}" data-label="${esc(i.label)}">Rename</button></td>
+      <td data-l="Game">${i.opened_at ? esc(gname(i.game)) : gsel(i.game, `data-act="ttgame" data-code="${esc(i.code)}" aria-label="Game for this invite"`)}</td>
       <td data-l="Status">${status}</td><td data-l="Opened">${when(i.opened_at)}</td><td data-l="TikTok">${i.username ? '@' + esc(i.username) : '–'}</td><td data-l="Clicks">${n(i.clicks)}</td>
       <td data-l="Link"><button class="btn sm" data-act="ttcopy" data-t="${esc(link(i.code))}">Copy link</button></td></tr>`;
   }).join('');
   const cr = (d.streamers || []).map(c => { const x = stat[c.username] || {};
-    return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}</td>
+    return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}<br><span class="note">${esc(c.games ? c.games.split(',').map(gname).join(', ') : 'All games')}</span></td>
       <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span></td>
       <td data-l="LIVEs">${n(x.streams)}</td><td data-l="Minutes">${n(Math.round(x.minutes || 0))}</td><td data-l="Last LIVE">${when(x.last_live)}</td>
       <td data-l="Peak viewers">${n(x.peak_viewers)}</td><td data-l="Players">${n(x.players)}</td><td data-l="Likes">${n(x.likes)}</td><td data-l="Gifts">${n(x.gifts)} <span class="note">(${n(x.diamonds)} coins)</span></td>
       <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days</button></td></tr>`; }).join('');
+  const fbs = (d.feedback || []).map(f => `<tr><td data-l="Creator">@${esc(f.username)}<br><span class="note">${when(f.created_at)}</span></td><td data-l="Game">${esc(gname(f.game))}</td><td data-l="Rating"><b>${'★'.repeat(f.rating)}</b>${'☆'.repeat(5 - f.rating)}</td>
+    <td data-l="Liked">${esc(f.liked || '–')}</td><td data-l="Improve">${esc(f.improve || '–')}</td><td data-l="Would pay">${esc(f.would_pay || '–')}</td></tr>`).join('');
+  const avg = (d.feedback || []).length ? ((d.feedback.reduce((a, f) => a + f.rating, 0) / d.feedback.length).toFixed(1) + '★ from ' + d.feedback.length) : '';
   const rec = (d.recent || []).map(r => `<tr><td data-l="Creator">@${esc(r.username)}</td><td data-l="Game">${esc(r.game)}</td><td data-l="Started">${when(r.started_at)}</td>
     <td data-l="Minutes">${n(Math.round((Date.parse(r.last_at) - Date.parse(r.started_at)) / 60000))}</td><td data-l="Peak viewers">${n(r.peak_viewers)}</td><td data-l="Likes">${n(r.likes)}</td><td data-l="Gifts">${n(r.gifts)} <span class="note">(${n(r.diamonds)} coins)</span></td></tr>`).join('');
   return `<section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Creators</h2><a class="btn" href="/tiktok-games" target="_blank" rel="noopener">Open the games page</a></div>
   <p class="note" style="margin-top:4px">Send each creator their own invite link. Their free 7-day pass starts the moment they first open it, and they get their game links there. A LIVE is counted once a game has been connected to it for 2 minutes.</p>
   <h2 style="font-size:16px;margin-top:14px">Invite links</h2>
-  <form id="ttinvf" class="row" style="margin:6px 0 10px"><input type="text" id="ttinvn" placeholder="Creator's name or @username" maxlength="80" style="flex:1;min-width:200px"><button class="btn pri" type="submit">New invite link</button></form>
-  <table class="stack"><thead><tr><th>Creator</th><th>Status</th><th>Opened</th><th>TikTok</th><th>Clicks</th><th></th></tr></thead><tbody>${inv || '<tr><td colspan="6" class="note">No invite links yet.</td></tr>'}</tbody></table>
+  <form id="ttinvf" class="row" style="margin:6px 0 10px"><input type="text" id="ttinvn" placeholder="Creator's name or @username" maxlength="80" style="flex:1;min-width:200px">${gsel('zombie-party', 'id="ttinvg" aria-label="Game"')}<button class="btn pri" type="submit">New invite link</button></form>
+  <table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Status</th><th>Opened</th><th>TikTok</th><th>Clicks</th><th></th></tr></thead><tbody>${inv || '<tr><td colspan="7" class="note">No invite links yet.</td></tr>'}</tbody></table>
   <h2 style="font-size:16px;margin-top:18px">Creators using the games</h2>
   <table class="stack"><thead><tr><th>Creator</th><th>Plan</th><th>Pass</th><th>LIVEs</th><th>Minutes</th><th>Last LIVE</th><th>Peak viewers</th><th>Players</th><th>Likes</th><th>Gifts</th><th>Games</th><th></th></tr></thead><tbody>${cr || '<tr><td colspan="12" class="note">Nobody yet. When a creator enters their username on the games page, they show up here.</td></tr>'}</tbody></table>
+  <h2 style="font-size:16px;margin-top:18px">Feedback ${avg ? `<span class="note">(${avg})</span>` : ''}</h2>
+  <table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Rating</th><th>Liked</th><th>Improve</th><th>Would pay</th></tr></thead><tbody>${fbs || '<tr><td colspan="6" class="note">No feedback yet. Creators get a feedback form under their game link.</td></tr>'}</tbody></table>
   ${rec ? `<h2 style="font-size:16px;margin-top:18px">Recent LIVEs</h2><table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Started</th><th>Minutes</th><th>Peak viewers</th><th>Likes</th><th>Gifts</th></tr></thead><tbody>${rec}</tbody></table>` : ''}
   </section>`;
 }
@@ -1058,6 +1066,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if (ui.d && (e.target.name === 'ttmode' || ['ttdis', 'ttyb', 'ttbc', 'ttpriv'].includes(e.target.id))) { syncD(); drawer(); return; }
   const t = e.target;
+  if (t.dataset && t.dataset.act === 'ttgame') { try { await api('PATCH', '/api/tiktok/invites/' + t.dataset.code, { game: t.value || null }); toast(t.value ? 'This invite now unlocks ' + t.options[t.selectedIndex].text + ' only' : 'This invite now unlocks all games'); } catch (err) { fail(err); } return; }
   if (t.id === 'tone') ui.c.tone = t.value;
   if (t.id === 'cbrand') { ui.c.brandId = t.value; render(); }
   if (t.id === 'dbrand' && ui.d) { syncD(); drawer(); }
@@ -1104,7 +1113,7 @@ document.addEventListener('submit', async e => {
       try { const r = await api('PUT', '/api/tiktok/settings', { username: $('#ttu').value, eulerKey: $('#ttk').value || undefined }); await render(); toast(r.hasKey ? `Ready: the games will connect to @${r.username}` : 'Saved. Add your Euler Stream key to connect.'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Save'; } }
     } else if (f.id === 'ttinvf') {
-      const r = await api('POST', '/api/tiktok/invites', { label: $('#ttinvn').value }); const u = location.origin + '/tiktok-games?invite=' + r.code;
+      const r = await api('POST', '/api/tiktok/invites', { label: $('#ttinvn').value, game: $('#ttinvg').value || undefined }); const u = location.origin + '/tiktok-games?invite=' + r.code;
       try { await navigator.clipboard.writeText(u); toast('Invite link made and copied'); } catch { toast('Invite link made'); }
       await render();
     } else if (f.id === 'gamef') {

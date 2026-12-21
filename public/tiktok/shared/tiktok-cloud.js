@@ -82,7 +82,7 @@
         status(false, 'connecting…');
         let tok;
         try {
-          const r = await fetch('/api/tiktok/token?user=' + encodeURIComponent(user), { cache: 'no-store' });
+          const r = await fetch('/api/tiktok/token?user=' + encodeURIComponent(user) + '&game=' + encodeURIComponent(game), { cache: 'no-store' });
           tok = await r.json().catch(() => ({}));
           if (!r.ok || !tok.token) { status(false, tok.error || 'no token (' + r.status + ')'); return again(r.status === 429 ? 60 : 30); }
         } catch { status(false, 'offline, retrying'); return again(15); }

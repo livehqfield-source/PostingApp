@@ -729,7 +729,7 @@ pages["tiktok-games.html"] = `<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0a0a12;--card:#141424;--line:#ffffff1a;--ink:#f4f4fb;--mute:#a3a3c2;--a:#b6ff3b;--b:#ff3dbe;--c:#3de3ff}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:hidden}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:hidden}
 a{color:inherit}h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 .4em;letter-spacing:-.02em}
 .w{max-width:1180px;margin:auto;padding:0 22px}
 header{position:sticky;top:0;z-index:5;background:#0a0a12cc;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}

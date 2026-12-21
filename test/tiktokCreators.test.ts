@@ -52,4 +52,19 @@ test("invite links start a 7-day pass on first click, and LIVE stats show on the
 
   const ext = await owner("POST", "/api/tiktok/streamers/lerato.live/extend", { days: 30 });
   assert.ok(Date.parse(ext.json.expires) > Date.parse(first.json.expires) + 29 * 864e5);
+
+  // A one-game invite: the pass only unlocks that game
+  const z = await owner("POST", "/api/tiktok/invites", { label: "Zola", game: "zombie-party" });
+  const opened = await guest("POST", "/api/tiktok/invite/open", { code: z.json.code });
+  assert.equal(opened.json.game, "zombie-party");
+  const zt = await guest("POST", "/api/tiktok/trial", { username: "zola", name: "Zola", email: "z@example.com", invite: z.json.code });
+  assert.deepEqual(zt.json.games, ["zombie-party"]);
+  assert.equal((await guest("GET", "/api/tiktok/token?user=zola&game=snow-day")).status, 403);
+  assert.notEqual((await guest("GET", "/api/tiktok/token?user=zola&game=zombie-party")).status, 403);
+
+  // Feedback: only from known creators, and it shows on the Creators page
+  assert.equal((await guest("POST", "/api/tiktok/feedback", { username: "stranger", rating: 5 })).status, 404);
+  assert.equal((await guest("POST", "/api/tiktok/feedback", { username: "zola", game: "zombie-party", rating: 4, liked: "names on zombies", improve: "more bosses", would_pay: "Yes" })).status, 200);
+  list = await owner("GET", "/api/tiktok/creators");
+  assert.equal(list.json.feedback[0].improve, "more bosses");
 });

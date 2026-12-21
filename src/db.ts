@@ -108,7 +108,12 @@ async function migrate() {
   // One row per LIVE a game ran on (heartbeats from public/tiktok/shared/tiktok-cloud.js): how long, and what the viewers did
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streams (id TEXT PRIMARY KEY, username TEXT NOT NULL, game TEXT NOT NULL, started_at TEXT NOT NULL, last_at TEXT NOT NULL, peak_viewers INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, gifts INTEGER NOT NULL DEFAULT 0, diamonds INTEGER NOT NULL DEFAULT 0, follows INTEGER NOT NULL DEFAULT 0, shares INTEGER NOT NULL DEFAULT 0, players INTEGER NOT NULL DEFAULT 0)");
   await db.execute("CREATE INDEX IF NOT EXISTS tiktok_streams_user ON tiktok_streams(username, started_at)");
+  // An invite can unlock one game only (null = all games); the creator's pass keeps that limit.
+  try { await db.execute("ALTER TABLE tiktok_invites ADD COLUMN game TEXT"); } catch { /* already there */ }
+  // What creators think of a game, from the feedback form on the games page.
+  await db.execute("CREATE TABLE IF NOT EXISTS tiktok_feedback (id TEXT PRIMARY KEY, invite TEXT, username TEXT NOT NULL, game TEXT NOT NULL DEFAULT '', rating INTEGER NOT NULL, liked TEXT NOT NULL DEFAULT '', improve TEXT NOT NULL DEFAULT '', would_pay TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streamers (username TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)");
+  try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN games TEXT"); } catch { /* already there */ }
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;
