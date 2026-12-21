@@ -34,6 +34,7 @@ const NAV = [
   ["/packages", "Packages"],
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
+  ["/post-packs", "Post Packs"],
   ["/tiktok-games", "TikTok games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
@@ -704,6 +705,32 @@ ${band("Want a website like these?", "Tell us about your business and we'll send
 ` });
 
 
+// Post Packs: ready-made branded posts, made with tools/postpack.mjs.
+const POSTS = ["g-barber", "g-nails", "g-fit", "g-food"];
+pages["post-packs.html"] = layout({ path: "/post-packs", title: "Post Packs: ready-made social media posts for your business", desc: `Branded Instagram, Facebook and WhatsApp Status posts made for your business every month, from R450. Get 3 free sample posts first.`, body: `
+${phero("Post Packs", "Never wonder what to post again", "We design branded posts with your name, colours and services, ready to post on Instagram, Facebook, TikTok photo mode and WhatsApp Status. Ask for 3 free sample posts first, no strings attached.", `<p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like 3 free sample posts for my business.`)}" target="_blank" rel="noopener">Get 3 free posts on WhatsApp</a><a class="btn" href="/contact?service=Post%20Pack">Ask online</a></p>`)}
+<section style="padding-top:28px">
+  <div class="wrap">
+    <div class="sec-h reveal"><h2>Example posts</h2><p>Made for example businesses. Yours get your name, colours, services and contact details.</p></div>
+    <div class="postgrid reveal">
+      ${POSTS.flatMap((g) => [1, 2, 3].map((i) => `<img src="/img/posts/${g}-${i}.webp" width="540" height="675" alt="Example social media post" loading="lazy">`)).join("")}
+    </div>
+  </div>
+</section>
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal"><h2>Pick a pack</h2><p>No contract: stop any month. Every pack starts with 3 free samples so you can see the quality first.</p></div>
+    <div class="packs">
+      <div class="pack reveal"><h2>Starter</h2><div class="price">R250 <small>once-off</small></div><ul>${ticks(["6 branded posts", "Captions and hashtags written for you", "Square and story sizes", "Delivered on WhatsApp or email in 2 days"])}</ul>${ppBtn(250)}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the R250 Starter Post Pack.`)}" target="_blank" rel="noopener">Order on WhatsApp</a></div>
+      <div class="pack reveal hot"><h2>Monthly</h2><div class="price">R450 <small>/ month</small></div><ul>${ticks(["12 branded posts every month", "Captions and hashtags", "Specials, holidays and tips for your trade", "Changes until you're happy"])}</ul>${ppBtn(450)}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the R450 Monthly Post Pack.`)}" target="_blank" rel="noopener">Order on WhatsApp</a></div>
+      <div class="pack reveal"><h2>Done for you</h2><div class="price">R950 <small>/ month</small></div><ul>${ticks(["20 branded posts every month", "We post them for you on Facebook and Instagram", "Monthly content calendar", "A short monthly report"])}</ul>${ppBtn(950)}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the R950 Done-for-you Post Pack.`)}" target="_blank" rel="noopener">Order on WhatsApp</a></div>
+    </div>
+    <p class="reveal" style="color:var(--mute);margin-top:18px">${PP_NOTE} Outside South Africa? We'll quote in your currency.</p>
+  </div>
+</section>
+${band("Want to see yours first?", "Send us your business name and we'll make 3 free sample posts for you, usually within one working day.", waLink(`Hi ${NAME}, I'd like 3 free sample posts for my business.`), "Get 3 free posts")}
+` });
+
 const GAMES = [
   ["zombie-party", "Zombie Block Party", "Likes send zombies with the viewer's name, gifts buy weapons and medkits, and the chat votes on the next night. Bosses, revives and a top-fans recap."],
   ["snow-day", "Snow Day Stadium", "The whole LIVE clears a snowed-in pitch before kick-off. Likes and comments grab shovels, gifts bring snowblowers, saboteurs make it snow again."],
@@ -822,6 +849,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
     <div class="pl hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul>${ppBtn(299, "Pay R299 with PayPal", "btn go")}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
     <div class="pl"><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul>${ppBtn(1900, "Pay R1,900 with PayPal")}<a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a></div>
   </div>
+  <div class="pl" style="margin-top:18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:18px"><div style="flex:1;min-width:260px"><h3>Your own branded game</h3><p style="margin:6px 0 0;color:var(--mute)">Pick one of our games and we make it yours: your name and logo on the title screen, your colours, your own gift and like actions. Ready in about 5 working days, with 3 months of the Streamer plan included.</p></div><div class="pr">R2,500 <small>once-off</small></div>${ppBtn(2500, "Pay R2,500 with PayPal")}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like my own branded TikTok LIVE game.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
   <p style="color:var(--mute);font-size:14px;margin-top:16px">${PP_NOTE} After paying, send us your TikTok username on WhatsApp (${WHATSAPP_SHOW}) and we'll switch your plan on.</p>
 </div></section>
 
