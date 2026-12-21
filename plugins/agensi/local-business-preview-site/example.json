@@ -1,0 +1,14 @@
+{
+  "seller": {"name": "Your Studio", "whatsapp": "15551234567", "price": "$150", "country_code": "1"},
+  "sites": [{
+    "slug": "example-barbers", "lang": "en", "theme": "barber",
+    "name": "Example Barbers", "headline": "Sharp cuts on Main Street",
+    "tagline": "Walk-ins welcome. Classic cuts, fades and beard trims.",
+    "services": ["Haircut", "Skin fade", "Beard trim", "Hot towel shave"],
+    "payment": ["Card", "Cash"],
+    "about": ["A neighbourhood barbershop since 2015."],
+    "street": "12 Main Street", "postcode": "10001", "town": "Springfield",
+    "lat": "40.75", "lng": "-73.99", "phone": "+1 555 123 4567", "whatsapp": true,
+    "hours": [{"day": "Tuesday", "opens": "09:00", "closes": "18:00"}, {"day": "Saturday", "opens": "09:00", "closes": "14:00"}]
+  }]
+}
