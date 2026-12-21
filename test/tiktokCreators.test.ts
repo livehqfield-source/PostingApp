@@ -67,4 +67,21 @@ test("invite links start a 7-day pass on first click, and LIVE stats show on the
   assert.equal((await guest("POST", "/api/tiktok/feedback", { username: "zola", game: "zombie-party", rating: 4, liked: "names on zombies", improve: "more bosses", would_pay: "Yes" })).status, 200);
   list = await owner("GET", "/api/tiktok/creators");
   assert.equal(list.json.feedback[0].improve, "more bosses");
+
+  // A shared link: one code for a group, each creator gets their own 7 days from signing up, capped at max_uses
+  const g = await owner("POST", "/api/tiktok/invites", { label: "Zombie group", game: "zombie-party", max_uses: 2 });
+  const go = await guest("POST", "/api/tiktok/invite/open", { code: g.json.code });
+  assert.equal(go.json.shared, true);
+  assert.equal(go.json.full, false);
+  const a1 = await guest("POST", "/api/tiktok/trial", { username: "amy", name: "Amy", email: "a@example.com", invite: g.json.code });
+  const a2 = await guest("POST", "/api/tiktok/trial", { username: "bo", name: "Bo", email: "b@example.com", invite: g.json.code });
+  assert.deepEqual(a1.json.games, ["zombie-party"]);
+  assert.ok(Math.abs((Date.parse(a2.json.expires) - Date.now()) / 864e5 - 7) < 0.01);
+  assert.equal((await guest("POST", "/api/tiktok/trial", { username: "cy", name: "Cy", email: "c@example.com", invite: g.json.code })).status, 409);
+  const again2 = await guest("POST", "/api/tiktok/trial", { username: "amy", name: "Amy", email: "a@example.com", invite: g.json.code });
+  assert.equal(again2.json.expires, a1.json.expires, "coming back doesn't restart the clock");
+  assert.equal((await guest("POST", "/api/tiktok/invite/open", { code: g.json.code })).json.full, true);
+  assert.equal((await guest("GET", "/api/tiktok/token?user=amy&game=goal-rush")).status, 403);
+  list = await owner("GET", "/api/tiktok/creators");
+  assert.equal(list.json.streamers.filter((x: any) => x.invite === g.json.code).length, 2);
 });

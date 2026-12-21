@@ -1033,19 +1033,18 @@ app.get("/api/tiktok/token", async (c) => {
 // Self-serve 7-day free trial of the TikTok LIVE games for any streamer (from /tiktok-games). One trial per username.
 const Trial = z.object({ username: z.string().trim().min(2).max(60), name: z.string().trim().min(1, "Please add your name.").max(100), email: z.string().trim().toLowerCase().email("Please check your email address."), website: z.string().max(200).optional(), invite: z.string().max(20).optional() });
 // Invite links (/tiktok-games?invite=CODE): the 7-day pass starts on the first click, not when the link is made.
-// SEED_INVITES are the first ten links, made before the Creators page existed; they're created on first use.
-const SEED_INVITES = ["fd8bbd3a", "10eb8c63", "2ef62fb2", "3225b93b", "73e2d190", "5e18a12f", "7a2c8afc", "f2002527", "e36713b4", "681b3b0d"];
+const SEED_INVITES: string[] = []; // the first ten single-use links were replaced by one shared link
 const TT_GAME_IDS = ["zombie-party", "snow-day", "bomb-run", "goal-rush"];
 const gameId = (s?: string | null) => (s && TT_GAME_IDS.includes(s) ? s : null);
 const inviteCode = (s: string) => /^[a-f0-9]{8}$/.test(s) ? s : "";
-interface InviteRow { code: string; label: string; opened_at: string | null; expires_at: string | null; username: string | null; clicks: number; created_at: string; game: string | null }
+interface InviteRow { code: string; label: string; opened_at: string | null; expires_at: string | null; username: string | null; clicks: number; created_at: string; game: string | null; max_uses: number | null }
 async function openInvite(code: string): Promise<InviteRow | undefined> {
-  let r = await get<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game FROM tiktok_invites WHERE code=?", code);
+  let r = await get<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game, max_uses FROM tiktok_invites WHERE code=?", code);
   if (!r && SEED_INVITES.includes(code)) {
     const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
     if (!owner) return undefined;
     await run("INSERT OR IGNORE INTO tiktok_invites (code, workspace_id, label, created_at) VALUES (?,?,?,?)", code, owner.id, `Creator ${SEED_INVITES.indexOf(code) + 1}`, now());
-    r = await get<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game FROM tiktok_invites WHERE code=?", code);
+    r = await get<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game, max_uses FROM tiktok_invites WHERE code=?", code);
   }
   return r;
 }
@@ -1054,6 +1053,11 @@ app.post("/api/tiktok/invite/open", async (c) => {
   const r = code ? await openInvite(code) : undefined;
   if (!r) return c.json({ error: "This invite link isn't valid." }, 404);
   const t = now();
+  if (r.max_uses) { // shared link: count the click; each creator's pass starts when they enter their username
+    await run("UPDATE tiktok_invites SET opened_at=COALESCE(opened_at, ?), clicks=clicks+1, last_click=? WHERE code=?", t, t, code);
+    const used = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM tiktok_streamers WHERE invite=?", code))?.n ?? 0;
+    return c.json({ shared: true, label: r.label, game: r.game, full: used >= r.max_uses });
+  }
   if (!r.opened_at) {
     r.opened_at = t; r.expires_at = new Date(Date.now() + 7 * 86_400_000).toISOString();
     await run("UPDATE tiktok_invites SET opened_at=?, expires_at=?, clicks=clicks+1, last_click=? WHERE code=?", r.opened_at, r.expires_at, t, code);
@@ -1069,6 +1073,25 @@ app.post("/api/tiktok/trial", async (c) => {
   const user = cleanTikTokUser(b.username);
   if (!user) throw new HttpError(400, "Please check your TikTok username.");
   const inv = b.invite ? await openInvite(inviteCode(b.invite)) : undefined;
+  if (inv?.max_uses) { // shared link: a 7-day pass per creator, from now, for up to max_uses creators
+    const had0 = await get<{ expires_at: string; games: string | null; invite: string | null }>("SELECT expires_at, games, invite FROM tiktok_streamers WHERE username=?", user);
+    if (!had0) {
+      const used = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM tiktok_streamers WHERE invite=?", inv.code))?.n ?? 0;
+      if (used >= inv.max_uses) throw new HttpError(409, "This invite is full. WhatsApp us on +27 67 407 2899 and we'll set you up.");
+      const expires = new Date(Date.now() + 7 * 86_400_000).toISOString();
+      await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at, games, invite) VALUES (?,?,?,?,?,?,?,?)", user, b.name, b.email, "invite", expires, now(), inv.game, inv.code);
+      const owner = await get<{ id: string }>("SELECT workspace_id AS id FROM tiktok_invites WHERE code=?", inv.code);
+      if (owner) {
+        await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+          newId("ld"), owner.id, b.name, "@" + user, b.email, "", "TikTok games trial", `Started a 7-day pass from the invite "${inv.label || inv.code}" for @${user}.`, now());
+        await logActivity(owner.id, `TikTok games invite used: @${user} (${inv.label || inv.code})`);
+        const to = alertsTo(await ownerEmail(owner.id));
+        if (alertsOn() && to) later(c, sendMail(to, `New TikTok games creator: @${user}`, `<p>${esc(b.name)} (${esc(b.email)}) started a 7-day pass for <b>@${esc(user)}</b> from the invite "${esc(inv.label || inv.code)}".</p>`, `${b.name} (${b.email}) started a 7-day pass for @${user}.`, b.email).catch(() => {}));
+      }
+      return c.json({ ok: true, user, expires, ended: false, games: inv.game ? [inv.game] : null });
+    }
+    return c.json({ ok: true, user, expires: had0.expires_at, ended: had0.expires_at < now(), games: had0.games ? had0.games.split(",") : null });
+  }
   if (b.invite && (!inv || !inv.expires_at)) throw new HttpError(400, "This invite link isn't valid. Open the link you were sent again.");
   if (inv && inv.username && inv.username !== user) throw new HttpError(409, `This invite is already used by @${inv.username}.`);
   if (!inv) {
@@ -1138,8 +1161,8 @@ app.post("/api/tiktok/feedback", async (c) => {
 
 /* Creators page (owner only): invite links, who opened them, each creator's pass and their LIVE stats. */
 app.get("/api/tiktok/creators", async (c) => {
-  const invites = await all<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game FROM tiktok_invites WHERE workspace_id=? ORDER BY created_at", ws(c));
-  const streamers = await all<{ username: string; name: string; email: string; plan: string; expires_at: string; created_at: string; games: string | null }>("SELECT username, name, email, plan, expires_at, created_at, games FROM tiktok_streamers ORDER BY created_at DESC");
+  const invites = await all<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game, max_uses FROM tiktok_invites WHERE workspace_id=? ORDER BY created_at", ws(c));
+  const streamers = await all<{ username: string; name: string; email: string; plan: string; expires_at: string; created_at: string; games: string | null; invite: string | null }>("SELECT username, name, email, plan, expires_at, created_at, games, invite FROM tiktok_streamers ORDER BY created_at DESC");
   const feedback = await all("SELECT username, game, rating, liked, improve, would_pay, created_at FROM tiktok_feedback ORDER BY created_at DESC LIMIT 100");
   // A LIVE counts once a game has been connected for at least 2 minutes.
   const stats = await all<Record<string, number | string>>(`SELECT username, COUNT(*) AS streams, SUM((julianday(last_at) - julianday(started_at)) * 1440) AS minutes, MAX(last_at) AS last_live,
@@ -1149,9 +1172,9 @@ app.get("/api/tiktok/creators", async (c) => {
   return c.json({ invites, streamers, stats, recent, feedback, seedBase: "/tiktok-games?invite=" });
 });
 app.post("/api/tiktok/invites", async (c) => {
-  const b = z.object({ label: z.string().trim().min(1, "Add the creator's name.").max(80), game: z.string().max(40).optional() }).parse(await c.req.json());
+  const b = z.object({ label: z.string().trim().min(1, "Add the creator's name.").max(80), game: z.string().max(40).optional(), max_uses: z.number().int().min(1).max(500).optional() }).parse(await c.req.json());
   const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => x.toString(16).padStart(2, "0")).join("");
-  await run("INSERT INTO tiktok_invites (code, workspace_id, label, created_at, game) VALUES (?,?,?,?,?)", code, ws(c), b.label, now(), gameId(b.game));
+  await run("INSERT INTO tiktok_invites (code, workspace_id, label, created_at, game, max_uses) VALUES (?,?,?,?,?,?)", code, ws(c), b.label, now(), gameId(b.game), b.max_uses && b.max_uses > 1 ? b.max_uses : null);
   return c.json({ code });
 });
 app.patch("/api/tiktok/invites/:code", async (c) => {
@@ -1162,6 +1185,11 @@ app.patch("/api/tiktok/invites/:code", async (c) => {
   if (!old) throw new HttpError(404, "Invite not found.");
   const r = await run("UPDATE tiktok_invites SET label=?, game=? WHERE code=? AND workspace_id=?", b.label ?? old.label, b.game === undefined ? old.game : gameId(b.game), code, ws(c));
   if (!r.changes) throw new HttpError(404, "Invite not found.");
+  return c.json({ ok: true });
+});
+app.delete("/api/tiktok/invites/:code", async (c) => {
+  const r = await run("DELETE FROM tiktok_invites WHERE code=? AND workspace_id=? AND opened_at IS NULL", inviteCode(c.req.param("code")), ws(c));
+  if (!r.changes) throw new HttpError(409, "Only invite links nobody has opened yet can be removed.");
   return c.json({ ok: true });
 });
 // Makes a seed invite's row (without opening it) so it can be named before it's sent.

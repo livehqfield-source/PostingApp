@@ -110,10 +110,13 @@ async function migrate() {
   await db.execute("CREATE INDEX IF NOT EXISTS tiktok_streams_user ON tiktok_streams(username, started_at)");
   // An invite can unlock one game only (null = all games); the creator's pass keeps that limit.
   try { await db.execute("ALTER TABLE tiktok_invites ADD COLUMN game TEXT"); } catch { /* already there */ }
+  // A shared invite: one link for several creators (max_uses people); each creator's 7 days start when they enter their username.
+  try { await db.execute("ALTER TABLE tiktok_invites ADD COLUMN max_uses INTEGER"); } catch { /* already there */ }
   // What creators think of a game, from the feedback form on the games page.
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_feedback (id TEXT PRIMARY KEY, invite TEXT, username TEXT NOT NULL, game TEXT NOT NULL DEFAULT '', rating INTEGER NOT NULL, liked TEXT NOT NULL DEFAULT '', improve TEXT NOT NULL DEFAULT '', would_pay TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streamers (username TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)");
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN games TEXT"); } catch { /* already there */ }
+  try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN invite TEXT"); } catch { /* already there */ }
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;

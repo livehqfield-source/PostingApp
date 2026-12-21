@@ -159,6 +159,23 @@
       if (!r.ok) throw new Error(j.error || 'This invite link isn\'t valid.');
       if (j.game) allowed = [j.game];
       const what = j.game ? nameOf(j.game) : 'HQ Live Games';
+      if (j.shared) { // one link for several creators: each pass starts when they enter their username
+        if (H) H.textContent = 'Set up ' + what + ' on your LIVE';
+        const mine = JSON.parse(localStorage.getItem('hqgames:' + invite) || 'null');
+        if (mine && mine.user) {
+          const r2 = await fetch('/api/tiktok/trial', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: mine.user, name: mine.name || mine.user, email: mine.email, invite }) });
+          const j2 = await r2.json().catch(() => ({}));
+          if (r2.ok) {
+            if (j2.games) allowed = j2.games;
+            if (j2.ended) { if (P) P.textContent = 'Your 7-day pass has ended. Thanks for trying ' + what + '! To keep playing, pick a plan above or WhatsApp us on 067 407 2899.'; f.hidden = true; user = j2.user; out.hidden = false; out.innerHTML = feedbackForm(j.game); wireFeedback(j.game); return; }
+            if (P) P.textContent = 'Welcome back! Your free pass for ' + what + ' is active.'; showLinks(j2.user, j2.expires); return;
+          }
+        }
+        if (j.full) { if (P) P.textContent = 'This invite is full. WhatsApp us on 067 407 2899 and we\'ll set you up.'; f.hidden = true; return; }
+        if (P) P.textContent = 'You were invited to try ' + what + ' free for 7 days. Enter your TikTok username: your 7-day pass starts then, and you get your game link straight away.';
+        document.getElementById('trial').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
       if (H) H.textContent = j.ended ? 'Your 7-day pass has ended' : j.game ? 'Set up ' + what + ' on your LIVE' : 'Your 7-day pass is active';
       if (P) P.textContent = j.ended ? 'Thanks for trying ' + what + '! To keep playing, pick a plan above or WhatsApp us on 067 407 2899.' : 'You were invited to try ' + what + ' free for 7 days. Your pass started when you opened this link' + (j.user ? '.' : '. Enter your TikTok username to get your game link.');
       box.hidden = false; box.innerHTML = '<b>Started:</b> ' + day(j.opened) + '<br><b>Ends:</b> ' + day(j.expires);
@@ -179,6 +196,7 @@
       if (!r.ok) throw new Error(j.error || 'Something went wrong. Please WhatsApp us on 067 407 2899.');
       if (j.ended) { msg.textContent = 'Your free trial for @' + j.user + ' has ended. WhatsApp us on 067 407 2899 to keep playing.'; b.disabled = false; return; }
       if (j.games) allowed = j.games;
+      if (invite) try { localStorage.setItem('hqgames:' + invite, JSON.stringify({ user: j.user, name: d.name, email: d.email })); } catch { }
       showLinks(j.user, j.expires);
     } catch (err) { msg.textContent = err.message; b.disabled = false; }
   });

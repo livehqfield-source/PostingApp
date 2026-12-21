@@ -760,7 +760,6 @@ const TT_GAMES = [
 async function ttCreators() {
   let d = await api('GET', '/api/tiktok/creators').catch(e => ({ error: e.message }));
   if (d.error) return `<section class="panel gsec"><h2>Creators</h2><p class="note">${esc(d.error)}</p></section>`;
-  if (!d.invites.length) { await api('POST', '/api/tiktok/seed-invites').catch(() => {}); d = await api('GET', '/api/tiktok/creators').catch(() => d); }
   const nowT = Date.now(), n = x => Number(x || 0).toLocaleString();
   const left = iso => { if (!iso) return ''; const ms = Date.parse(iso) - nowT; if (ms <= 0) return 'ended'; const h = Math.round(ms / 3600000); return h >= 48 ? Math.round(h / 24) + ' days left' : h + ' hours left'; };
   const when = iso => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
@@ -768,12 +767,18 @@ async function ttCreators() {
   const link = code => location.origin + d.seedBase + code;
   const gname = id => id ? (TT_GAMES.find(g => g.id === id) || { name: id }).name : 'All games';
   const gsel = (sel, attrs) => `<select ${attrs}><option value="">All games</option>${TT_GAMES.map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
+  const users = code => (d.streamers || []).filter(c => c.invite === code);
   const inv = d.invites.map(i => {
+    if (i.max_uses) { const u = users(i.code);
+      return `<tr><td data-l="Creator"><b>${esc(i.label || i.code)}</b> <span class="pill">Shared link</span> <button class="link" data-act="ttrename" data-code="${esc(i.code)}" data-label="${esc(i.label)}">Rename</button></td>
+      <td data-l="Game">${esc(gname(i.game))}</td><td data-l="Status"><span class="pill" style="background:${u.length >= i.max_uses ? '#fee2e2;color:#991b1b' : '#dcfce7;color:#166534'}">${u.length} of ${i.max_uses} joined</span></td>
+      <td data-l="Opened">${when(i.opened_at)}</td><td data-l="TikTok">${u.length ? u.map(c => '@' + esc(c.username) + ` <span class="note">(${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : 'ended'})</span>`).join('<br>') : '–'}</td><td data-l="Clicks">${n(i.clicks)}</td>
+      <td data-l="Link"><button class="btn sm" data-act="ttcopy" data-t="${esc(link(i.code))}">Copy link</button></td></tr>`; }
     const status = !i.opened_at ? '<span class="pill">Not opened yet</span>' : Date.parse(i.expires_at) > nowT ? `<span class="pill" style="background:#dcfce7;color:#166534">Active · ${left(i.expires_at)}</span>` : '<span class="pill" style="background:#fee2e2;color:#991b1b">Ended</span>';
     return `<tr><td data-l="Creator"><b>${esc(i.label || i.code)}</b> <button class="link" data-act="ttrename" data-code="${esc(i.code)}" data-label="${esc(i.label)}">Rename</button></td>
       <td data-l="Game">${i.opened_at ? esc(gname(i.game)) : gsel(i.game, `data-act="ttgame" data-code="${esc(i.code)}" aria-label="Game for this invite"`)}</td>
       <td data-l="Status">${status}</td><td data-l="Opened">${when(i.opened_at)}</td><td data-l="TikTok">${i.username ? '@' + esc(i.username) : '–'}</td><td data-l="Clicks">${n(i.clicks)}</td>
-      <td data-l="Link"><button class="btn sm" data-act="ttcopy" data-t="${esc(link(i.code))}">Copy link</button></td></tr>`;
+      <td data-l="Link"><button class="btn sm" data-act="ttcopy" data-t="${esc(link(i.code))}">Copy link</button>${i.opened_at ? '' : ` <button class="link" data-act="ttdelinv" data-code="${esc(i.code)}">Remove</button>`}</td></tr>`;
   }).join('');
   const cr = (d.streamers || []).map(c => { const x = stat[c.username] || {};
     return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}<br><span class="note">${esc(c.games ? c.games.split(',').map(gname).join(', ') : 'All games')}</span></td>
@@ -787,9 +792,9 @@ async function ttCreators() {
   const rec = (d.recent || []).map(r => `<tr><td data-l="Creator">@${esc(r.username)}</td><td data-l="Game">${esc(r.game)}</td><td data-l="Started">${when(r.started_at)}</td>
     <td data-l="Minutes">${n(Math.round((Date.parse(r.last_at) - Date.parse(r.started_at)) / 60000))}</td><td data-l="Peak viewers">${n(r.peak_viewers)}</td><td data-l="Likes">${n(r.likes)}</td><td data-l="Gifts">${n(r.gifts)} <span class="note">(${n(r.diamonds)} coins)</span></td></tr>`).join('');
   return `<section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Creators</h2><a class="btn" href="/tiktok-games" target="_blank" rel="noopener">Open the games page</a></div>
-  <p class="note" style="margin-top:4px">Send each creator their own invite link. Their free 7-day pass starts the moment they first open it, and they get their game links there. A LIVE is counted once a game has been connected to it for 2 minutes.</p>
+  <p class="note" style="margin-top:4px">Send creators an invite link: one per creator (their 7 days start when they first open it), or one shared link for a group (each creator's 7 days start when they enter their TikTok username). A LIVE is counted once a game has been connected to it for 2 minutes.</p>
   <h2 style="font-size:16px;margin-top:14px">Invite links</h2>
-  <form id="ttinvf" class="row" style="margin:6px 0 10px"><input type="text" id="ttinvn" placeholder="Creator's name or @username" maxlength="80" style="flex:1;min-width:200px">${gsel('zombie-party', 'id="ttinvg" aria-label="Game"')}<button class="btn pri" type="submit">New invite link</button></form>
+  <form id="ttinvf" class="row" style="margin:6px 0 10px"><input type="text" id="ttinvn" placeholder="Creator's name or @username" maxlength="80" style="flex:1;min-width:200px">${gsel('zombie-party', 'id="ttinvg" aria-label="Game"')}<label class="note" style="display:flex;align-items:center;gap:6px">For <input type="number" id="ttinvm" value="1" min="1" max="500" style="width:70px"> creator(s)</label><button class="btn pri" type="submit">New invite link</button></form>
   <table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Status</th><th>Opened</th><th>TikTok</th><th>Clicks</th><th></th></tr></thead><tbody>${inv || '<tr><td colspan="7" class="note">No invite links yet.</td></tr>'}</tbody></table>
   <h2 style="font-size:16px;margin-top:18px">Creators using the games</h2>
   <table class="stack"><thead><tr><th>Creator</th><th>Plan</th><th>Pass</th><th>LIVEs</th><th>Minutes</th><th>Last LIVE</th><th>Peak viewers</th><th>Players</th><th>Likes</th><th>Gifts</th><th>Games</th><th></th></tr></thead><tbody>${cr || '<tr><td colspan="12" class="note">Nobody yet. When a creator enters their username on the games page, they show up here.</td></tr>'}</tbody></table>
@@ -1002,6 +1007,7 @@ const handlers = {
   gback() { ui.game = null; render(); },
   ttpick(el) { ui.tt = el.dataset.id; render(); },
   async ttrename(el) { const v = prompt('Name for this invite (the creator\'s name or @username):', el.dataset.label || ''); if (v === null) return; await api('PATCH', `/api/tiktok/invites/${el.dataset.code}`, { label: v }); render(); },
+  async ttdelinv(el) { if (!confirm('Remove this invite link? Nobody has opened it yet.')) return; await api('DELETE', `/api/tiktok/invites/${el.dataset.code}`); toast('Invite link removed'); render(); },
   async ttextend(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the games?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/extend`, { days: 30 }); toast('Extended until ' + new Date(r.expires).toLocaleDateString()); render(); },
   async ttcopy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
@@ -1113,7 +1119,7 @@ document.addEventListener('submit', async e => {
       try { const r = await api('PUT', '/api/tiktok/settings', { username: $('#ttu').value, eulerKey: $('#ttk').value || undefined }); await render(); toast(r.hasKey ? `Ready: the games will connect to @${r.username}` : 'Saved. Add your Euler Stream key to connect.'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Save'; } }
     } else if (f.id === 'ttinvf') {
-      const r = await api('POST', '/api/tiktok/invites', { label: $('#ttinvn').value, game: $('#ttinvg').value || undefined }); const u = location.origin + '/tiktok-games?invite=' + r.code;
+      const r = await api('POST', '/api/tiktok/invites', { label: $('#ttinvn').value, game: $('#ttinvg').value || undefined, max_uses: Number($('#ttinvm').value) || 1 }); const u = location.origin + '/tiktok-games?invite=' + r.code;
       try { await navigator.clipboard.writeText(u); toast('Invite link made and copied'); } catch { toast('Invite link made'); }
       await render();
     } else if (f.id === 'gamef') {
