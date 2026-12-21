@@ -729,7 +729,7 @@ a{color:inherit}h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-heigh
 .w{max-width:1180px;margin:auto;padding:0 22px}
 header{position:sticky;top:0;z-index:5;background:#0a0a12cc;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 header .w{display:flex;align-items:center;gap:22px;height:66px}.logo{font:700 21px "Space Grotesk",sans-serif;text-decoration:none;display:flex;align-items:center;gap:10px}
-.logo i{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 200deg,var(--a),var(--c),var(--b),var(--a));display:inline-block}
+.logo img{height:25px;width:auto;display:block}.logo span{font:700 12px "Space Grotesk",sans-serif;letter-spacing:.14em;color:#0a0a12;background:var(--a);padding:4px 9px;border-radius:999px}
 nav{display:flex;gap:20px;margin-left:auto;font-weight:600;font-size:15px}nav a{text-decoration:none;color:var(--mute)}nav a:hover{color:var(--ink)}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid var(--line);background:none;color:var(--ink);font-size:16px;cursor:pointer}
 .btn.go{background:var(--a);color:#0a0a12;border-color:var(--a)}.btn.go:hover{filter:brightness(1.08)}.btn.sm{padding:9px 16px;font-size:14px}
@@ -764,7 +764,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
 </style>
 </head>
 <body>
-<header><div class="w"><a class="logo" href="/tiktok-games"><i></i>HQ Live Games</a>
+<header><div class="w"><a class="logo" href="/tiktok-games" aria-label="HQ Live Games"><img src="/hqlive-logo-light.svg" width="120" height="25" alt="HQ Live"><span>GAMES</span></a>
 <nav><a href="#games">Games</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
 <a class="btn go sm" href="#trial">Free trial</a></div></header>
 <main>
@@ -843,7 +843,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
   <details><summary>I run an agency. Can my creators all use it?</summary><p>Yes. The Agency plan covers up to 10 creators, and we set them all up for you. Talk to us on WhatsApp.</p></details>
 </div></section>
 </main>
-<footer><div class="w"><span>© ${new Date().getFullYear()} HQ Live Games · made by <a href="/">HQ Live</a></span><span><a href="${waLink(`Hi ${NAME}, I have a question about the TikTok LIVE games.`)}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span></div></footer>
+<footer><div class="w"><span style="display:flex;align-items:center;gap:12px"><img src="/hqlive-logo-light.svg" width="96" height="20" alt="HQ Live" style="height:20px;width:auto">© ${new Date().getFullYear()} HQ Live Games · <a href="/">hqlive main site</a></span><span><a href="${waLink(`Hi ${NAME}, I have a question about the TikTok LIVE games.`)}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span></div></footer>
 <script src="/site.js?v=${JS_V}" defer></script>
 </body>
 </html>
