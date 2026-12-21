@@ -424,6 +424,15 @@ ${netChips}
   </div>
 </section>
 
+<section style="padding-top:24px">
+  <div class="wrap">
+    <a class="gamesband postband reveal" href="/post-packs">
+      <img src="/img/posts/g-nails-1.webp" width="540" height="675" alt="Example branded social media post" loading="lazy">
+      <div><small>New · Post Packs</small><h2>Ready-made posts for your business, from R450 a month</h2><p>Branded posts with your name, colours and services, with captions written for you. Ask for 3 free sample posts first.</p><span class="btn acc">See Post Packs ${ARROW}</span></div>
+    </a>
+  </div>
+</section>
+
 ${band("Let's grow your socials.", "Send us your page links. We'll look at them and tell you honestly what we'd do.")}
 ` });
 
