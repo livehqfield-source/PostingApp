@@ -103,6 +103,11 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_live (workspace_id TEXT PRIMARY KEY, username TEXT NOT NULL, euler_key_enc TEXT, euler_account INTEGER, updated_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS tiktok_live_user ON tiktok_live(username)");
   // TikTok LIVE games for other streamers: a self-serve trial (or paid access) per TikTok username, using the owner's Euler key
+  // Invite links for creators: the 7-day pass starts on the first click (see /api/tiktok/invite/open)
+  await db.execute("CREATE TABLE IF NOT EXISTS tiktok_invites (code TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, opened_at TEXT, expires_at TEXT, username TEXT, clicks INTEGER NOT NULL DEFAULT 0, last_click TEXT)");
+  // One row per LIVE a game ran on (heartbeats from public/tiktok/shared/tiktok-cloud.js): how long, and what the viewers did
+  await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streams (id TEXT PRIMARY KEY, username TEXT NOT NULL, game TEXT NOT NULL, started_at TEXT NOT NULL, last_at TEXT NOT NULL, peak_viewers INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0, comments INTEGER NOT NULL DEFAULT 0, gifts INTEGER NOT NULL DEFAULT 0, diamonds INTEGER NOT NULL DEFAULT 0, follows INTEGER NOT NULL DEFAULT 0, shares INTEGER NOT NULL DEFAULT 0, players INTEGER NOT NULL DEFAULT 0)");
+  await db.execute("CREATE INDEX IF NOT EXISTS tiktok_streams_user ON tiktok_streams(username, started_at)");
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streamers (username TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);

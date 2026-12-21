@@ -826,7 +826,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
 </div></section>
 
 <section id="trial"><div class="w"><div class="trial">
-  <div><h2 style="font-size:clamp(30px,4vw,46px)">Start your free 7-day trial</h2><p style="color:var(--mute)">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p></div>
+  <div><h2 style="font-size:clamp(30px,4vw,46px)" id="trialH">Start your free 7-day trial</h2><p style="color:var(--mute)" id="trialP">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
   <div>
     <form id="trialForm" novalidate>
       <div><label for="t-user">TikTok username</label><input id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off"></div>

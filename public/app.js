@@ -756,8 +756,43 @@ const TT_GAMES = [
   { id: 'goal-rush', name: '⚽ Goal Rush', about: 'Four teams race their balls into the net. Viewers comment 1, 2, 3 or 4 to join a team; their comments, likes, follows, shares and gifts push the team\'s ball forward. First team to 3 goals wins the round.',
     gifts: [['Any gift', 'pushes the sender\'s team forward (3 per coin)'], ['30+ coins (Doughnut…)', 'power shot'], ['100+ coins (Hand Hearts, Corgi…)', 'super strike: instant goal']] },
 ];
+/* Creators: invite links (the 7-day pass starts on the first click), each creator's pass and their LIVE stats. */
+async function ttCreators() {
+  let d = await api('GET', '/api/tiktok/creators').catch(e => ({ error: e.message }));
+  if (d.error) return `<section class="panel gsec"><h2>Creators</h2><p class="note">${esc(d.error)}</p></section>`;
+  if (!d.invites.length) { await api('POST', '/api/tiktok/seed-invites').catch(() => {}); d = await api('GET', '/api/tiktok/creators').catch(() => d); }
+  const nowT = Date.now(), n = x => Number(x || 0).toLocaleString();
+  const left = iso => { if (!iso) return ''; const ms = Date.parse(iso) - nowT; if (ms <= 0) return 'ended'; const h = Math.round(ms / 3600000); return h >= 48 ? Math.round(h / 24) + ' days left' : h + ' hours left'; };
+  const when = iso => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+  const stat = Object.fromEntries((d.stats || []).map(x => [x.username, x]));
+  const link = code => location.origin + d.seedBase + code;
+  const inv = d.invites.map(i => {
+    const status = !i.opened_at ? '<span class="pill">Not opened yet</span>' : Date.parse(i.expires_at) > nowT ? `<span class="pill" style="background:#dcfce7;color:#166534">Active · ${left(i.expires_at)}</span>` : '<span class="pill" style="background:#fee2e2;color:#991b1b">Ended</span>';
+    return `<tr><td data-l="Creator"><b>${esc(i.label || i.code)}</b> <button class="link" data-act="ttrename" data-code="${esc(i.code)}" data-label="${esc(i.label)}">Rename</button></td>
+      <td data-l="Status">${status}</td><td data-l="Opened">${when(i.opened_at)}</td><td data-l="TikTok">${i.username ? '@' + esc(i.username) : '–'}</td><td data-l="Clicks">${n(i.clicks)}</td>
+      <td data-l="Link"><button class="btn sm" data-act="ttcopy" data-t="${esc(link(i.code))}">Copy link</button></td></tr>`;
+  }).join('');
+  const cr = (d.streamers || []).map(c => { const x = stat[c.username] || {};
+    return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}</td>
+      <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span></td>
+      <td data-l="LIVEs">${n(x.streams)}</td><td data-l="Minutes">${n(Math.round(x.minutes || 0))}</td><td data-l="Last LIVE">${when(x.last_live)}</td>
+      <td data-l="Peak viewers">${n(x.peak_viewers)}</td><td data-l="Players">${n(x.players)}</td><td data-l="Likes">${n(x.likes)}</td><td data-l="Gifts">${n(x.gifts)} <span class="note">(${n(x.diamonds)} coins)</span></td>
+      <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days</button></td></tr>`; }).join('');
+  const rec = (d.recent || []).map(r => `<tr><td data-l="Creator">@${esc(r.username)}</td><td data-l="Game">${esc(r.game)}</td><td data-l="Started">${when(r.started_at)}</td>
+    <td data-l="Minutes">${n(Math.round((Date.parse(r.last_at) - Date.parse(r.started_at)) / 60000))}</td><td data-l="Peak viewers">${n(r.peak_viewers)}</td><td data-l="Likes">${n(r.likes)}</td><td data-l="Gifts">${n(r.gifts)} <span class="note">(${n(r.diamonds)} coins)</span></td></tr>`).join('');
+  return `<section class="panel gsec"><div class="row" style="justify-content:space-between"><h2>Creators</h2><a class="btn" href="/tiktok-games" target="_blank" rel="noopener">Open the games page</a></div>
+  <p class="note" style="margin-top:4px">Send each creator their own invite link. Their free 7-day pass starts the moment they first open it, and they get their game links there. A LIVE is counted once a game has been connected to it for 2 minutes.</p>
+  <h2 style="font-size:16px;margin-top:14px">Invite links</h2>
+  <form id="ttinvf" class="row" style="margin:6px 0 10px"><input type="text" id="ttinvn" placeholder="Creator's name or @username" maxlength="80" style="flex:1;min-width:200px"><button class="btn pri" type="submit">New invite link</button></form>
+  <table class="stack"><thead><tr><th>Creator</th><th>Status</th><th>Opened</th><th>TikTok</th><th>Clicks</th><th></th></tr></thead><tbody>${inv || '<tr><td colspan="6" class="note">No invite links yet.</td></tr>'}</tbody></table>
+  <h2 style="font-size:16px;margin-top:18px">Creators using the games</h2>
+  <table class="stack"><thead><tr><th>Creator</th><th>Plan</th><th>Pass</th><th>LIVEs</th><th>Minutes</th><th>Last LIVE</th><th>Peak viewers</th><th>Players</th><th>Likes</th><th>Gifts</th><th>Games</th><th></th></tr></thead><tbody>${cr || '<tr><td colspan="12" class="note">Nobody yet. When a creator enters their username on the games page, they show up here.</td></tr>'}</tbody></table>
+  ${rec ? `<h2 style="font-size:16px;margin-top:18px">Recent LIVEs</h2><table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Started</th><th>Minutes</th><th>Peak viewers</th><th>Likes</th><th>Gifts</th></tr></thead><tbody>${rec}</tbody></table>` : ''}
+  </section>`;
+}
 async function vTikTok() {
   const st = await api('GET', '/api/tiktok/settings').catch(() => ({}));
+  const creators = await ttCreators();
   const g = TT_GAMES.find(x => x.id === ui.tt) || TT_GAMES[0], url = `/tiktok/${g.id}/`, live = location.origin + url + '?bridge=localhost:8080';
   const ready = st.username && st.hasKey, cloud = location.origin + url + '?tiktok=' + encodeURIComponent(st.username || 'yourname');
   return `<div class="head"><div><h1>TikTok</h1><p class="sub">Interactive games for TikTok LIVE: viewers play through comments, likes, follows, shares and gifts. Each one plays a demo here with a pretend crowd; tap <b>▸ Simulator</b> at the top of a game to send test gifts yourself.</p></div></div>
@@ -777,7 +812,8 @@ async function vTikTok() {
   <li>Go live. Within a few seconds the game shows <b>@${esc(st.username || 'yourname')}</b> at the top; before your LIVE starts it says <i>waiting for LIVE</i>.</li></ol>
   <details style="margin-top:12px"><summary class="note" style="cursor:pointer">Or use the bridge on your own computer instead</summary>
   <ol class="steps"><li>On the computer you stream from, in <b>tiktok-live</b> (thesportsgame-youtube repo) run <code>npm install</code> once, then <code>npm start -- @yourname</code>.</li>
-  <li>Use this address in LIVE Studio instead: <code>${esc(live)}</code> <button class="btn sm" data-act="ttcopy" data-t="${esc(live)}">Copy</button></li></ol></details></section>`;
+  <li>Use this address in LIVE Studio instead: <code>${esc(live)}</code> <button class="btn sm" data-act="ttcopy" data-t="${esc(live)}">Copy</button></li></ol></details></section>
+  ${creators}`;
 }
 /** Small, safe Markdown renderer for breakdowns: headings, tables, lists, quotes, code, bold, italics, links. Everything is escaped first. */
 function md(src) {
@@ -957,6 +993,8 @@ const handlers = {
   gopen(el) { ui.game = el.dataset.id; render(); window.scrollTo(0, 0); },
   gback() { ui.game = null; render(); },
   ttpick(el) { ui.tt = el.dataset.id; render(); },
+  async ttrename(el) { const v = prompt('Name for this invite (the creator\'s name or @username):', el.dataset.label || ''); if (v === null) return; await api('PATCH', `/api/tiktok/invites/${el.dataset.code}`, { label: v }); render(); },
+  async ttextend(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the games?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/extend`, { days: 30 }); toast('Extended until ' + new Date(r.expires).toLocaleDateString()); render(); },
   async ttcopy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
   async gretry(el) { await api('POST', '/api/games/' + encodeURIComponent(el.dataset.id) + '/retry', {}); await render(); toast('Back in the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); },
@@ -1065,6 +1103,10 @@ document.addEventListener('submit', async e => {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Checking…';
       try { const r = await api('PUT', '/api/tiktok/settings', { username: $('#ttu').value, eulerKey: $('#ttk').value || undefined }); await render(); toast(r.hasKey ? `Ready: the games will connect to @${r.username}` : 'Saved. Add your Euler Stream key to connect.'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Save'; } }
+    } else if (f.id === 'ttinvf') {
+      const r = await api('POST', '/api/tiktok/invites', { label: $('#ttinvn').value }); const u = location.origin + '/tiktok-games?invite=' + r.code;
+      try { await navigator.clipboard.writeText(u); toast('Invite link made and copied'); } catch { toast('Invite link made'); }
+      await render();
     } else if (f.id === 'gamef') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Starting…';
       try { const r = await api('POST', '/api/games', { url: $('#gurl').value, note: $('#gnote').value }); f.reset(); await render(); toast('Added to the queue. Claude picks it up at the next daily run (around 19:17 UTC).'); }

@@ -114,9 +114,34 @@
   const f = document.getElementById('trialForm'); if (!f) return;
   const msg = document.getElementById('tmsg'), out = document.getElementById('trialLinks');
   const games = [['zombie-party', 'Zombie Block Party'], ['snow-day', 'Snow Day Stadium'], ['bomb-run', 'Bomb Run'], ['goal-rush', 'Goal Rush']];
+  const day = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const showLinks = (user, expires) => {
+    f.hidden = true; out.hidden = false;
+    const base = location.origin + '/tiktok/';
+    out.innerHTML = '<h3>You\'re in, @' + user + '! Your games work until ' + day(expires) + '.</h3><p>Add one of these links to TikTok LIVE Studio (Add source, Link) or OBS (Browser source, 1080 × 1920), then go LIVE. The game connects by itself.</p><ul>' +
+      games.map(([id, n]) => { const u = base + id + '/?tiktok=' + encodeURIComponent(user); return '<li><b>' + n + '</b><br><a href="' + u + '" target="_blank" rel="noopener">' + u + '</a></li>'; }).join('') +
+      '</ul><p>Save this page or copy the links. Questions? WhatsApp us on 067 407 2899.</p>';
+  };
+  // Invite links (?invite=CODE): the 7-day pass starts on the first click
+  const invite = new URLSearchParams(location.search).get('invite') || '';
+  if (invite) (async () => {
+    const box = document.getElementById('inviteBox'), h = document.getElementById('trialH'), p = document.getElementById('trialP');
+    try {
+      const r = await fetch('/api/tiktok/invite/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: invite }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'This invite link isn\'t valid.');
+      if (h) h.textContent = j.ended ? 'Your 7-day pass has ended' : 'Your 7-day pass is active';
+      if (p) p.textContent = j.ended ? 'Thanks for trying the games! To keep playing, pick a plan above or WhatsApp us on 067 407 2899.' : 'You were invited to try HQ Live Games free for 7 days. Your pass started when you opened this link' + (j.user ? '.' : '. Enter your TikTok username to get your game links.');
+      box.hidden = false; box.innerHTML = '<b>Started:</b> ' + day(j.opened) + '<br><b>Ends:</b> ' + day(j.expires);
+      if (j.ended) { f.hidden = true; return; }
+      if (j.user) showLinks(j.user, j.expires);
+      document.getElementById('trial').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) { if (box) { box.hidden = false; box.textContent = err.message + ' You can still start a normal free trial below.'; } }
+  })();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
+    if (invite) d.invite = invite;
     if (!d.username || !d.name || !d.email) { msg.textContent = 'Please fill in your TikTok username, name and email.'; return; }
     const b = f.querySelector('button'); b.disabled = true; msg.textContent = 'Setting up your games…';
     try {
@@ -124,12 +149,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Something went wrong. Please WhatsApp us on 067 407 2899.');
       if (j.ended) { msg.textContent = 'Your free trial for @' + j.user + ' has ended. WhatsApp us on 067 407 2899 to keep playing.'; b.disabled = false; return; }
-      const until = new Date(j.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-      f.hidden = true; out.hidden = false;
-      const base = location.origin + '/tiktok/';
-      out.innerHTML = '<h3>You\'re in, @' + j.user + '! Free until ' + until + '.</h3><p>Add one of these links to TikTok LIVE Studio (Add source, Link) or OBS (Browser source, 1080 × 1920), then go LIVE. The game connects by itself.</p><ul>' +
-        games.map(([id, n]) => { const u = base + id + '/?tiktok=' + encodeURIComponent(j.user); return '<li><b>' + n + '</b><br><a href="' + u + '" target="_blank" rel="noopener">' + u + '</a></li>'; }).join('') +
-        '</ul><p>Save this page or copy the links. Questions? WhatsApp us on 067 407 2899.</p>';
+      showLinks(j.user, j.expires);
     } catch (err) { msg.textContent = err.message; b.disabled = false; }
   });
 })();

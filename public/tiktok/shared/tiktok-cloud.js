@@ -56,6 +56,25 @@
     /** Connects to @user's LIVE and calls onEvent(ev) for every event; reconnects by itself. */
     start(user, onEvent) {
       user = String(user).trim().replace(/^@/, '').toLowerCase();
+      // LIVE stats for HQ's Creators page: running totals for this session, sent about once a minute while live.
+      const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+      const game = (location.pathname.match(/\/tiktok\/([a-z0-9-]+)/) || [])[1] || 'game';
+      const tot = { viewers: 0, likes: 0, comments: 0, gifts: 0, diamonds: 0, follows: 0, shares: 0 }, seen = new Set();
+      const inner = onEvent;
+      onEvent = ev => {
+        try {
+          if (ev.user && ev.user.id && seen.size < 100000) seen.add(ev.user.id);
+          if (ev.type === 'like') tot.likes += ev.count || 1;
+          else if (ev.type === 'comment') tot.comments++;
+          else if (ev.type === 'gift') { tot.gifts += ev.count || 1; tot.diamonds += ev.diamonds || 0; }
+          else if (ev.type === 'follow') tot.follows++;
+          else if (ev.type === 'share') tot.shares++;
+          else if (ev.type === 'viewers') tot.viewers = Math.max(tot.viewers, ev.count || 0);
+        } catch { /* stats never break the game */ }
+        inner(ev);
+      };
+      const beat = () => { if (!live) return; try { fetch('/api/tiktok/beat', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user, game, sid, ...tot, players: seen.size }) }).catch(() => {}); } catch { } };
+      const beatTimer = setInterval(beat, 60000);
       const status = (connected, note) => onEvent({ type: 'status', connected, username: user, note });
       let ws = null, timer = 0, live = false;
       const again = secs => { clearTimeout(timer); timer = setTimeout(connect, secs * 1000); };
@@ -73,7 +92,7 @@
           if (typeof e.data !== 'string') return; // binary frames are only sent in raw mode
           let j; try { j = JSON.parse(e.data); } catch { return; }
           const list = Array.isArray(j.messages) ? j.messages : j.type ? [j] : [];
-          if (!live && list.length) { live = true; status(true); }
+          if (!live && list.length) { live = true; status(true); setTimeout(beat, 5000); }
           for (const m of list) { try { normalize(m, onEvent); } catch (err) { console.warn('TikTok event', m && m.type, err); } }
         };
         ws.onclose = e => {
@@ -83,7 +102,7 @@
         };
       }
       connect();
-      return { stop() { clearTimeout(timer); if (ws) { ws.onclose = null; ws.close(); } } };
+      return { stop() { beat(); clearInterval(beatTimer); clearTimeout(timer); if (ws) { ws.onclose = null; ws.close(); } } };
     },
     normalize, // for tests
   };
