@@ -368,3 +368,7 @@ footer .soc svg{width:26px;height:26px}
 .gsteps{display:grid;gap:16px;padding-left:22px;font-size:17px;max-width:760px}
 .pack .price{font-size:24px;font-weight:700;margin:6px 0 18px}
 .tlinks{margin-top:22px;background:var(--tint);border-radius:20px;padding:24px}.tlinks ul{padding-left:20px}.tlinks a{word-break:break-all}
+.gamesband{display:grid;grid-template-columns:200px 1fr;gap:34px;align-items:center;background:#0a0a12;color:#f4f4fb;border-radius:28px;padding:28px 36px;text-decoration:none;overflow:hidden}
+.gamesband img{width:100%;height:240px;object-fit:cover;object-position:top;border-radius:18px;transform:rotate(-4deg)}
+.gamesband small{color:#b6ff3b;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.gamesband h2{color:#fff;margin:6px 0 8px}.gamesband p{color:#a3a3c2;margin:0 0 18px}
+@media (max-width:700px){.gamesband{grid-template-columns:1fr;padding:24px}.gamesband img{height:200px;transform:none}}

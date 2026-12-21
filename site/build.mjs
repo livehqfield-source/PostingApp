@@ -29,13 +29,13 @@ const NAV = [
   ["/packages", "Packages"],
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
-  ["/tiktok-games", "TikTok LIVE games"],
+  ["/tiktok-games", "TikTok games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
 ];
 // The header shows only these; the rest are in the phone menu and the footer.
-const TOP = new Set(["/services", "/our-work", "/packages", "/how-we-work", "/contact"]);
+const TOP = new Set(["/services", "/our-work", "/packages", "/how-we-work", "/tiktok-games", "/contact"]);
 
 // Example designs we built to show our work (public/work/<id>/). Not real clients: every page says so.
 const WORK = [
@@ -409,6 +409,15 @@ ${netChips}
   </div>
 </section>
 
+<section style="padding-top:24px">
+  <div class="wrap">
+    <a class="gamesband reveal" href="/tiktok-games">
+      <img src="/img/games/zombie-party.webp" width="540" height="960" alt="Zombie Block Party running on a TikTok LIVE" loading="lazy">
+      <div><small>New · HQ Live Games</small><h2>Interactive games for TikTok LIVE streamers</h2><p>Viewers play with likes, comments and gifts, with their name on screen. Four games, free for 7 days.</p><span class="btn acc">See the games ${ARROW}</span></div>
+    </a>
+  </div>
+</section>
+
 ${band("Let's grow your socials.", "Send us your page links. We'll look at them and tell you honestly what we'd do.")}
 ` });
 
@@ -696,48 +705,149 @@ const GAMES = [
   ["bomb-run", "Bomb Run", "A runner dodges bombs level by level. Viewers help or sabotage with gifts: shields, speed boosts, skips and mega gifts with their name on screen."],
   ["goal-rush", "Goal Rush", "Viewers comment 1 to 4 to join a team, likes push the ball, gifts fire power shots. First team to 3 goals wins, with a live table of top fans."],
 ];
-pages["tiktok-games.html"] = layout({ path: "/tiktok-games", title: "Interactive games for your TikTok LIVE", desc: "Four interactive TikTok LIVE games where viewers play with likes, comments and gifts. Works in TikTok LIVE Studio and OBS. Free 7-day trial, no download.", body: `
-<div class="wrap"><div class="phero">
-  <h1>Games your TikTok LIVE viewers play with likes, comments and gifts</h1>
-  <p>Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts. It runs in TikTok LIVE Studio or OBS. There's nothing to install, and it's free for 7 days.</p>
-  <div class="ctas"><a class="btn acc" href="#trial">Start the free trial</a><a class="btn" href="/tiktok/zombie-party/">Play a demo</a></div>
+// The TikTok LIVE games have their own look: a standalone page for streamers, not the agency layout.
+const gamesUrl = `${SITE_URL}/tiktok-games`;
+pages["tiktok-games.html"] = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HQ Live Games · Interactive games for your TikTok LIVE</title>
+<meta name="description" content="Four interactive TikTok LIVE games where viewers play with likes, comments and gifts. Works in TikTok LIVE Studio and OBS. Free 7-day trial, nothing to install.">
+<link rel="canonical" href="${gamesUrl}">
+<meta property="og:type" content="website"><meta property="og:title" content="HQ Live Games: your viewers play, your LIVE grows">
+<meta property="og:description" content="Interactive games for TikTok LIVE. Free 7-day trial."><meta property="og:url" content="${gamesUrl}">
+<meta property="og:image" content="${SITE_URL}/img/games/zombie-party.webp"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a12">
+<link rel="icon" href="/hqlive-icon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a12;--card:#141424;--line:#ffffff1a;--ink:#f4f4fb;--mute:#a3a3c2;--a:#b6ff3b;--b:#ff3dbe;--c:#3de3ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 .4em;letter-spacing:-.02em}
+.w{max-width:1180px;margin:auto;padding:0 22px}
+header{position:sticky;top:0;z-index:5;background:#0a0a12cc;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .w{display:flex;align-items:center;gap:22px;height:66px}.logo{font:700 21px "Space Grotesk",sans-serif;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 200deg,var(--a),var(--c),var(--b),var(--a));display:inline-block}
+nav{display:flex;gap:20px;margin-left:auto;font-weight:600;font-size:15px}nav a{text-decoration:none;color:var(--mute)}nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid var(--line);background:none;color:var(--ink);font-size:16px;cursor:pointer}
+.btn.go{background:var(--a);color:#0a0a12;border-color:var(--a)}.btn.go:hover{filter:brightness(1.08)}.btn.sm{padding:9px 16px;font-size:14px}
+.hero{position:relative;padding:80px 0 60px}.hero:before{content:"";position:absolute;inset:-200px -20% auto;height:700px;background:radial-gradient(closest-side,#ff3dbe33,transparent),radial-gradient(closest-side at 80% 40%,#3de3ff2e,transparent);z-index:-1}
+.hg{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+.tag{display:inline-block;padding:6px 14px;border-radius:999px;border:1px solid var(--line);color:var(--a);font-weight:600;font-size:14px;margin-bottom:18px}
+h1{font-size:clamp(42px,6.4vw,80px)}h1 em{font-style:normal;background:linear-gradient(90deg,var(--a),var(--c),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:20px;color:var(--mute);max-width:560px}.ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.phones{position:relative;height:560px}.ph{position:absolute;width:250px;border-radius:30px;border:6px solid #23233a;box-shadow:0 30px 80px #0009;overflow:hidden;background:#000}
+.ph img{display:block;width:100%;height:auto}.ph:nth-child(1){left:0;top:50px;transform:rotate(-8deg)}.ph:nth-child(2){left:50%;top:0;transform:translateX(-50%);z-index:2}.ph:nth-child(3){right:0;top:60px;transform:rotate(8deg)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;color:var(--mute);font-size:15px}.stats b{display:block;color:var(--ink);font:700 26px "Space Grotesk",sans-serif}
+section{padding:80px 0}.sh{max-width:680px;margin-bottom:36px}.sh h2{font-size:clamp(32px,4.4vw,52px)}.sh p{color:var(--mute);font-size:18px}
+.games{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.g{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.g:hover{transform:translateY(-4px);border-color:var(--a)}.g img{width:100%;height:auto;aspect-ratio:9/16;display:block}
+.g div{padding:18px}.g h3{font-size:22px}.g p{color:var(--mute);font-size:15px;margin:0 0 12px}.g span{color:var(--a);font-weight:700;font-size:15px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.st{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px}
+.st b{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--b);color:#fff;font:700 20px "Space Grotesk";margin-bottom:16px}.st p{color:var(--mute);margin:0}
+.acts{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.ac{border:1px solid var(--line);border-radius:18px;padding:18px;text-align:center}.ac div{font-size:34px}.ac small{display:block;color:var(--mute);font-size:14px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch}
+.pl{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:30px;display:flex;flex-direction:column;gap:6px}.pl.hot{border:2px solid var(--a);box-shadow:0 0 60px #b6ff3b22}
+.pl .pr{font:700 34px "Space Grotesk",sans-serif}.pl .pr small{font-size:16px;color:var(--mute);font-weight:500}.pl ul{list-style:none;padding:0;margin:14px 0 22px;flex:1;color:var(--mute)}
+.pl li{padding:7px 0}.pl li:before{content:"✓";color:var(--a);font-weight:700;margin-right:10px}.pl .btn{justify-content:center;margin-top:8px}
+.trial{background:linear-gradient(135deg,#1b1030,#0d1a2a);border:1px solid var(--line);border-radius:32px;padding:44px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
+form{display:grid;gap:14px}label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:#0a0a12;color:var(--ink);font:inherit}input:focus{outline:2px solid var(--a);border-color:transparent}
+.hp{position:absolute;left:-9999px}.fmsg{color:var(--b);min-height:1em;margin:0}.tlinks{background:#0a0a12;border-radius:18px;padding:22px}.tlinks a{color:var(--c);word-break:break-all}.tlinks h3{color:var(--a)}
+.faq details{border-bottom:1px solid var(--line);padding:18px 0}.faq summary{cursor:pointer;font-weight:700;font-size:18px}.faq p{color:var(--mute);margin:10px 0 0}
+footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-size:14px}footer .w{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+@media (max-width:900px){nav{display:none}.hg,.trial{grid-template-columns:1fr}.phones{height:440px}.ph{width:190px}.games,.how,.plans{grid-template-columns:1fr 1fr}.acts{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.games,.how,.plans{grid-template-columns:1fr}.phones{height:380px}.ph{width:160px}.trial{padding:26px}}
+</style>
+</head>
+<body>
+<header><div class="w"><a class="logo" href="/tiktok-games"><i></i>HQ Live Games</a>
+<nav><a href="#games">Games</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+<a class="btn go sm" href="#trial">Free trial</a></div></header>
+<main>
+<div class="hero"><div class="w hg">
+  <div>
+    <span class="tag">For TikTok LIVE streamers and agencies</span>
+    <h1>Your viewers play.<br><em>Your LIVE grows.</em></h1>
+    <p class="lead">Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p>
+    <div class="ctas"><a class="btn go" href="#trial">Start your free 7-day trial</a><a class="btn" href="/tiktok/zombie-party/">Watch a demo</a></div>
+    <div class="stats"><div><b>4</b>games ready to go LIVE</div><div><b>0</b>downloads or apps</div><div><b>7 days</b>free, no card</div></div>
+  </div>
+  <div class="phones" aria-hidden="true">
+    <div class="ph"><img src="/img/games/goal-rush.webp" alt=""></div>
+    <div class="ph"><img src="/img/games/zombie-party.webp" alt=""></div>
+    <div class="ph"><img src="/img/games/bomb-run.webp" alt=""></div>
+  </div>
 </div></div>
-<section style="padding-top:24px"><div class="wrap">
-  <div class="sec-h"><h2>Four games, ready to go LIVE</h2><p>Each demo plays by itself with a bot crowd, so you can see it working before you sign up.</p></div>
-  <div class="gamegrid">
-    ${GAMES.map(([id, n, d]) => `<a class="gamecard reveal" href="/tiktok/${id}/"><img src="/img/games/${id}.webp" width="540" height="960" alt="${n} running on a TikTok LIVE" loading="lazy"><b>${n}</b><span>${d}</span><span class="more">Play the demo</span></a>`).join("\n    ")}
+
+<section id="games"><div class="w">
+  <div class="sh"><h2>Pick your game</h2><p>Every demo plays by itself with a bot crowd, so you can see it working before you sign up.</p></div>
+  <div class="games">
+    ${GAMES.map(([id, n, d]) => `<a class="g" href="/tiktok/${id}/"><img src="/img/games/${id}.webp" width="540" height="960" alt="${n} running on a TikTok LIVE" loading="lazy"><div><h3>${n}</h3><p>${d}</p><span>Play the demo →</span></div></a>`).join("\n    ")}
   </div>
 </div></section>
-<section><div class="wrap">
-  <div class="sec-h"><h2>How it works</h2></div>
-  <ol class="gsteps">
-    <li><b>Start your free trial</b> below with your TikTok username. You get your game links straight away.</li>
-    <li><b>Add a game</b> in TikTok LIVE Studio or OBS as a link or browser source, 1080 by 1920.</li>
-    <li><b>Go LIVE.</b> The game connects to your LIVE by itself and reacts to every like, comment, follow, share and gift.</li>
-  </ol>
-</div></section>
-<section><div class="wrap">
-  <div class="sec-h"><h2>Simple pricing</h2><p>Try everything free for 7 days. Keep playing after that with a monthly plan. No contract, so you can stop any month.</p></div>
-  <div class="packs">
-    <div class="pack reveal"><h2>Free trial</h2><p class="price">7 days free</p><ul>${ticks(["All 4 games", "Your own game links", "No card, no download"])}</ul><a class="btn" href="#trial">Start free</a></div>
-    <div class="pack hot reveal"><h2>Streamer</h2><p class="price">R299 / €15 a month</p><ul>${ticks(["All 4 games on your LIVE", "New games as we release them", "Help on WhatsApp"])}</ul><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Get it on WhatsApp</a>${ppBtn(15, "Pay the first month (€15) with PayPal")}</div>
-    <div class="pack reveal"><h2>Agency</h2><p class="price">R1,900 / €99 a month</p><ul>${ticks(["Up to 10 creators", "All games for every creator", "We set it up for your team"])}</ul><a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a>${ppBtn(99, "Pay the first month (€99) with PayPal")}</div>
+
+<section><div class="w">
+  <div class="sh"><h2>Everything your viewers do counts</h2><p>The games react to your whole LIVE, live, with names and avatars on screen.</p></div>
+  <div class="acts">
+    <div class="ac"><div>❤️</div><b>Likes</b><small>spawn players, push the ball, fill the goal</small></div>
+    <div class="ac"><div>💬</div><b>Comments</b><small>join teams, vote, power up the hero</small></div>
+    <div class="ac"><div>➕</div><b>Follows</b><small>trigger bonuses on screen</small></div>
+    <div class="ac"><div>↗️</div><b>Shares</b><small>revive, rescue and boost</small></div>
+    <div class="ac"><div>🎁</div><b>Gifts</b><small>weapons, power shots, mega moments</small></div>
   </div>
 </div></section>
-<section id="trial"><div class="wrap">
-  <div class="sec-h"><h2>Start your free 7-day trial</h2><p>Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE.</p></div>
-  <form class="lead" id="trialForm" novalidate>
-    <div class="fld"><label for="t-user">TikTok username *</label><input id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off"></div>
-    <div class="fld"><label for="t-name">Your name *</label><input id="t-name" name="name" autocomplete="name" required maxlength="100"></div>
-    <div class="fld full"><label for="t-email">Email *</label><input id="t-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
-    <div class="hp" aria-hidden="true"><label for="t-web">Leave this empty</label><input id="t-web" name="website" tabindex="-1" autocomplete="off"></div>
-    <p class="fmsg" id="tmsg" role="status" aria-live="polite"></p>
-    <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Get my game links</button></div>
-  </form>
-  <div id="trialLinks" class="tlinks" hidden></div>
+
+<section id="how"><div class="w">
+  <div class="sh"><h2>LIVE in three steps</h2></div>
+  <div class="how">
+    <div class="st"><b>1</b><h3>Start your trial</h3><p>Enter your TikTok username below. You get your game links straight away.</p></div>
+    <div class="st"><b>2</b><h3>Add the game</h3><p>In TikTok LIVE Studio or OBS, add the link as a source at 1080 × 1920.</p></div>
+    <div class="st"><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to everything your viewers do.</p></div>
+  </div>
 </div></section>
-${band("Run a TikTok LIVE agency?", "Give every creator on your team games that turn viewers into players. We'll set it up for you.", waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like to know more about the games.`), "WhatsApp us")}
-` });
+
+<section id="pricing"><div class="w">
+  <div class="sh"><h2>Simple pricing</h2><p>Try everything free for 7 days, then keep playing monthly. No contract, so you can stop any month.</p></div>
+  <div class="plans">
+    <div class="pl"><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><a class="btn" href="#trial">Start free</a></div>
+    <div class="pl hot"><h3>Streamer</h3><div class="pr">€15 <small>/ month · R299</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul><a class="btn go" href="${PAYPAL}/15EUR" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
+    <div class="pl"><h3>Agency</h3><div class="pr">€99 <small>/ month · R1,900</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul><a class="btn" href="${PAYPAL}/99EUR" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a></div>
+  </div>
+  <p style="color:var(--mute);font-size:14px;margin-top:16px">After paying, send us your TikTok username on WhatsApp (${WHATSAPP_SHOW}) and we'll switch your plan on.</p>
+</div></section>
+
+<section id="trial"><div class="w"><div class="trial">
+  <div><h2 style="font-size:clamp(30px,4vw,46px)">Start your free 7-day trial</h2><p style="color:var(--mute)">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p></div>
+  <div>
+    <form id="trialForm" novalidate>
+      <div><label for="t-user">TikTok username</label><input id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off"></div>
+      <div><label for="t-name">Your name</label><input id="t-name" name="name" autocomplete="name" required maxlength="100"></div>
+      <div><label for="t-email">Email</label><input id="t-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+      <div class="hp" aria-hidden="true"><label for="t-web">Leave this empty</label><input id="t-web" name="website" tabindex="-1" autocomplete="off"></div>
+      <p class="fmsg" id="tmsg" role="status" aria-live="polite"></p>
+      <button class="btn go" type="submit" style="justify-content:center">Get my game links</button>
+    </form>
+    <div id="trialLinks" class="tlinks" hidden></div>
+  </div>
+</div></div></section>
+
+<section id="faq" class="faq"><div class="w" style="max-width:820px">
+  <div class="sh"><h2>Questions</h2></div>
+  <details><summary>Do I need to download anything?</summary><p>No. Each game is a link you add to TikTok LIVE Studio or OBS. It runs in the browser source and connects to your LIVE by itself.</p></details>
+  <details><summary>Does it work on a phone LIVE?</summary><p>The games are made for TikTok LIVE Studio or OBS on a computer, where you can add a link or browser source. You can try every demo on your phone.</p></details>
+  <details><summary>What happens after the 7 days?</summary><p>The games stop connecting to your LIVE. Pick a plan, pay with PayPal, and send us your username on WhatsApp to keep playing.</p></details>
+  <details><summary>I run an agency. Can my creators all use it?</summary><p>Yes. The Agency plan covers up to 10 creators, and we set them all up for you. Talk to us on WhatsApp.</p></details>
+</div></section>
+</main>
+<footer><div class="w"><span>© ${new Date().getFullYear()} HQ Live Games · made by <a href="/">HQ Live</a></span><span><a href="${waLink(`Hi ${NAME}, I have a question about the TikTok LIVE games.`)}" target="_blank" rel="noopener">WhatsApp ${WHATSAPP_SHOW}</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span></div></footer>
+<script src="/site.js?v=${JS_V}" defer></script>
+</body>
+</html>
+`;
 
 pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `
 <div class="wrap nf">
