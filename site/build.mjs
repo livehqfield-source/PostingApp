@@ -26,6 +26,7 @@ const NAV = [
   ["/packages", "Packages"],
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
+  ["/tiktok-games", "TikTok LIVE games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
@@ -683,6 +684,56 @@ pages["our-work.html"] = layout({ path: "/our-work", title: "Our work: example w
   </div>
 </section>
 ${band("Want a website like these?", "Tell us about your business and we'll send you a free page check and a clear quote.")}
+` });
+
+
+const GAMES = [
+  ["zombie-party", "Zombie Block Party", "Likes send zombies with the viewer's name, gifts buy weapons and medkits, and the chat votes on the next night. Bosses, revives and a top-fans recap."],
+  ["snow-day", "Snow Day Stadium", "The whole LIVE clears a snowed-in pitch before kick-off. Likes and comments grab shovels, gifts bring snowblowers, saboteurs make it snow again."],
+  ["bomb-run", "Bomb Run", "A runner dodges bombs level by level. Viewers help or sabotage with gifts: shields, speed boosts, skips and mega gifts with their name on screen."],
+  ["goal-rush", "Goal Rush", "Viewers comment 1 to 4 to join a team, likes push the ball, gifts fire power shots. First team to 3 goals wins, with a live table of top fans."],
+];
+pages["tiktok-games.html"] = layout({ path: "/tiktok-games", title: "Interactive games for your TikTok LIVE", desc: "Four interactive TikTok LIVE games where viewers play with likes, comments and gifts. Works in TikTok LIVE Studio and OBS. Free 7-day trial, no download.", body: `
+<div class="wrap"><div class="phero">
+  <h1>Games your TikTok LIVE viewers play with likes, comments and gifts</h1>
+  <p>Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts. It runs in TikTok LIVE Studio or OBS. There's nothing to install, and it's free for 7 days.</p>
+  <div class="ctas"><a class="btn acc" href="#trial">Start the free trial</a><a class="btn" href="/tiktok/zombie-party/">Play a demo</a></div>
+</div></div>
+<section style="padding-top:24px"><div class="wrap">
+  <div class="sec-h"><h2>Four games, ready to go LIVE</h2><p>Each demo plays by itself with a bot crowd, so you can see it working before you sign up.</p></div>
+  <div class="gamegrid">
+    ${GAMES.map(([id, n, d]) => `<a class="gamecard reveal" href="/tiktok/${id}/"><img src="/img/games/${id}.webp" width="540" height="960" alt="${n} running on a TikTok LIVE" loading="lazy"><b>${n}</b><span>${d}</span><span class="more">Play the demo</span></a>`).join("\n    ")}
+  </div>
+</div></section>
+<section><div class="wrap">
+  <div class="sec-h"><h2>How it works</h2></div>
+  <ol class="gsteps">
+    <li><b>Start your free trial</b> below with your TikTok username. You get your game links straight away.</li>
+    <li><b>Add a game</b> in TikTok LIVE Studio or OBS as a link or browser source, 1080 by 1920.</li>
+    <li><b>Go LIVE.</b> The game connects to your LIVE by itself and reacts to every like, comment, follow, share and gift.</li>
+  </ol>
+</div></section>
+<section><div class="wrap">
+  <div class="sec-h"><h2>Simple pricing</h2><p>Try everything free for 7 days. Keep playing after that with a monthly plan. No contract, so you can stop any month.</p></div>
+  <div class="packs">
+    <div class="pack reveal"><h2>Free trial</h2><p class="price">7 days free</p><ul>${ticks(["All 4 games", "Your own game links", "No card, no download"])}</ul><a class="btn" href="#trial">Start free</a></div>
+    <div class="pack hot reveal"><h2>Streamer</h2><p class="price">R299 / €15 a month</p><ul>${ticks(["All 4 games on your LIVE", "New games as we release them", "Help on WhatsApp"])}</ul><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Get it on WhatsApp</a></div>
+    <div class="pack reveal"><h2>Agency</h2><p class="price">R1,900 / €99 a month</p><ul>${ticks(["Up to 10 creators", "All games for every creator", "We set it up for your team"])}</ul><a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a></div>
+  </div>
+</div></section>
+<section id="trial"><div class="wrap">
+  <div class="sec-h"><h2>Start your free 7-day trial</h2><p>Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE.</p></div>
+  <form class="lead" id="trialForm" novalidate>
+    <div class="fld"><label for="t-user">TikTok username *</label><input id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off"></div>
+    <div class="fld"><label for="t-name">Your name *</label><input id="t-name" name="name" autocomplete="name" required maxlength="100"></div>
+    <div class="fld full"><label for="t-email">Email *</label><input id="t-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+    <div class="hp" aria-hidden="true"><label for="t-web">Leave this empty</label><input id="t-web" name="website" tabindex="-1" autocomplete="off"></div>
+    <p class="fmsg" id="tmsg" role="status" aria-live="polite"></p>
+    <div class="fld full"><button class="btn acc" type="submit" style="width:100%">Get my game links</button></div>
+  </form>
+  <div id="trialLinks" class="tlinks" hidden></div>
+</div></section>
+${band("Run a TikTok LIVE agency?", "Give every creator on your team games that turn viewers into players. We'll set it up for you.", waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like to know more about the games.`), "WhatsApp us")}
 ` });
 
 pages["404.html"] = layout({ path: "", title: "Page not found", desc: "This page doesn't exist.", body: `

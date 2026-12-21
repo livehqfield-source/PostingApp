@@ -108,3 +108,28 @@
     }
   });
 })();
+
+// TikTok LIVE games: free trial form on /tiktok-games
+(() => {
+  const f = document.getElementById('trialForm'); if (!f) return;
+  const msg = document.getElementById('tmsg'), out = document.getElementById('trialLinks');
+  const games = [['zombie-party', 'Zombie Block Party'], ['snow-day', 'Snow Day Stadium'], ['bomb-run', 'Bomb Run'], ['goal-rush', 'Goal Rush']];
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    if (!d.username || !d.name || !d.email) { msg.textContent = 'Please fill in your TikTok username, name and email.'; return; }
+    const b = f.querySelector('button'); b.disabled = true; msg.textContent = 'Setting up your games…';
+    try {
+      const r = await fetch('/api/tiktok/trial', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong. Please WhatsApp us on 067 407 2899.');
+      if (j.ended) { msg.textContent = 'Your free trial for @' + j.user + ' has ended. WhatsApp us on 067 407 2899 to keep playing.'; b.disabled = false; return; }
+      const until = new Date(j.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+      f.hidden = true; out.hidden = false;
+      const base = location.origin + '/tiktok/';
+      out.innerHTML = '<h3>You\'re in, @' + j.user + '! Free until ' + until + '.</h3><p>Add one of these links to TikTok LIVE Studio (Add source, Link) or OBS (Browser source, 1080 × 1920), then go LIVE. The game connects by itself.</p><ul>' +
+        games.map(([id, n]) => { const u = base + id + '/?tiktok=' + encodeURIComponent(j.user); return '<li><b>' + n + '</b><br><a href="' + u + '" target="_blank" rel="noopener">' + u + '</a></li>'; }).join('') +
+        '</ul><p>Save this page or copy the links. Questions? WhatsApp us on 067 407 2899.</p>';
+    } catch (err) { msg.textContent = err.message; b.disabled = false; }
+  });
+})();

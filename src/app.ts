@@ -128,7 +128,7 @@ const hitsPerIp = new Map<string, { n: number; at: number }>();
 const Hit = z.object({ kind: z.enum(SITE_EVENTS), path: z.string().max(300), referrer: z.string().max(500).default(""), utm: z.string().max(60).default("") });
 // The public website also runs on Cloudflare Pages (*.pages.dev); let it send enquiries, ratings and visit stats here
 const pagesOrigin = (o: string) => (/^https:\/\/([a-z0-9-]+\.)*[a-z0-9-]+\.(pages|workers)\.dev$/.test(o) || o === "https://livehqfield-source.github.io" ? o : null);
-for (const p of ["/api/hit", "/api/leads", "/api/rate"]) app.use(p, cors({ origin: pagesOrigin, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
+for (const p of ["/api/hit", "/api/leads", "/api/rate", "/api/tiktok/trial"]) app.use(p, cors({ origin: pagesOrigin, allowMethods: ["POST"], allowHeaders: ["content-type"] }));
 
 app.post("/api/hit", async (c) => {
   const ua = c.req.header("user-agent") ?? "";
@@ -149,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1014,12 +1014,42 @@ app.put("/api/tiktok/settings", async (c) => {
 app.get("/api/tiktok/token", async (c) => {
   c.header("Cache-Control", "no-store");
   const user = cleanTikTokUser(c.req.query("user") ?? "");
-  const r = user ? await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE username=?", user) : undefined;
+  let r = user ? await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE username=?", user) : undefined;
+  if (user && !r) {
+    // A streamer on a trial or paid plan: connect with the owner's Euler Stream key while their access lasts.
+    const s = await get<{ expires_at: string }>("SELECT expires_at FROM tiktok_streamers WHERE username=?", user);
+    if (s && s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
+    if (s) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
+  }
   if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
   if (!r.euler_key_enc || !r.euler_account) return c.json({ error: "no Euler Stream key in HQ" }, 409);
   if (!tokenAllowed(user)) return c.json({ error: "too many tries, waiting" }, 429);
   try { return c.json({ token: await eulerToken(decrypt(r.euler_key_enc), r.euler_account, user), user }); }
   catch (e) { return c.json({ error: "Euler Stream: " + (e as Error).message }, 502); }
+});
+
+// Self-serve 7-day free trial of the TikTok LIVE games for any streamer (from /tiktok-games). One trial per username.
+const Trial = z.object({ username: z.string().trim().min(2).max(60), name: z.string().trim().min(1, "Please add your name.").max(100), email: z.string().trim().toLowerCase().email("Please check your email address."), website: z.string().max(200).optional() });
+app.post("/api/tiktok/trial", async (c) => {
+  const b = Trial.parse(await c.req.json());
+  if (b.website) return c.json({ ok: true });
+  throttle("trial:" + (c.req.header("x-forwarded-for") ?? "local"));
+  const user = cleanTikTokUser(b.username);
+  if (!user) throw new HttpError(400, "Please check your TikTok username.");
+  const active = await get<{ n: number }>("SELECT COUNT(*) AS n FROM tiktok_streamers WHERE expires_at > ?", now());
+  if ((active?.n ?? 0) >= 60) throw new HttpError(429, "Trials are full right now. WhatsApp us on +27 67 407 2899 and we'll set you up.");
+  const had = await get<{ expires_at: string }>("SELECT expires_at FROM tiktok_streamers WHERE username=?", user);
+  const expires = had?.expires_at ?? new Date(Date.now() + 7 * 86_400_000).toISOString();
+  if (!had) await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at) VALUES (?,?,?,?,?,?)", user, b.name, b.email, "trial", expires, now());
+  const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
+  if (owner && !had) {
+    await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+      newId("ld"), owner.id, b.name, "@" + user, b.email, "", "TikTok games trial", `Started a 7-day free trial of the TikTok LIVE games for @${user}.`, now());
+    await logActivity(owner.id, `TikTok games trial started: @${user} (${b.name})`);
+    const to = alertsTo(await ownerEmail(owner.id));
+    if (alertsOn() && to) later(c, sendMail(to, `New TikTok games trial: @${user}`, `<p>${esc(b.name)} (${esc(b.email)}) started a 7-day free trial for <b>@${esc(user)}</b>.</p>`, `${b.name} (${b.email}) started a 7-day free trial for @${user}.`, b.email).catch(() => {}));
+  }
+  return c.json({ ok: true, user, expires, ended: expires < now() });
 });
 
 app.get("/api/games", async (c) => {

@@ -102,6 +102,8 @@ async function migrate() {
   // TikTok LIVE games: the TikTok username the games connect to, and the Euler Stream key (encrypted) they use (see tiktokLive.ts)
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_live (workspace_id TEXT PRIMARY KEY, username TEXT NOT NULL, euler_key_enc TEXT, euler_account INTEGER, updated_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS tiktok_live_user ON tiktok_live(username)");
+  // TikTok LIVE games for other streamers: a self-serve trial (or paid access) per TikTok username, using the owner's Euler key
+  await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streamers (username TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;
