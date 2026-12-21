@@ -13,10 +13,11 @@ THEMES = {
  'calm':   ('#1f2a24','#f3f5f0','#5c7f63','"Fraunces", Georgia, serif','Fraunces:wght@500;700'),
 }
 T = {
- 'pt': dict(lang='pt-PT', banner='Pré-visualização criada pela Live HQ para {n}. Não é o site oficial.', price='Quer este site com o seu domínio? {p}, pagamento único.', yes='Quero este site', services='Serviços', hours='Horário', where='Onde estamos', closed='Fechado', call='Ligar', wa='Marcar pelo WhatsApp', map='Abrir no mapa', pay='Pagamento', photos='Aqui entram as suas fotos', foot='Site de demonstração feito pela Live HQ com os dados públicos do negócio.', days=DAYS_PT, cta_msg='Olá Johan, quero o site da {n}.'),
- 'en': dict(lang='en-ZA', banner='Preview made by HQ Live for {n}. This is not the official site.', price='Want this site on your own domain? {p} once-off.', yes='I want this site', services='Services', hours='Opening hours', where='Find us', closed='Closed', call='Call', wa='Book on WhatsApp', map='Open in maps', pay='Payment', photos='Your photos go here', foot='Demo site made by HQ Live from the business\'s public details.', days=DAYS_EN, cta_msg="Hi Johan, I'd like the website for {n}."),
+ 'pt': dict(lang='pt-PT', banner='Pré-visualização criada pela Live HQ para {n}. Não é o site oficial.', price='Quer este site com o seu domínio? {p}, pagamento único.', yes='Quero este site', pay_btn='Pagar {p} com PayPal', services='Serviços', hours='Horário', where='Onde estamos', closed='Fechado', call='Ligar', wa='Marcar pelo WhatsApp', map='Abrir no mapa', pay='Pagamento', photos='Aqui entram as suas fotos', foot='Site de demonstração feito pela Live HQ com os dados públicos do negócio.', days=DAYS_PT, cta_msg='Olá Johan, quero o site da {n}.'),
+ 'en': dict(lang='en-ZA', banner='Preview made by HQ Live for {n}. This is not the official site.', price='Want this site on your own domain? {p} once-off.', yes='I want this site', pay_btn='Pay {p} with PayPal', services='Services', hours='Opening hours', where='Find us', closed='Closed', call='Call', wa='Book on WhatsApp', map='Open in maps', pay='Payment', photos='Your photos go here', foot='Demo site made by HQ Live from the business\'s public details.', days=DAYS_EN, cta_msg="Hi Johan, I'd like the website for {n}."),
 }
 HQ_WA = '27674072899'
+PAYPAL = 'https://paypal.me/xxraichuxxza'
 e = html.escape
 
 def hours_rows(spec, t):
@@ -79,7 +80,7 @@ footer{{padding:30px 6vw;font-size:14px;opacity:.7;text-align:center}}
 <section class="dark"><div class="grid"><div>{paras}</div><div><h2>{t['hours']}</h2><table>{hours_rows(b['hours'], t)}</table></div></div></section>
 <section><div class="grid"><div><h2>{t['where']}</h2><p>{e(addr)}</p><p><a class="btn acc" href="{maps}" target="_blank" rel="noopener">{t['map']}</a></p>{f'<p><strong>{t["pay"]}:</strong> {e(pay)}</p>' if pay else ''}</div>
 <iframe title="map" style="border:0;width:100%;min-height:300px;border-radius:18px" loading="lazy" src="https://www.google.com/maps?q={b['lat']},{b['lng']}&z=16&output=embed"></iframe></div></section>
-<div class="offer" id="offer"><h2>{e(t['price'].format(p=b['price']))}</h2><div class="btns" style="justify-content:center"><a class="btn acc" href="{hq}">{t['yes']}</a></div></div>
+<div class="offer" id="offer"><h2>{e(t['price'].format(p=b['price']))}</h2><div class="btns" style="justify-content:center"><a class="btn acc" href="{hq}">{t['yes']}</a><a class="btn" href="{PAYPAL}/{re.sub(r'[^0-9]', '', b['price'])}EUR" target="_blank" rel="noopener">{t['pay_btn'].format(p=b['price'])}</a></div></div>
 <footer>{e(t['foot'])}</footer>
 {f'<a class="fab" href="{wa}">WhatsApp</a>' if wa else ''}
 </body></html>'''

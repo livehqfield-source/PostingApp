@@ -9,6 +9,9 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const NAME = "HQ Live";
 // How people reach you.
 const FACEBOOK = "https://www.facebook.com/hqlive.agency", YOUTUBE = "https://www.youtube.com/@hqlive.agency";
+// PayPal only takes EUR/USD (not ZAR), so PayPal amounts are in euros.
+const PAYPAL = "https://paypal.me/xxraichuxxza";
+const ppBtn = (eur, label = `Pay €${eur} with PayPal`) => `<a class="btn" href="${PAYPAL}/${eur}EUR" target="_blank" rel="noopener">${label}</a>`;
 const WHATSAPP = "27674072899", WHATSAPP_SHOW = "067 407 2899", EMAIL = "livehqfield@gmail.com";
 const waLink = (msg = `Hi ${NAME}, I'd like to know more about your services.`) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
 const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 01-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>';
@@ -508,7 +511,7 @@ pages["packages.html"] = layout({ path: "/packages", title: "Social media manage
 ${phero("Packages", "Start small or hand it all over", "Start with a website at one fixed price, or pick a social media package and we'll send a clear monthly price.")}
 <section style="padding-top:28px">
   <div class="wrap">
-    <div class="addon offer reveal" id="website-offer"><div><h3 class="ih">${icon("web")}A website in 48 hours: R1,500 once-off</h3><p>A one-page website for your business, built for phones, with your services, photos, opening hours, map and a WhatsApp button so customers can message you in one tap. Set up on your own domain and ready to be found on Google. One fixed price, no monthly fee. Domain registration fee not included.</p></div><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the R1,500 website in 48 hours.`)}" target="_blank" rel="noopener">Order on WhatsApp</a><a class="btn" href="/contact?service=Website%20design&package=R1500%20website">Order online</a></div>
+    <div class="addon offer reveal" id="website-offer"><div><h3 class="ih">${icon("web")}A website in 48 hours: R1,500 once-off</h3><p>A one-page website for your business, built for phones, with your services, photos, opening hours, map and a WhatsApp button so customers can message you in one tap. Set up on your own domain and ready to be found on Google. One fixed price, no monthly fee. Domain registration fee not included.</p></div><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the R1,500 website in 48 hours.`)}" target="_blank" rel="noopener">Order on WhatsApp</a><a class="btn" href="/contact?service=Website%20design&package=R1500%20website">Order online</a>${ppBtn(75, "Pay €75 with PayPal")}</div>
     <div class="packs" style="margin-top:28px">
       ${packCards}
     </div>
@@ -717,8 +720,8 @@ pages["tiktok-games.html"] = layout({ path: "/tiktok-games", title: "Interactive
   <div class="sec-h"><h2>Simple pricing</h2><p>Try everything free for 7 days. Keep playing after that with a monthly plan. No contract, so you can stop any month.</p></div>
   <div class="packs">
     <div class="pack reveal"><h2>Free trial</h2><p class="price">7 days free</p><ul>${ticks(["All 4 games", "Your own game links", "No card, no download"])}</ul><a class="btn" href="#trial">Start free</a></div>
-    <div class="pack hot reveal"><h2>Streamer</h2><p class="price">R299 / €15 a month</p><ul>${ticks(["All 4 games on your LIVE", "New games as we release them", "Help on WhatsApp"])}</ul><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Get it on WhatsApp</a></div>
-    <div class="pack reveal"><h2>Agency</h2><p class="price">R1,900 / €99 a month</p><ul>${ticks(["Up to 10 creators", "All games for every creator", "We set it up for your team"])}</ul><a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a></div>
+    <div class="pack hot reveal"><h2>Streamer</h2><p class="price">R299 / €15 a month</p><ul>${ticks(["All 4 games on your LIVE", "New games as we release them", "Help on WhatsApp"])}</ul><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Get it on WhatsApp</a>${ppBtn(15, "Pay the first month (€15) with PayPal")}</div>
+    <div class="pack reveal"><h2>Agency</h2><p class="price">R1,900 / €99 a month</p><ul>${ticks(["Up to 10 creators", "All games for every creator", "We set it up for your team"])}</ul><a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a>${ppBtn(99, "Pay the first month (€99) with PayPal")}</div>
   </div>
 </div></section>
 <section id="trial"><div class="wrap">
