@@ -1,0 +1,429 @@
+[
+ {
+  "slug": "gb-barbershop",
+  "name": "GB Barbershop",
+  "theme": "barber",
+  "headline": "Corte e barba em São João da Madeira",
+  "tagline": "Barbearia em São João da Madeira: cortes masculinos modernos, penteados clássicos e cuidado com a barba.",
+  "services": [
+   "Corte de cabelo e barba",
+   "Corte de cabelo masculino",
+   "Madeixas",
+   "Platinado"
+  ],
+  "payment": [
+   "Cartão de crédito",
+   "MB WAY",
+   "Dinheiro"
+  ],
+  "about": [
+   "Somos especializados em cortes de cabelo masculino, barba e serviços de barbeiro de alta qualidade, num ambiente acolhedor.",
+   "Marque hoje e venha conhecer a nossa equipa."
+  ],
+  "street": "R. Dr. Sá Carneiro 102",
+  "postcode": "3700-254",
+  "town": "São João da Madeira",
+  "lat": "40.9006",
+  "lng": "-8.4891",
+  "phone": "+351914395054",
+  "hours": [
+   {
+    "day": "Tuesday",
+    "opens": "09:00",
+    "closes": "20:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "09:00",
+    "closes": "20:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "09:00",
+    "closes": "20:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "09:00",
+    "closes": "20:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "09:00",
+    "closes": "15:00"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ },
+ {
+  "slug": "inpulse",
+  "name": "InPulse Estúdio de Treino",
+  "theme": "gym",
+  "headline": "Treino personalizado, ao seu ritmo",
+  "tagline": "Estúdio de treino personalizado em Caldelas. Planos adaptados a si, com evolução contínua e segura.",
+  "services": [
+   "Personal training",
+   "Estúdio de treino",
+   "Perda de peso",
+   "Treino funcional",
+   "Ganho de massa muscular"
+  ],
+  "payment": [
+   "MB WAY",
+   "Dinheiro"
+  ],
+  "about": [
+   "No InPulse, acreditamos que cada pessoa tem o seu próprio ritmo e objetivos.",
+   "Somos um estúdio especializado em treino personalizado, dedicado a ajudar os nossos clientes a encontrarem a sua melhor versão de forma eficiente e segura."
+  ],
+  "street": "Rua Reitor Antunes Machado 128",
+  "postcode": "4805-087",
+  "town": "Caldelas",
+  "lat": "41.4852",
+  "lng": "-8.3457",
+  "phone": "916275146",
+  "hours": [
+   {
+    "day": "Monday",
+    "opens": "06:30",
+    "closes": "21:30"
+   },
+   {
+    "day": "Tuesday",
+    "opens": "06:30",
+    "closes": "21:30"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "06:30",
+    "closes": "21:30"
+   },
+   {
+    "day": "Thursday",
+    "opens": "06:30",
+    "closes": "21:30"
+   },
+   {
+    "day": "Friday",
+    "opens": "06:30",
+    "closes": "20:30"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ },
+ {
+  "slug": "megaginasio-montezelos",
+  "name": "Megaginásio Montezelos",
+  "theme": "gym",
+  "headline": "O seu ginásio em Vila Real",
+  "tagline": "Uma grande variedade de máquinas e modalidades, com Personal Training para cumprir os seus objetivos.",
+  "services": [
+   "Musculação e cardio-fitness",
+   "Pilates clássico",
+   "Pilates clínico",
+   "Yoga",
+   "Kickboxing e Muay Thai",
+   "Karaté e defesa pessoal"
+  ],
+  "about": [
+   "Uma grande variedade de máquinas e de modalidades ao seu dispor, com um serviço de Personal Training personalizado para cumprir os seus objetivos."
+  ],
+  "street": "Rua Montezelos 22-lj 6/7",
+  "postcode": "5000-433",
+  "town": "Vila Real",
+  "lat": "41.3153",
+  "lng": "-7.7426",
+  "phone": "259375827",
+  "hours": [
+   {
+    "day": "Monday",
+    "opens": "07:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Monday",
+    "opens": "15:30",
+    "closes": "22:00"
+   },
+   {
+    "day": "Tuesday",
+    "opens": "07:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Tuesday",
+    "opens": "15:30",
+    "closes": "22:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "07:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "15:30",
+    "closes": "22:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "07:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "15:30",
+    "closes": "22:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "07:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "15:30",
+    "closes": "22:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "09:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "16:00",
+    "closes": "20:00"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ },
+ {
+  "slug": "instituto-eden",
+  "name": "Instituto de Beleza Éden",
+  "theme": "beauty",
+  "headline": "Beleza e cabeleireiro em Benavente",
+  "tagline": "Mais de 13 anos de experiência em estética e cabeleireiro. Faça já a sua marcação.",
+  "services": [
+   "Coloração",
+   "Madeixas e balayage",
+   "Brushing",
+   "Ondulações",
+   "Desfrizagem"
+  ],
+  "payment": [
+   "Dinheiro"
+  ],
+  "about": [
+   "O Instituto de Beleza Éden já conta com mais de 13 anos de experiência na área de estética e cabeleireiro, sempre com um trabalho de excelência e qualidade."
+  ],
+  "street": "Rua Luis de Camões nº 21",
+  "postcode": "2130-062",
+  "town": "Benavente",
+  "lat": "38.9814",
+  "lng": "-8.8086",
+  "phone": "263589068",
+  "hours": [
+   {
+    "day": "Tuesday",
+    "opens": "10:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Tuesday",
+    "opens": "14:30",
+    "closes": "20:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "10:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "14:30",
+    "closes": "20:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "10:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "14:30",
+    "closes": "20:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "10:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "14:30",
+    "closes": "20:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "10:00",
+    "closes": "13:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "14:30",
+    "closes": "20:00"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ },
+ {
+  "slug": "jennyfer-nails",
+  "name": "Jennyfer Suli Nail Designer",
+  "theme": "beauty",
+  "headline": "Unhas impecáveis em Portimão",
+  "tagline": "Especialista em unhas acrílicas, gelinho e pedicure, no coração de Portimão.",
+  "services": [
+   "Manicure",
+   "Pedicure",
+   "Unhas de gel",
+   "Unhas em acrílico",
+   "Gelinho"
+  ],
+  "payment": [
+   "MB WAY",
+   "Transferência bancária",
+   "Dinheiro"
+  ],
+  "about": [
+   "Cada detalhe é cuidadosamente trabalhado para realçar a sua elegância natural.",
+   "Marque já a sua sessão."
+  ],
+  "street": "Rua de Timor 19A",
+  "postcode": "8500-601",
+  "town": "Portimão",
+  "lat": "37.1308",
+  "lng": "-8.5402",
+  "phone": "968978353",
+  "hours": [
+   {
+    "day": "Tuesday",
+    "opens": "10:00",
+    "closes": "18:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "10:00",
+    "closes": "18:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "10:00",
+    "closes": "18:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "10:00",
+    "closes": "18:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "09:00",
+    "closes": "14:00"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ },
+ {
+  "slug": "restaurante-corsega",
+  "name": "Restaurante Córsega",
+  "theme": "food",
+  "headline": "Cozinha regional e internacional em Benfica",
+  "tagline": "Na zona nobre de Benfica, em Lisboa: decoração requintada, doçaria própria e uma carta de vinhos a condizer.",
+  "services": [
+   "Pratos de peixe",
+   "Pratos de carne",
+   "Jantares de grupo",
+   "Doçaria de confeção própria"
+  ],
+  "about": [
+   "O Restaurante Córsega alia a sofisticação e o antigo, com gastronomia regional e internacional.",
+   "Complementada com doçaria de confeção própria e uma carta de vinhos com tintos de garrafeira e reserva."
+  ],
+  "street": "Estrada de Benfica 717A/B",
+  "postcode": "1500-088",
+  "town": "Lisboa",
+  "lat": "38.7506",
+  "lng": "-9.202",
+  "phone": "210453393",
+  "hours": [
+   {
+    "day": "Sunday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Sunday",
+    "opens": "19:00",
+    "closes": "23:00"
+   },
+   {
+    "day": "Monday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Monday",
+    "opens": "19:00",
+    "closes": "23:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Wednesday",
+    "opens": "19:00",
+    "closes": "23:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Thursday",
+    "opens": "19:00",
+    "closes": "23:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Friday",
+    "opens": "19:00",
+    "closes": "23:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "12:00",
+    "closes": "16:00"
+   },
+   {
+    "day": "Saturday",
+    "opens": "19:00",
+    "closes": "23:00"
+   }
+  ],
+  "lang": "pt",
+  "price": "€75"
+ }
+]
