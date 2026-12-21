@@ -132,7 +132,7 @@ const FAQ = [
   ["Working together", [
     ["Can I see what you're doing?", "Yes. Your client portal shows your content calendar, what's waiting for your approval, new comments and how your pages are growing."],
     ["Do I keep my pages and content?", "Always. Your pages, followers and the content we make for you stay yours."],
-    ["How do I get a price?", "Every business is different, so we quote per business. Fill in the Contact form, or click Get a quote on any package, and we'll send a clear monthly price."],
+    ["How do I get a price?", "A one-page website is a fixed R1,500 once-off and is live in 48 hours. For social media, every business is different, so we quote per business: fill in the Contact form, or click Get a quote on any package, and we'll send a clear monthly price."],
   ]],
 ];
 
@@ -359,7 +359,7 @@ ${netChips}
     <div class="webf reveal">
       <div>
         <h2>A website that works as hard as your socials</h2>
-        <p>Your posts bring people in. Your website turns them into customers. We design and build fast, modern websites that look great on every phone.</p>
+        <p>Your posts bring people in. Your website turns them into customers. We design and build fast, modern websites that look great on every phone. <strong>A one-page website costs R1,500 once-off and is live in 48 hours.</strong></p>
         <ul>${ticks(["Custom design in your brand", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Domain, hosting and email help"])}</ul>
         <div class="ctas"><a class="btn acc" href="/contact?service=Website%20design">Get a website quote ${ARROW}</a><a class="btn" href="/services#websites">More about websites</a></div>
       </div>
@@ -504,10 +504,11 @@ const CMP = [
   ["Check-ins", "–", "Monthly", "Weekly"],
 ];
 pages["packages.html"] = layout({ path: "/packages", title: "Social media management packages", desc: "Starter, Growth and Full service social media management packages for small businesses in South Africa. Get a clear monthly quote, no long contracts.", body: `
-${phero("Packages", "Start small or hand it all over", "Every business is different, so every quote is too. Pick the package closest to what you need and we'll send a clear monthly price.")}
+${phero("Packages", "Start small or hand it all over", "Start with a website at one fixed price, or pick a social media package and we'll send a clear monthly price.")}
 <section style="padding-top:28px">
   <div class="wrap">
-    <div class="packs">
+    <div class="addon offer reveal" id="website-offer"><div><h3 class="ih">${icon("web")}A website in 48 hours: R1,500 once-off</h3><p>A one-page website for your business, built for phones, with your services, photos, opening hours, map and a WhatsApp button so customers can message you in one tap. Set up on your own domain and ready to be found on Google. One fixed price, no monthly fee. Domain registration fee not included.</p></div><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like the R1,500 website in 48 hours.`)}" target="_blank" rel="noopener">Order on WhatsApp</a><a class="btn" href="/contact?service=Website%20design&package=R1500%20website">Order online</a></div>
+    <div class="packs" style="margin-top:28px">
       ${packCards}
     </div>
   </div>
