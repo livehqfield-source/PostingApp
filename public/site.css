@@ -401,3 +401,11 @@ footer .soc svg{width:26px;height:26px}
 @media (max-width:760px){.qmgrid{grid-template-columns:1fr}}
 .qmphone .hqm section{padding:0;margin:0}.qmphone .hqm header{position:static;background:none;border-top:0;border-left:0;border-right:0;backdrop-filter:none;height:auto;display:block;box-shadow:none}
 #qm-lead{display:grid;gap:10px}#qm-lead input{font:inherit;font-weight:400;padding:12px 14px;border:1px solid var(--line,#d9d9d9);border-radius:12px;background:#fff;color:#111;width:100%}
+/* Review card + free tools strip */
+.rcprev img{width:100%;max-width:420px;height:auto;display:block;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.15)}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tools a{display:flex;flex-direction:column;gap:6px;padding:20px;border-radius:18px;border:1px solid var(--line,#e5e5e5);background:var(--card,#fff);text-decoration:none;color:inherit;transition:transform .15s}
+.tools a:hover{transform:translateY(-3px)}.tools b{font-size:18px}.tools span{color:var(--mute);font-size:15px}
+@media (max-width:900px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.tools{grid-template-columns:1fr}}
+.rclist{list-style:none;padding:0;margin:0}.rclist li{display:flex;gap:10px;align-items:center;margin:8px 0}.rclist svg{width:18px;height:18px;stroke:var(--ok);fill:none;flex:none}
+.pmcta .btn:not(.acc){color:#fff;border-color:#ffffff66}

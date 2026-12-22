@@ -37,6 +37,7 @@ const NAV = [
   ["/post-packs", "Post Packs"],
   ["/free-post-maker", "Free post maker"],
   ["/qr-menu", "QR menu"],
+  ["/review-card", "Review card"],
   ["/tiktok-games", "TikTok games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
@@ -435,6 +436,18 @@ ${netChips}
   </div>
 </section>
 
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-h reveal"><h2>Free tools for your business</h2><p>No sign-up, nothing to install. Made by ${NAME}.</p></div>
+    <div class="tools reveal">
+      <a href="/free-post-maker"><b>Free post maker</b><span>3 branded posts for Instagram, Facebook and WhatsApp Status in 30 seconds.</span></a>
+      <a href="/qr-menu"><b>QR menu and price list</b><span>Your menu or prices on every customer's phone, with a print-ready QR card.</span></a>
+      <a href="/review-card"><b>Review card</b><span>A "Leave us a review" QR card for your counter. More Google reviews, more customers.</span></a>
+      <a href="/rate"><b>Rate your business online</b><span>Score your website and social pages from 1 to 5 in 20 seconds.</span></a>
+    </div>
+  </div>
+</section>
+
 ${band("Let's grow your socials.", "Send us your page links. We'll look at them and tell you honestly what we'd do.")}
 ` });
 
@@ -829,6 +842,43 @@ ${band("Need posts to go with it?", "Our Post Packs give you branded posts for I
 <script src="/vendor/qrcode.js?v=${ver("vendor/qrcode.js")}" defer></script>
 <script src="/menu-core.js?v=${ver("menu-core.js")}" defer></script>
 <script src="/qr-menu.js?v=${ver("qr-menu.js")}" defer></script>
+` });
+
+pages["review-card.html"] = layout({ path: "/review-card", title: "Free Google review QR card maker", desc: `Get more Google reviews: make a printable "Leave us a review" card with a QR code for your counter, mirror or table. Free, no sign-up.`, body: `
+${phero("Free review card maker", "Get more Google reviews from happy customers", "Most happy customers would leave a review, they just forget. Put this card on your counter, mirror or tables: they scan the QR code and land straight on your review page. Free, no sign-up.")}
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<section style="padding-top:10px">
+  <div class="wrap">
+    <form id="rc-form" class="pmform">
+      <label>Business name<input name="name" maxlength="50" required placeholder="e.g. Sharp Cuts Barbers"></label>
+      <label>Review site<select name="platform"><option value="google">Google</option><option value="facebook">Facebook</option><option value="tripadvisor">Tripadvisor</option><option value="other">Other</option></select></label>
+      <label class="pmwide">Your review link<input name="link" maxlength="400" required placeholder="https://g.page/r/...">
+        <small style="font-weight:400;color:var(--mute)">On Google: open your Business Profile, tap <b>Ask for reviews</b> (or <b>Share review form</b>) and copy the link.</small></label>
+      <label class="pmcol"><span>Brand colour</span><input type="color" name="accent" value="#1a73e8"></label>
+      <button class="btn acc" type="submit">Make my review card</button>
+      <p id="rc-err" class="fmsg err pmwide"></p>
+    </form>
+    <div id="rc-out" hidden>
+      <div class="qmgrid">
+        <div id="rc-prev" class="rcprev"></div>
+        <div>
+          <h2 style="margin-top:0">Print it and put it where people wait</h2>
+          <ul class="rclist">${ticks(["On the counter next to the card machine", "On the mirror at each chair or station", "On tables, or in the bill folder", "In takeaway bags and with deliveries"])}</ul>
+          <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn acc" type="button" id="rc-dl">Download review card</button><button class="btn" type="button" id="rc-dl-qr">Download QR code only</button></p>
+          <p style="color:var(--mute);font-size:15px">The card is A6 size (10.5 × 14.8 cm) at print quality. Any print shop can print it, or print it at home on card.</p>
+        </div>
+      </div>
+      <div class="pmcta">
+        <div><h2>Turn those reviews into more bookings</h2><p>Share your best reviews as branded posts every month: they're the posts that win new customers. Our Post Packs start at ${rands(450)} a month, no contract.</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start"><a class="btn acc" href="/post-packs">See Post Packs</a><a class="btn" href="${waLink(`Hi ${NAME}, I made a review card and I'd like to know more about Post Packs.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+${band("More free tools", "Make 3 posts for your business, or a QR menu and price list, in under 2 minutes.", "/free-post-maker", "Try the free post maker")}
+<script src="/vendor/qrcode.js?v=${ver("vendor/qrcode.js")}" defer></script>
+<script src="/menu-core.js?v=${ver("menu-core.js")}" defer></script>
+<script src="/review-card.js?v=${ver("review-card.js")}" defer></script>
 ` });
 
 const GAMES = [
