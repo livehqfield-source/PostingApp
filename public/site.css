@@ -378,3 +378,16 @@ footer .soc svg{width:26px;height:26px}
 .pack .btn{margin-top:8px;justify-content:center}
 @media(max-width:720px){.postgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .postband{background:#2b1530}.postband small{color:#ff9ed0}.postband img{height:240px;object-position:center}
+/* Free post maker */
+.pmform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);border-radius:20px;padding:24px}
+.pmform label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
+.pmform input:not([type=checkbox]):not([type=color]),.pmform select,#pm-lead input{font:inherit;font-weight:400;padding:12px 14px;border:1px solid var(--line,#d9d9d9);border-radius:12px;background:#fff;color:#111;width:100%}
+.pmform .pmcol{flex-direction:row;align-items:center;justify-content:space-between}.pmform .pmcol span{display:flex;gap:8px;align-items:center}
+.pmform input[type=color]{width:56px;height:40px;border:0;background:none;padding:0;cursor:pointer}
+.pmform button{justify-self:start;align-self:end}
+.pmgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:28px}
+.pmgrid figure{margin:0;display:flex;flex-direction:column;gap:10px}
+.pmgrid canvas{width:100%;height:auto;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.pmcta{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:start;margin-top:36px;padding:28px;border-radius:20px;background:#2b1530;color:#fff}
+.pmcta p{color:#e9dcef}#pm-lead{display:grid;gap:10px}#pm-lead h3{margin:0}
+@media (max-width:760px){.pmform,.pmcta{grid-template-columns:1fr}.pmgrid{grid-template-columns:1fr;max-width:420px;margin-left:auto;margin-right:auto}}

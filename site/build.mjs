@@ -35,6 +35,7 @@ const NAV = [
   ["/how-we-work", "How we work"],
   ["/client-portal", "Client portal"],
   ["/post-packs", "Post Packs"],
+  ["/free-post-maker", "Free post maker"],
   ["/tiktok-games", "TikTok games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
@@ -717,7 +718,7 @@ ${band("Want a website like these?", "Tell us about your business and we'll send
 // Post Packs: ready-made branded posts, made with tools/postpack.mjs.
 const POSTS = ["g-barber", "g-nails", "g-fit", "g-food"];
 pages["post-packs.html"] = layout({ path: "/post-packs", title: "Post Packs: ready-made social media posts for your business", desc: `Branded Instagram, Facebook and WhatsApp Status posts made for your business every month, from R450. Get 3 free sample posts first.`, body: `
-${phero("Post Packs", "Never wonder what to post again", "We design branded posts with your name, colours and services, ready to post on Instagram, Facebook, TikTok photo mode and WhatsApp Status. Ask for 3 free sample posts first, no strings attached.", `<p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like 3 free sample posts for my business.`)}" target="_blank" rel="noopener">Get 3 free posts on WhatsApp</a><a class="btn" href="/contact?service=Post%20Pack">Ask online</a></p>`)}
+${phero("Post Packs", "Never wonder what to post again", "We design branded posts with your name, colours and services, ready to post on Instagram, Facebook, TikTok photo mode and WhatsApp Status. Ask for 3 free sample posts first, no strings attached.", `<p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn acc" href="${waLink(`Hi ${NAME}, I'd like 3 free sample posts for my business.`)}" target="_blank" rel="noopener">Get 3 free posts on WhatsApp</a><a class="btn" href="/contact?service=Post%20Pack">Ask online</a><a class="btn" href="/free-post-maker">Try the free post maker</a></p>`)}
 <section style="padding-top:28px">
   <div class="wrap">
     <div class="sec-h reveal"><h2>Example posts</h2><p>Made for example businesses. Yours get your name, colours, services and contact details.</p></div>
@@ -738,6 +739,45 @@ ${phero("Post Packs", "Never wonder what to post again", "We design branded post
   </div>
 </section>
 ${band("Want to see yours first?", "Send us your business name and we'll make 3 free sample posts for you, usually within one working day.", waLink(`Hi ${NAME}, I'd like 3 free sample posts for my business.`), "Get 3 free posts")}
+` });
+
+pages["free-post-maker.html"] = layout({ path: "/free-post-maker", title: "Free social media post maker for small businesses", desc: `Make 3 ready-to-post Instagram, Facebook and WhatsApp Status posts with your business name in 30 seconds. Free, no sign-up, download as PNG.`, body: `
+${phero("Free post maker", "Make 3 posts for your business in 30 seconds", "Type your business name, pick your trade and download 3 ready-to-post designs for Instagram, Facebook, TikTok photo mode and WhatsApp Status. Free, no sign-up, nothing to install.")}
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Oswald:wght@700&family=Archivo+Black&display=swap" rel="stylesheet">
+<section style="padding-top:10px">
+  <div class="wrap">
+    <form id="pm-form" class="pmform">
+      <label>Business name<input name="name" maxlength="40" required placeholder="e.g. Sharp Cuts Barbers"></label>
+      <label>Type of business<select name="niche">
+        <option value="hair">Hair salon</option><option value="barber">Barber</option><option value="beauty">Beauty / skin</option><option value="nails">Nails</option>
+        <option value="fitness">Gym / personal trainer</option><option value="food">Restaurant / café</option><option value="cleaning">Cleaning</option>
+        <option value="trades">Plumber / electrician / builder</option><option value="general" selected>Other</option></select></label>
+      <label>Town or area<input name="city" maxlength="40" placeholder="e.g. Durbanville"></label>
+      <label>Contact line<input name="contact" maxlength="32" placeholder="e.g. WhatsApp 082 123 4567"></label>
+      <label class="pmcol"><span><input type="checkbox" name="custom"> Use my brand colour</span><input type="color" name="accent" value="#e0a64a"></label>
+      <button class="btn acc" type="submit">Make my posts</button>
+    </form>
+    <div id="pm-out" hidden>
+      <div class="pmgrid">
+        ${[1, 2, 3].map((i) => `<figure><canvas width="1080" height="1350" aria-label="Post ${i}"></canvas><button class="btn" type="button" data-dl="${i - 1}">Download post ${i}</button></figure>`).join("")}
+      </div>
+      <p style="color:var(--mute);margin-top:14px">Edit the boxes above and the posts update. On a phone, download then share to Instagram, Facebook or your WhatsApp Status.</p>
+      <div class="pmcta reveal">
+        <div><h2>Want 12 like these every month?</h2><p>We make posts in your own colours with your logo, services and specials, plus captions and hashtags. ${rands(450)} a month, no contract. Leave your details and we'll send your first ones free.</p></div>
+        <form id="pm-lead">
+          <input name="name" placeholder="Your name" maxlength="100">
+          <input name="email" type="email" placeholder="Email" required maxlength="120">
+          <input name="phone" placeholder="WhatsApp number (optional)" maxlength="40">
+          <input name="social" placeholder="Instagram or Facebook link (optional)" maxlength="200">
+          <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="btn acc" type="submit">Send</button><p id="pm-msg" class="fmsg err"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+${band("Prefer we do it all?", "See the Post Packs: from R250 once-off, or R950 a month and we post them for you.", "/post-packs", "See Post Packs")}
+<script src="/post-maker.js?v=${ver("post-maker.js")}" defer></script>
 ` });
 
 const GAMES = [
