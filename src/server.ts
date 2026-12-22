@@ -21,7 +21,7 @@ export { app };
 // When each page last changed (the deploy that last rebuilt it)
 const lastmod = (p: string) => { try { return statSync(`./public/${p || "index"}.html`).mtime.toISOString().slice(0, 10); } catch { return now().slice(0, 10); } };
 const GUIDE_SLUGS = (() => { try { return readdirSync("./public/guides").filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)); } catch { return []; } })();
-const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "rate", "our-work", "faq", "contact", "client-portal", "privacy", "terms"];
+const SITE_PAGES = ["", "services", "how-we-work", "packages", "guides", ...GUIDE_SLUGS.map((g) => "guides/" + g), "free-page-check", "rate", "post-packs", "free-post-maker", "qr-menu", "our-work", "faq", "contact", "client-portal", "privacy", "terms"];
 const origin = (c: Context) => new URL(c.req.url).origin.replace(/^http:\/\/(?!localhost)/, "https://");
 app.get("/robots.txt", (c) => c.text(`User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /api/\nDisallow: /review/\n\nSitemap: ${origin(c)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (c) => {

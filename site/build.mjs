@@ -36,6 +36,7 @@ const NAV = [
   ["/client-portal", "Client portal"],
   ["/post-packs", "Post Packs"],
   ["/free-post-maker", "Free post maker"],
+  ["/qr-menu", "QR menu"],
   ["/tiktok-games", "TikTok games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
@@ -778,6 +779,56 @@ ${phero("Free post maker", "Make 3 posts for your business in 30 seconds", "Type
 </section>
 ${band("Prefer we do it all?", "See the Post Packs: from R250 once-off, or R950 a month and we post them for you.", "/post-packs", "See Post Packs")}
 <script src="/post-maker.js?v=${ver("post-maker.js")}" defer></script>
+` });
+
+pages["qr-menu.html"] = layout({ path: "/qr-menu", title: "Free QR code menu and price list maker", desc: `Make a digital menu or price list with a QR code for your restaurant, café, salon or barber in 2 minutes. Free, no sign-up, print-ready table card.`, body: `
+${phero("Free QR menu maker", "Your menu or price list on every customer's phone", "Type your prices, get a phone-friendly menu, a QR code and a print-ready table card. For restaurants, cafés, salons, barbers and nail bars. Free, no sign-up, no app for your customers.")}
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<section style="padding-top:10px">
+  <div class="wrap">
+    <form id="qm-form" class="pmform">
+      <label>Business name<input name="name" maxlength="50" required placeholder="e.g. The Corner Café"></label>
+      <label>Type of business<select name="type">
+        <option value="food">Restaurant / café / takeaway</option><option value="hair">Hair salon</option><option value="barber">Barber</option>
+        <option value="beauty">Beauty / spa</option><option value="nails">Nails</option><option value="other">Other</option></select></label>
+      <label>Currency<select name="cur"><option value="R">R (rand)</option><option value="£">£</option><option value="€">€</option><option value="$">$</option><option value="A$">A$</option><option value="NZ$">NZ$</option><option value="C$">C$</option></select></label>
+      <label>WhatsApp number for bookings (optional)<input name="wa" maxlength="20" placeholder="e.g. 27821234567"></label>
+      <label class="pmwide">Your menu or price list<textarea name="items" rows="10" spellcheck="true"></textarea>
+        <small style="font-weight:400;color:var(--mute)">One line per heading. Items are <b>name | price | note</b> (the note is optional).</small></label>
+      <label>Opening hours or address (optional)<input name="foot" maxlength="120" placeholder="e.g. Mon–Sat 8am–5pm · 12 Main Rd"></label>
+      <label class="pmcol"><span>Brand colour</span><input type="color" name="accent" value="#c2410c"></label>
+      <button class="btn acc" type="submit">Make my QR menu</button>
+    </form>
+    <div id="qm-out" hidden>
+      <div class="qmgrid">
+        <div class="qmphone"><div id="qm-preview"></div></div>
+        <div>
+          <h2 style="margin-top:0">Your QR code</h2>
+          <div id="qm-qr" class="qmqr"></div>
+          <p id="qm-warn" class="fmsg err"></p>
+          <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn acc" type="button" id="qm-dl-card">Download table card</button><button class="btn" type="button" id="qm-dl-qr">Download QR code</button></p>
+          <label style="display:block;font-weight:600;margin-top:10px">Your menu link<input id="qm-link" readonly></label>
+          <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn" type="button" id="qm-copy">Copy link</button><a class="btn" id="qm-open" target="_blank" rel="noopener">Open menu</a></p>
+          <p style="color:var(--mute);font-size:15px">Put the link in your Instagram bio, Google profile and WhatsApp Business catalogue too. Prices changed? Edit above and print a new card.</p>
+        </div>
+      </div>
+      <div class="pmcta">
+        <div><h2>Want us to set it up properly?</h2><p>Your logo and photos, a short easy link, table cards and a window sticker ready to print, and we update your prices whenever you ask for 12 months. ${rands(350)} once-off.</p><p style="margin-top:14px">${ppBtn(350, "Pay R350 with PayPal", "btn acc")}</p></div>
+        <form id="qm-lead">
+          <input name="name" placeholder="Your name" maxlength="100">
+          <input name="email" type="email" placeholder="Email" required maxlength="120">
+          <input name="phone" placeholder="WhatsApp number (optional)" maxlength="40">
+          <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="btn acc" type="submit">Set it up for me</button><p id="qm-msg" class="fmsg err"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+${band("Need posts to go with it?", "Our Post Packs give you branded posts for Instagram, Facebook and WhatsApp Status every month.", "/post-packs", "See Post Packs")}
+<script src="/vendor/qrcode.js?v=${ver("vendor/qrcode.js")}" defer></script>
+<script src="/menu-core.js?v=${ver("menu-core.js")}" defer></script>
+<script src="/qr-menu.js?v=${ver("qr-menu.js")}" defer></script>
 ` });
 
 const GAMES = [

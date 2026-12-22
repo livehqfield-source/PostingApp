@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/hqlive-icon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#faf8f5}
+.made{display:block;text-align:center;color:#a8a29e;font:13px Inter,system-ui,sans-serif;padding:0 20px 28px;text-decoration:none}
+.made b{color:#78716c}
+.err{max-width:480px;margin:80px auto;padding:20px;text-align:center;font:16px/1.5 Inter,system-ui,sans-serif;color:#44403c}
+</style>
+<!-- A digital menu or price list from the free QR menu maker. The whole menu is in the link after the #. -->
+</head>
+<body>
+<main id="menu"></main>
+<a class="made" href="/qr-menu">Free digital menu by <b>HQ Live</b> · make your own</a>
+<script src="/menu-core.js"></script>
+<script>
+(async () => {
+  const st = document.createElement("style"); st.textContent = HQMenu.CSS; document.head.appendChild(st);
+  const box = document.getElementById("menu");
+  const show = async () => {
+    try {
+      const m = await HQMenu.decode(location.hash);
+      if (!m) throw new Error();
+      document.title = (m.n || "Menu") + " · Menu";
+      box.innerHTML = HQMenu.html(m);
+    } catch {
+      box.innerHTML = '<div class="err"><h1>Menu not found</h1><p>This link looks incomplete. Scan the QR code again, or ask the business for their menu link.</p></div>';
+    }
+  };
+  window.addEventListener("hashchange", show); show();
+})();
+</script>
+</body>
+</html>
