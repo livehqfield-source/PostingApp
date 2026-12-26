@@ -119,14 +119,16 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .steps3 p{margin:6px 0 0;color:var(--mute);font-size:15px}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-size:14px}
 @media(max-width:760px){.prof,.play{grid-template-columns:minmax(0,1fr)}.me span{display:none}}
-@media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 10px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
+@media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 8px;font-size:15px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
+@media(max-width:430px){.me{display:none}}
+@media(max-width:380px){nav a{padding:10px 6px;font-size:14.5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="#home" aria-label="HQ Live Games"><img class="lg-full" src="/hqlive-logo-light.svg" width="114" height="24" alt="HQ Live"><img class="lg-icon" src="/hqlive-icon.svg" width="30" height="30" alt="HQ Live"><span class="gbadge">GAMES</span></a>
-  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#games">Games</a><a href="#profile">Profile</a></nav>
+  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#games">Games</a><a href="#overlays">Overlays</a><a href="#profile">Profile</a></nav>
   <a class="me" href="#profile" id="me"></a>
 </div></header>
 <main class="wrap" id="view"></main>
@@ -216,7 +218,13 @@ const OVERLAYS=[
  {id:'snow-day',title:'Snow Day Stadium',blurb:'The whole LIVE clears a snowed-in pitch before kick-off. Likes grab shovels, gifts bring snowblowers and plows.'},
  {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'}
 ];
-function overlays(){
+function overlaysView(){
+  return `<div class="sh"><div><span class="pill" style="display:inline-block;font-weight:700;font-size:13px;color:var(--gold);border:1px solid #c4f43a55;padding:5px 12px;border-radius:99px">TikTok LIVE overlays</span><h1 style="margin-top:12px">Overlays for your LIVE</h1></div><p>Add one to TikTok LIVE Studio or OBS and your viewers control it with likes, comments, follows, shares and gifts. Each preview plays by itself with a bot crowd.</p></div>
+  <div class="ovl">${OVERLAYS.map(o=>`<article class="card"><img src="/img/games/${o.id}.webp" width="540" height="960" alt="${o.title} running on a TikTok LIVE" loading="lazy"><div class="body"><span class="tag">Overlay · 1080 × 1920 · vertical</span><h3>${o.title}</h3><p>${o.blurb}</p><div class="row"><a class="btn" href="/tiktok/${o.id}/" target="_blank" rel="noopener">Watch it play</a></div></div></article>`).join('')}</div>
+  <section><h2>Add an overlay to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your links</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every overlay.</p></div><div><b>2</b><h3>Add a source</h3><p>In TikTok LIVE Studio add a <b>Link</b> source, or in OBS a <b>Browser source</b>, at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The overlay connects to your LIVE by itself within a few seconds and shows your @username.</p></div></div>
+  <div class="row" style="margin-top:20px"><a class="btn" href="#games" data-after="trial">Get my overlay links free</a><a class="btn ghost" href="#games" data-after="prices">See prices</a></div></section>`;
+}
+function gamesView(){
   return `<div class="ghero"><div><span class="pill">For TikTok LIVE streamers and agencies</span><h1>Your viewers play.<br><em>Your LIVE grows.</em></h1><p class="lead">Put a game on your TikTok LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p><div class="row"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button><a class="btn ghost" href="/tiktok/zombie-party/" target="_blank" rel="noopener">Watch a demo</a></div><div class="facts"><div><b>4</b><span>games ready to go LIVE</span></div><div><b>0</b><span>downloads or apps</span></div><div><b>7 days</b><span>free, no card</span></div></div></div>
   <div class="phones" aria-hidden="true"><img src="/img/games/goal-rush.webp" alt=""><img src="/img/games/zombie-party.webp" alt=""><img src="/img/games/bomb-run.webp" alt=""></div></div>
   <section><div class="sh"><h2>Pick your game</h2><p>Every demo plays by itself with a bot crowd, so you can see it working first.</p></div>
@@ -224,7 +232,7 @@ function overlays(){
   <section><div class="sh"><h2>Everything your viewers do counts</h2><p>The games react to your whole LIVE, with names on screen.</p></div><div class="acts">${[['Likes','spawn players, push the ball, fill the goal'],['Comments','join teams, vote, power up the hero'],['Follows','trigger bonuses on screen'],['Shares','revive, rescue and boost'],['Gifts','weapons, power shots, mega moments']].map(([t,d])=>`<div><i></i><b>${t}</b><span>${d}</span></div>`).join('')}</div></section>
   <section><h2>Add one to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your link</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every game.</p></div><div><b>2</b><h3>Add it as a source</h3><p>In TikTok LIVE Studio or OBS, add the link as a browser source at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to your viewers.</p></div></div>
   <div class="row" style="margin-top:20px"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button></div></section>
-  <section><h2>Prices</h2><p class="note">Try everything free for 7 days, then pay monthly. No contract, so you can stop any month.</p><div class="plans3">
+  <section id="prices"><h2>Prices</h2><p class="note">Try everything free for 7 days, then pay monthly. No contract, so you can stop any month.</p><div class="plans3">
    <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
    <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
    <div><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul><a class="btn ghost" href="https://paypal.me/xxraichuxxza/100.26EUR" target="_blank" rel="noopener">Pay R1,900 with PayPal</a></div>
@@ -246,31 +254,33 @@ function overlays(){
   </section>`;
 }
 
-let game=null;
+let game=null,afterNav='';
 function render(){
   const h=location.hash.slice(1)||(new URLSearchParams(location.search).has('invite')?'games':'home');
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
-  else html=h==='library'?library():h==='profile'?profile():h==='games'||h==='overlays'?overlays():home();
+  else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():home();
   $('#view').innerHTML=html;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
   const p=acct.profile;
   $('#me').innerHTML=`<span>${esc(p.tag)}</span><div class="av" style="background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div>`;
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
-  if((h==='games'||h==='overlays')&&window.hqTrialInit)hqTrialInit();
+  if(h==='games'&&window.hqTrialInit)hqTrialInit();
+  if(afterNav){const t=document.getElementById(afterNav);afterNav='';if(t){setTimeout(()=>t.scrollIntoView({block:'start'}),0);return true}}
 }
 function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
 
 document.addEventListener('click',e=>{
+  const af=e.target.closest('[data-after]');if(af)afterNav=af.dataset.after;
   const go=e.target.closest('[data-go]');if(go){document.getElementById(go.dataset.go)?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const a=e.target.closest('[data-add]');if(a){addGame(a.dataset.add);render();return}
   const r=e.target.closest('[data-rm]');if(r){delete acct.lib[r.dataset.rm];saveGame(r.dataset.rm);toast('Removed from library');render();return}
   const c=e.target.closest('[data-col]');if(c){acct.profile.color=c.dataset.col;document.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b===c))}
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();const t=$('#tag').value.trim().slice(0,20);if(!t){toast('Pick a gamer tag');return}acct.profile.tag=t;saveProfile();toast('Profile saved');render()});
-addEventListener('hashchange',render);
+addEventListener('hashchange',()=>{if(!render())scrollTo(0,0)});
 
 /* ---- game engine ---- */
 let raf=0,ro=null;
