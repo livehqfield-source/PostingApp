@@ -117,6 +117,7 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS tiktok_streamers (username TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'trial', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)");
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN games TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN invite TEXT"); } catch { /* already there */ }
+  try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN overlays_until TEXT"); } catch { /* already there */ }
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;

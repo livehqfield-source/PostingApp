@@ -1017,10 +1017,17 @@ app.get("/api/tiktok/token", async (c) => {
   let r = user ? await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE username=?", user) : undefined;
   if (user && !r) {
     // A streamer on a trial or paid plan: connect with the owner's Euler Stream key while their access lasts.
-    const s = await get<{ expires_at: string; games: string | null }>("SELECT expires_at, games FROM tiktok_streamers WHERE username=?", user);
-    if (s && s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
+    // Games and overlays are separate products. The free trial (or an invite pass) covers both while it lasts;
+    // after that the games follow expires_at and the overlays follow overlays_until (the Overlays plan).
+    const s = await get<{ expires_at: string; games: string | null; plan: string; overlays_until: string | null }>("SELECT expires_at, games, plan, overlays_until FROM tiktok_streamers WHERE username=?", user);
     const game = c.req.query("game") ?? "";
-    if (s && s.games && !game.startsWith("overlay-") && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
+    if (s && game.startsWith("overlay-")) {
+      const onTrial = (s.plan === "trial" || s.plan === "invite") && s.expires_at >= now();
+      if (!onTrial && !(s.overlays_until && s.overlays_until >= now())) return c.json({ error: "overlays need the Overlays plan: WhatsApp +27 67 407 2899" }, 402);
+    } else if (s) {
+      if (s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
+      if (s.games && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
+    }
     if (s) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
   }
   if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
@@ -1162,7 +1169,7 @@ app.post("/api/tiktok/feedback", async (c) => {
 /* Creators page (owner only): invite links, who opened them, each creator's pass and their LIVE stats. */
 app.get("/api/tiktok/creators", async (c) => {
   const invites = await all<InviteRow>("SELECT code, label, opened_at, expires_at, username, clicks, created_at, game, max_uses FROM tiktok_invites WHERE workspace_id=? ORDER BY created_at", ws(c));
-  const streamers = await all<{ username: string; name: string; email: string; plan: string; expires_at: string; created_at: string; games: string | null; invite: string | null }>("SELECT username, name, email, plan, expires_at, created_at, games, invite FROM tiktok_streamers ORDER BY created_at DESC");
+  const streamers = await all<{ username: string; name: string; email: string; plan: string; expires_at: string; created_at: string; games: string | null; invite: string | null; overlays_until: string | null }>("SELECT username, name, email, plan, expires_at, created_at, games, invite, overlays_until FROM tiktok_streamers ORDER BY created_at DESC");
   const feedback = await all("SELECT username, game, rating, liked, improve, would_pay, created_at FROM tiktok_feedback ORDER BY created_at DESC LIMIT 100");
   // A LIVE counts once a game has been connected for at least 2 minutes.
   const stats = await all<Record<string, number | string>>(`SELECT username, COUNT(*) AS streams, SUM((julianday(last_at) - julianday(started_at)) * 1440) AS minutes, MAX(last_at) AS last_live,
@@ -1211,6 +1218,20 @@ app.post("/api/tiktok/streamers/:user/extend", async (c) => {
   await run("UPDATE tiktok_streamers SET expires_at=?, plan=? WHERE username=?", expires, "paid", user);
   await logActivity(ws(c), `TikTok games: @${user} extended by ${b.days} days`);
   return c.json({ expires });
+});
+
+// Overlays plan: add days to a creator's overlay access (creates the creator if they never took the trial).
+app.post("/api/tiktok/streamers/:user/overlays", async (c) => {
+  const b = z.object({ days: z.number().int().min(1).max(366) }).parse(await c.req.json());
+  const user = cleanTikTokUser(c.req.param("user"));
+  if (!user) throw new HttpError(400, "TikTok username needed.");
+  const r = await get<{ overlays_until: string | null }>("SELECT overlays_until FROM tiktok_streamers WHERE username=?", user);
+  const from = Math.max(Date.now(), r?.overlays_until ? Date.parse(r.overlays_until) : 0);
+  const until = new Date(from + b.days * 86_400_000).toISOString();
+  if (r) await run("UPDATE tiktok_streamers SET overlays_until=? WHERE username=?", until, user);
+  else await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at, overlays_until) VALUES (?,?,?,?,?,?,?)", user, "", "", "overlays", now(), now(), until);
+  await logActivity(ws(c), `TikTok overlays: @${user} extended by ${b.days} days`);
+  return c.json({ overlays_until: until });
 });
 
 app.get("/api/games", async (c) => {

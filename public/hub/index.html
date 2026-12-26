@@ -96,6 +96,7 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .ftr{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}.ftr a{color:var(--mute);text-decoration:none}.ftr a:hover{color:var(--ink)}.ftr .lk{display:flex;gap:16px;flex-wrap:wrap}
 @media(max-width:860px){.ghero{grid-template-columns:minmax(0,1fr)}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.phones{height:300px}.facts{gap:14px;flex-wrap:nowrap}.facts>div{flex:1}.facts b{font-size:30px}.facts span{font-size:13px;display:block;line-height:1.3}}
+#ovprices,#prices,#trial,#ovcards{scroll-margin-top:84px}
 .ovhead{margin:26px 0 16px}.ovhead .lead{max-width:62ch}
 .ovnote{margin:0 0 12px}
 .ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
@@ -346,7 +347,7 @@ function builder(id){
     if(id==='countdown'){if(v('b-to'))q.push('to='+v('b-to'));else q.push('minutes='+(parseInt(v('b-min2'))||5));if(v('b-title'))q.push('title='+encodeURIComponent(v('b-title')))}
     const url=location.origin+'/overlays/'+id+'/'+(q.length?'?'+q.join('&'):'');document.getElementById('b-url').value=url;
     const ul=document.getElementById('b-userl');if(ul)ul.firstChild.textContent=pfv==='twitch'?'Twitch channel':'TikTok username';
-    document.getElementById('b-need').innerHTML=id==='countdown'?'The countdown needs no account.':pfv==='twitch'?'Twitch works straight away and free: it reads your public chat, bits, subs and raids.':u?`TikTok links connect while you have an HQ Live trial or plan. <a href="#games" data-after="trial" data-bclose>Start the free 7-day trial</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.';
+    const need=id==='countdown'?'The countdown needs no account.':pfv==='twitch'?'Twitch works straight away and free: it reads your public chat, bits, subs and raids.':u?`TikTok links work during your free 7-day trial, then with the Overlays plan (R99 a month). <a href="#games" data-after="trial" data-bclose>Start the free trial</a> with the same username, or <a href="#ovprices" data-bclose data-goov>see prices</a>.`:'Type your username to make your link. Without one the link plays the demo.';const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
     clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'},250)};
   d.addEventListener('input',upd);d.addEventListener('change',upd);upd();
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
@@ -356,8 +357,13 @@ function overlaysView(){
   return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
    <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
    <div id="picks"></div></details>
-  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Free to try. Pick one, choose your look, copy your link into TikTok LIVE Studio or OBS. Works on TikTok and Twitch.</p></div>
+  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick one, choose your look, copy your link into TikTok LIVE Studio or OBS. Free on Twitch. On TikTok, free for 7 days, then R99 a month.</p></div>
   <div id="ovcards"></div>
+  <section id="ovprices" style="margin-top:34px"><h2>Overlay prices</h2><p class="note">Overlays are their own plan, separate from the games. No contract, so you can stop any month.</p><div class="plans3">
+   <div><h3>Free</h3><div class="pr">R0 <small>always</small></div><ul><li>All overlays on Twitch</li><li>Countdown on any platform</li><li>Every style, holiday and language</li></ul><button class="btn ghost" type="button" data-go="ovcards">Pick an overlay</button></div>
+   <div class="hot"><h3>Overlays</h3><div class="pr">R99 <small>/ month</small></div><ul><li>All 5 overlays on TikTok LIVE</li><li>New overlays as we release them</li><li>Free for 7 days first</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/5.22EUR" target="_blank" rel="noopener">Pay R99 with PayPal</a></div>
+   <div><h3>Free 7-day trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>TikTok overlays and all 4 games</li><li>No card needed</li><li>Same sign-up as the games</li></ul><a class="btn ghost" href="#games" data-after="trial">Start free trial</a></div>
+  </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us your TikTok username on 067 407 2899 and we'll switch your Overlays plan on. Want games and overlays? Take both plans: R299 + R99.</p></section>
   <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:28px"><div><span class="pill">Custom overlays</span><h2 style="font-size:32px">Want something made just for you?</h2><p class="lead">Your logo, your colours, your own idea. Tick what you want in the filters above and send us your picks.</p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask for a custom overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
 }
 function gamesView(){
@@ -369,8 +375,8 @@ function gamesView(){
   <section><h2>Add one to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your link</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every game.</p></div><div><b>2</b><h3>Add it as a source</h3><p>In TikTok LIVE Studio or OBS, add the link as a browser source at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to your viewers.</p></div></div>
   <div class="row" style="margin-top:20px"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button></div></section>
   <section id="prices"><h2>Prices</h2><p class="note">Try everything free for 7 days, then pay monthly. No contract, so you can stop any month.</p><div class="plans3">
-   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
-   <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
+   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games and all overlays</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
+   <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Overlays: add for R99 / month</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
    <div><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul><a class="btn ghost" href="https://paypal.me/xxraichuxxza/100.26EUR" target="_blank" rel="noopener">Pay R1,900 with PayPal</a></div>
   </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us your TikTok username on 067 407 2899 and we'll switch your plan on.</p></section>
   <section id="trial" class="trialbox"><div><h2 id="trialH">Start your free 7-day trial</h2><p class="note" id="trialP">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
@@ -410,6 +416,7 @@ function render(){
 function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
 
 document.addEventListener('click',e=>{
+  const gv=e.target.closest('[data-goov]');if(gv){e.preventDefault();closeBuilder();document.getElementById('ovprices')?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const ob=e.target.closest('[data-ov]');if(ob){builder(ob.dataset.ov);return}
   if(e.target.closest('[data-bclose]')||e.target.classList.contains('bmodal')){closeBuilder();if(!e.target.closest('a'))return}
   if(e.target.closest('[data-bcopy]')){const u=document.getElementById('b-url');navigator.clipboard?.writeText(u.value).then(()=>toast('Link copied'),()=>{u.select();document.execCommand('copy');toast('Link copied')});return}

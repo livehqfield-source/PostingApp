@@ -782,10 +782,10 @@ async function ttCreators() {
   }).join('');
   const cr = (d.streamers || []).map(c => { const x = stat[c.username] || {};
     return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}<br><span class="note">${esc(c.games ? c.games.split(',').map(gname).join(', ') : 'All games')}</span></td>
-      <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span></td>
+      <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span><br><span class="note">Overlays: ${c.overlays_until && Date.parse(c.overlays_until) > nowT ? 'until ' + when(c.overlays_until) : 'no plan'}</span></td>
       <td data-l="LIVEs">${n(x.streams)}</td><td data-l="Minutes">${n(Math.round(x.minutes || 0))}</td><td data-l="Last LIVE">${when(x.last_live)}</td>
       <td data-l="Peak viewers">${n(x.peak_viewers)}</td><td data-l="Players">${n(x.players)}</td><td data-l="Likes">${n(x.likes)}</td><td data-l="Gifts">${n(x.gifts)} <span class="note">(${n(x.diamonds)} coins)</span></td>
-      <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days</button></td></tr>`; }).join('');
+      <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days games</button> <button class="btn sm ghost" data-act="ttoverlays" data-u="${esc(c.username)}">+30 days overlays</button></td></tr>`; }).join('');
   const fbs = (d.feedback || []).map(f => `<tr><td data-l="Creator">@${esc(f.username)}<br><span class="note">${when(f.created_at)}</span></td><td data-l="Game">${esc(gname(f.game))}</td><td data-l="Rating"><b>${'★'.repeat(f.rating)}</b>${'☆'.repeat(5 - f.rating)}</td>
     <td data-l="Liked">${esc(f.liked || '–')}</td><td data-l="Improve">${esc(f.improve || '–')}</td><td data-l="Would pay">${esc(f.would_pay || '–')}</td></tr>`).join('');
   const avg = (d.feedback || []).length ? ((d.feedback.reduce((a, f) => a + f.rating, 0) / d.feedback.length).toFixed(1) + '★ from ' + d.feedback.length) : '';
@@ -1008,6 +1008,7 @@ const handlers = {
   ttpick(el) { ui.tt = el.dataset.id; render(); },
   async ttrename(el) { const v = prompt('Name for this invite (the creator\'s name or @username):', el.dataset.label || ''); if (v === null) return; await api('PATCH', `/api/tiktok/invites/${el.dataset.code}`, { label: v }); render(); },
   async ttdelinv(el) { if (!confirm('Remove this invite link? Nobody has opened it yet.')) return; await api('DELETE', `/api/tiktok/invites/${el.dataset.code}`); toast('Invite link removed'); render(); },
+  async ttoverlays(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the Overlays plan?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/overlays`, { days: 30 }); toast('Overlays until ' + new Date(r.overlays_until).toLocaleDateString()); render(); },
   async ttextend(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the games?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/extend`, { days: 30 }); toast('Extended until ' + new Date(r.expires).toLocaleDateString()); render(); },
   async ttcopy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },
   async gdel(el) { if (!confirm('Delete this game breakdown?')) return; await api('DELETE', '/api/games/' + encodeURIComponent(el.dataset.id)); await render(); toast('Deleted'); },
