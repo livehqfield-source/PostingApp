@@ -88,6 +88,13 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .plans3 ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}.plans3 .btn{margin-top:auto}
 .faq details{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px}
 .faq summary{font-weight:700;cursor:pointer}.faq p{color:var(--mute);margin:8px 0 0}
+.trialbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;background:var(--bg2);border:1px solid var(--gold);border-radius:18px;padding:clamp(20px,4vw,36px)}
+.trialbox h2{font-size:clamp(30px,4vw,44px)}
+.trialbox form label{margin-top:12px}.trialbox input[type=text],.trialbox input[type=email],.trialbox select{width:100%;max-width:none;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.trialbox form .btn{margin-top:16px;width:100%}
+.hp{position:absolute;left:-9999px}.fmsg{color:var(--gold);min-height:1em;margin:10px 0 0}
+.tlinks{background:var(--bg);border-radius:14px;padding:18px;margin-top:12px}.tlinks a{color:var(--gold);word-break:break-all}.tlinks ol,.tlinks ul{padding-left:20px}
+@media(max-width:760px){.trialbox{grid-template-columns:minmax(0,1fr)}}
 .steps3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
 .steps3 div{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
 .steps3 b{font-family:"Big Shoulders Display",Impact,sans-serif;font-size:36px;color:var(--gold);line-height:1}
@@ -105,8 +112,9 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-si
   <a class="me" href="#profile" id="me"></a>
 </div></header>
 <main class="wrap" id="view"></main>
-<footer><div class="wrap"><span id="mode">Loading your account…</span> Penalty Shootout and Keepy Uppy are playable now; the quiz games are placeholders until they are built.</div></footer>
+<footer><div class="wrap"><span id="mode">Loading your account…</span> Penalty Shootout and Keepy Uppy are free to play in your browser.</div></footer>
 <div class="toast" id="toast"></div>
+<script src="trial.js?v=1"></script>
 <script>
 {
 const GAMES=[
@@ -194,12 +202,21 @@ function overlays(){
   return `<h1>Games for your TikTok LIVE</h1><p class="note" style="max-width:640px">Put a game on your TikTok LIVE. Every like, comment, follow, share and gift does something on screen, with the viewer's name on it. Each preview plays by itself with a bot crowd.</p>
   <div class="ovl">${OVERLAYS.map(o=>`<article class="card"><img src="/img/games/${o.id}.webp" width="540" height="960" alt="${o.title} running on a TikTok LIVE" loading="lazy"><div class="body"><span class="tag">LIVE overlay · 1080 × 1920</span><h3>${o.title}</h3><p>${o.blurb}</p><div class="row"><a class="btn" href="/tiktok/${o.id}/" target="_blank" rel="noopener">Watch it play</a></div></div></article>`).join('')}</div>
   <section><h2>Add one to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your link</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every game.</p></div><div><b>2</b><h3>Add it as a source</h3><p>In TikTok LIVE Studio or OBS, add the link as a browser source at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to your viewers.</p></div></div>
-  <div class="row" style="margin-top:20px"><a class="btn" href="/tiktok-games#trial">Start your free 7-day trial</a></div></section>
+  <div class="row" style="margin-top:20px"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button></div></section>
   <section><h2>Prices</h2><p class="note">Try everything free for 7 days, then pay monthly. No contract, so you can stop any month.</p><div class="plans3">
-   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><a class="btn ghost" href="/tiktok-games#trial">Start free</a></div>
+   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
    <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
    <div><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul><a class="btn ghost" href="https://paypal.me/xxraichuxxza/100.26EUR" target="_blank" rel="noopener">Pay R1,900 with PayPal</a></div>
   </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us your TikTok username on 067 407 2899 and we'll switch your plan on.</p></section>
+  <section id="trial" class="trialbox"><div><h2 id="trialH">Start your free 7-day trial</h2><p class="note" id="trialP">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
+   <div><form id="trialForm" novalidate>
+    <label for="t-user">TikTok username</label><input type="text" id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off">
+    <label for="t-name">Your name</label><input type="text" id="t-name" name="name" autocomplete="name" required maxlength="100">
+    <label for="t-email">Email</label><input type="email" id="t-email" name="email" autocomplete="email" required maxlength="200">
+    <div class="hp" aria-hidden="true"><label for="t-web">Leave this empty</label><input id="t-web" name="website" tabindex="-1" autocomplete="off"></div>
+    <p class="fmsg" id="tmsg" role="status" aria-live="polite"></p>
+    <button class="btn" type="submit">Get my game links</button>
+   </form><div id="trialLinks" class="tlinks" hidden></div></div></section>
   <section class="faq"><h2>Questions</h2>
    <details><summary>Do I need to download anything?</summary><p>No. Each game is a link you add to TikTok LIVE Studio or OBS. It connects to your LIVE by itself.</p></details>
    <details><summary>Does it work on a phone LIVE?</summary><p>The games are made for TikTok LIVE Studio or OBS on a computer. You can watch every demo on your phone.</p></details>
@@ -210,7 +227,7 @@ function overlays(){
 
 let game=null;
 function render(){
-  const h=location.hash.slice(1)||'home';
+  const h=location.hash.slice(1)||(new URLSearchParams(location.search).has('invite')?'games':'home');
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
@@ -221,10 +238,12 @@ function render(){
   $('#me').innerHTML=`<span>${esc(p.tag)}</span><div class="av" style="background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div>`;
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
+  if((h==='games'||h==='overlays')&&window.hqTrialInit)hqTrialInit();
 }
 function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
 
 document.addEventListener('click',e=>{
+  const go=e.target.closest('[data-go]');if(go){document.getElementById(go.dataset.go)?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const a=e.target.closest('[data-add]');if(a){addGame(a.dataset.add);render();return}
   const r=e.target.closest('[data-rm]');if(r){delete acct.lib[r.dataset.rm];saveGame(r.dataset.rm);toast('Removed from library');render();return}
   const c=e.target.closest('[data-col]');if(c){acct.profile.color=c.dataset.col;document.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b===c))}

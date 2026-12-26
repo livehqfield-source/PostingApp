@@ -38,13 +38,13 @@ const NAV = [
   ["/free-post-maker", "Free post maker"],
   ["/qr-menu", "QR menu"],
   ["/review-card", "Review card"],
-  ["/tiktok-games", "TikTok games"],
+  ["/hub/#games", "Games"],
   ["/guides", "Guides"],
   ["/faq", "FAQ"],
   ["/contact", "Contact"],
 ];
 // The header shows only these; the rest are in the phone menu and the footer.
-const TOP = new Set(["/services", "/our-work", "/packages", "/how-we-work", "/tiktok-games", "/contact"]);
+const TOP = new Set(["/services", "/our-work", "/packages", "/how-we-work", "/hub/#games", "/contact"]);
 
 // Example designs we built to show our work (public/work/<id>/). Not real clients: every page says so.
 const WORK = [
@@ -420,7 +420,7 @@ ${netChips}
 
 <section style="padding-top:24px">
   <div class="wrap">
-    <a class="gamesband reveal" href="/tiktok-games">
+    <a class="gamesband reveal" href="/hub/#games">
       <img src="/img/games/zombie-party.webp" width="540" height="960" alt="Zombie Block Party running on a TikTok LIVE" loading="lazy">
       <div><small>New · HQ Live Games</small><h2>Interactive games for TikTok LIVE streamers</h2><p>Viewers play with likes, comments and gifts, with their name on screen. Four games, free for 7 days.</p><span class="btn acc">See the games ${ARROW}</span></div>
     </a>
