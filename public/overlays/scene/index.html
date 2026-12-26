@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+.scene{position:fixed;inset:0;overflow:hidden;display:grid;place-items:center;text-align:center;background:#0c0a1a;isolation:isolate}
+.scene::before,.scene::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(8vmax);opacity:.55;z-index:-2;animation:drift 18s ease-in-out infinite alternate}
+.scene::before{background:var(--acc);left:-20vmax;top:-25vmax}.scene::after{background:var(--acc2);right:-25vmax;bottom:-30vmax;animation-delay:-9s}
+@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.1)}}
+.pat{position:absolute;inset:0;z-index:-1;opacity:.5}
+:root[data-style=neon] .scene{background:#07031a}:root[data-style=neon] .pat{background:linear-gradient(transparent 0 calc(100% - 2px),color-mix(in srgb,var(--acc2) 60%,transparent) 0) 0 0/100% 6vmin,linear-gradient(90deg,transparent 0 calc(100% - 2px),color-mix(in srgb,var(--acc) 60%,transparent) 0) 0 0/6vmin 100%;transform:perspective(60vmin) rotateX(62deg) translateY(30%) scale(2.2);transform-origin:bottom;mask:linear-gradient(transparent 30%,#000)}
+:root[data-style=sporty] .scene{background:#0b3d22}:root[data-style=sporty] .pat{background:repeating-linear-gradient(90deg,#ffffff08 0 8vmin,transparent 8vmin 16vmin),radial-gradient(circle at 50% 50%,transparent 17vmin,#ffffff55 17vmin 17.5vmin,transparent 17.6vmin),linear-gradient(90deg,transparent calc(50% - .25vmin),#ffffff55 0 calc(50% + .25vmin),transparent 0);opacity:1}
+:root[data-style=retro] .scene{background:#1a0f33}:root[data-style=retro] .pat{background:repeating-linear-gradient(transparent 0 3px,#0004 3px 6px),linear-gradient(90deg,#ffcc0014 1px,transparent 1px) 0 0/4vmin 4vmin,linear-gradient(#ffcc0014 1px,transparent 1px) 0 0/4vmin 4vmin;opacity:1}
+:root[data-style=cartoon] .scene{background:#ffe8d1;color:#1d1d1f}:root[data-style=cartoon] .pat{background:radial-gradient(circle,#ff7a0033 1.2vmin,transparent 1.3vmin) 0 0/7vmin 7vmin;opacity:1}
+:root[data-style=minimal] .scene{background:#141416}:root[data-style=minimal] .scene::before,:root[data-style=minimal] .scene::after{opacity:.18}
+:root[data-style=dark] .scene{background:#050506}:root[data-style=dark] .scene::before,:root[data-style=dark] .scene::after{opacity:.25}
+:root[data-style=light] .scene{background:#f4f6fb;color:#111}:root[data-style=light] .scene::before,:root[data-style=light] .scene::after{opacity:.3}
+.in{padding:4vmin;max-width:92vw}
+.eb{display:inline-block;font-size:1.1em;padding:.35em 1em;border-radius:99px;background:color-mix(in srgb,var(--acc) 30%,transparent);border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);margin-bottom:.8em}
+.big{font-family:var(--head);font-weight:900;font-size:clamp(2.4rem,11vmin,9rem);line-height:.95;letter-spacing:-.01em;text-transform:uppercase;text-shadow:var(--glow)}
+:root[data-style=retro] .big{font-size:clamp(1.4rem,6.5vmin,5rem);line-height:1.3}
+:root[data-style=neon] .big{color:#fff;text-shadow:0 0 1vmin var(--acc),0 0 4vmin var(--acc)}
+.sub{margin-top:.6em;font-size:clamp(1rem,3.2vmin,2.4rem);opacity:.85;font-weight:600}
+.cd{margin-top:.5em;font-family:var(--head);font-weight:800;font-size:clamp(1.6rem,8vmin,6rem);font-variant-numeric:tabular-nums;background:linear-gradient(90deg,var(--acc2),var(--acc));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cd:empty{display:none}
+.fall{position:absolute;top:-10vh;color:var(--acc2);opacity:.8;z-index:-1;animation:fall linear infinite;font-size:3vmin}
+@keyframes fall{to{transform:translateY(120vh) rotate(360deg)}}
+.dots{display:inline-flex;gap:.4em;margin-left:.2em}.dots i{width:.5em;height:.5em;border-radius:50%;background:var(--acc);animation:blink 1.4s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.2}}</style></head>
+<body>
+<div class="scene" id="s"><div class="pat"></div><div class="in"><span class="eb head" id="eb"></span><div class="big" id="big"></div><div class="cd" id="cd"></div><p class="sub" id="sub"></p></div></div>
+<script>
+{
+const {Q,t,str,num,glyph}=HQ;
+const kind=['starting','brb','ending'].includes(Q.get('scene'))?Q.get('scene'):'starting';
+const $=id=>document.getElementById(id);
+$('big').textContent=str('title',kind==='brb'?t('brb'):kind==='ending'?t('ending'):t('soon'));
+const sub=str('sub',kind==='ending'?t('followcta'):'');$('sub').textContent=sub;$('sub').hidden=!sub;
+const h=(Q.get('handle')||'').replace(/[^\w.@ -]/g,'').slice(0,40);if(h){$('eb').textContent=h[0]==='@'?h:'@'+h}else $('eb').remove();
+if(kind!=='ending'&&(Q.has('minutes')||Q.has('to'))){let end;const at=(Q.get('to')||'').match(/^(\d{1,2}):(\d{2})$/);
+ if(at){end=new Date();end.setHours(+at[1],+at[2],0,0);if(end<new Date())end.setDate(end.getDate()+1)}else end=Date.now()+num('minutes',5)*60000;
+ const pad=n=>String(n).padStart(2,'0');const tick=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));const m=s/60|0;$('cd').textContent=s?(m>=60?(m/60|0)+':'+pad(m%60):pad(m))+':'+pad(s%60):'';if(s)setTimeout(tick,1000-(Date.now()%1000))};tick()}
+else if(kind==='brb')$('big').insertAdjacentHTML('beforeend','<span class="dots"><i></i><i></i><i></i></span>');
+if(glyph)for(let i=0;i<18;i++){const g=document.createElement('span');g.className='fall';g.textContent=glyph;g.style.left=Math.random()*100+'vw';g.style.animationDuration=8+Math.random()*10+'s';g.style.animationDelay=-Math.random()*18+'s';g.style.fontSize=2+Math.random()*3+'vmin';$('s').append(g)}
+}
+</script>
+</body></html>

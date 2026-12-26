@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Webcam frame · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+.fr{position:fixed;inset:1.1rem .7rem 1.5rem;border-radius:var(--rad)}
+.fr::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:.45rem;background:linear-gradient(135deg,var(--acc2),var(--acc));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:drop-shadow(0 0 .6rem color-mix(in srgb,var(--acc) 50%,transparent))}
+:root[data-style=minimal] .fr::before{padding:.2rem;background:#fff;filter:none}
+:root[data-style=retro] .fr{border-radius:0}:root[data-style=retro] .fr::before{background:var(--acc);filter:drop-shadow(.4rem .4rem 0 var(--acc2))}
+:root[data-style=cartoon] .fr::before{padding:.5rem;background:#1d1d1f;filter:drop-shadow(.5rem .5rem 0 #1d1d1f)}
+:root[data-style=light] .fr::before{filter:none}
+.cn{position:absolute;width:2.2rem;height:2.2rem;border:.35rem solid var(--acc2)}.cn.a{left:-.8rem;top:-.8rem;border-right:0;border-bottom:0}.cn.b{right:-.8rem;bottom:-.8rem;border-left:0;border-top:0}
+:root[data-style=minimal] .cn,:root[data-style=cartoon] .cn{display:none}
+.nm{position:absolute;left:1.2rem;bottom:-.2rem;transform:translateY(50%);padding:.3em .9em;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff;font-size:1.05em;white-space:nowrap;max-width:calc(100% - 2.4rem);overflow:hidden;text-overflow:ellipsis}
+:root[data-style=retro] .nm{border-radius:0}:root[data-style=cartoon] .nm{border:.25rem solid #1d1d1f;color:#1d1d1f;background:#fff}
+.live{position:absolute;right:1.2rem;top:-.2rem;transform:translateY(-50%);padding:.2em .7em;border-radius:.4em;background:#ff2d55;color:#fff;font-size:.8em;font-weight:800}
+html.preview .cam{position:fixed;inset:1.5rem 1.1rem 1.9rem;border-radius:calc(var(--rad) - .3rem);background:radial-gradient(circle at 50% 38%,#d9b38c 0 11%,transparent 11.3%),radial-gradient(ellipse at 50% 92%,#3b4a6b 0 30%,transparent 30.5%),linear-gradient(#3a3550,#24203a)}</style></head>
+<body>
+<div class="cam"></div><div class="fr" id="f"><i class="cn a"></i><i class="cn b"></i><span class="live">LIVE</span><span class="nm head" id="nm"></span></div>
+<script>
+{
+const {Q,str,glyph}=HQ;const $=id=>document.getElementById(id);$('f').dataset.glyph=glyph;
+const n=str('name','').replace(/[<>]/g,'');if(n)$('nm').textContent=n;else $('nm').remove();if(Q.get('live')==='0')document.querySelector('.live').remove();
+}
+</script>
+</body></html>

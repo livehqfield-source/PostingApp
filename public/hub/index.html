@@ -97,11 +97,30 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 @media(max-width:860px){.ghero{grid-template-columns:minmax(0,1fr)}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.phones{height:300px}.facts{gap:14px;flex-wrap:nowrap}.facts>div{flex:1}.facts b{font-size:30px}.facts span{font-size:13px;display:block;line-height:1.3}}
 #ovprices,#prices,#trial,#ovcards{scroll-margin-top:84px}
+.ovsec{margin-bottom:34px}.ovsec .sh{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}.ovsec .sh h2{margin:0}
+a.ovc{text-decoration:none;color:inherit}a.ovc:hover,.wcard:hover{border-color:var(--gold)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.wcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.wcard:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wban{display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(60% 70% at 50% 50%,#0002,transparent 70%),linear-gradient(180deg,var(--g1),var(--g2))}
+.wban svg{width:40%;max-width:120px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 6px #0003)}
+.wbody{display:flex;flex-direction:column;gap:4px;padding:14px 16px}.wbody b{font-size:17px;letter-spacing:.02em}.wbody span{color:var(--mute);font-size:14px}
+.back{display:inline-block;color:var(--mute);text-decoration:none;font-weight:600;margin:6px 0 14px;min-height:44px;line-height:44px}.back:hover{color:var(--ink)}
+.thero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:26px;align-items:start;margin-bottom:22px}
+.ovp.big{border-radius:16px;border:1px solid var(--line)}
+.tinfo h1{margin:8px 0 6px}.tlist{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.tlist li{background:var(--bg2);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;color:var(--mute)}.tlist b{color:var(--ink)}
+.tuser select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;font:inherit;font-size:16px}
+.ttabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+.ttabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font:inherit;font-weight:700;font-size:17px;padding:12px 16px;min-height:48px;cursor:pointer}
+.ttabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+@media(max-width:860px){.thero{grid-template-columns:minmax(0,1fr)}}
 .ovhead{margin:26px 0 16px}.ovhead .lead{max-width:62ch}
 .ovnote{margin:0 0 12px}
 .ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
 .ovc{background:var(--bg2);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .ovp{position:relative;aspect-ratio:16/10;overflow:hidden;background:#111019}
+.ovp.z iframe{width:360px!important;height:225px!important}
 .ovp iframe{position:absolute;left:0;top:0;width:640px;height:400px;border:0;transform-origin:0 0;transform:scale(var(--s,.25));pointer-events:none}
 .ovc .body{padding:16px;display:flex;flex-direction:column;gap:6px;flex:1}.ovc .row{margin-top:auto;padding-top:8px}
 .bmodal{position:fixed;inset:0;z-index:50;background:#05040bcc;display:grid;place-items:start center;overflow:auto;padding:24px 12px}
@@ -128,7 +147,7 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .chev{display:inline-block;flex:none;margin-left:auto;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #c9d1d6;transition:transform .15s}
 .coll[open]>summary>.chev{transform:rotate(180deg)}.fg[open]>summary>.chev{border-top-color:#5eead4;transform:rotate(180deg)}
 .cnt{font-size:12px;font-weight:700;color:#0b0a14;background:#5eead4;border-radius:99px;padding:1px 8px}.cnt:empty{display:none}
-.fgroups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:2px 0 6px}
+.fgroups{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:2px 0 6px}
 .fg{position:relative}.fg>summary{font-size:17px;font-weight:700}
 .fopts{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:220px;background:#323c45;border:1px solid #45515b;border-radius:12px;padding:8px;box-shadow:0 18px 40px #0008}
 .fg:last-child .fopts{left:auto;right:0}
@@ -274,20 +293,49 @@ const OVERLAYS=[
  {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'}
 ];
 const FILTERS=[
+ ['Type',['Themes','Alerts','Widgets']],
  ['Platform',['TikTok','Twitch']],
  ['Style',['HQ','Neon','Minimal','Dark','Light','Retro','Sporty','Cartoon']],
  ['Game',['Football','Zombies','Snow','Racing','Quiz']],
  ['Holiday',['Christmas','New Year','Valentine\'s Day','Easter','Halloween','Heritage Day']],
  ['Language',['English','Afrikaans','isiZulu','Portuguese','Spanish']],
- ['Category',['Goal bar','Top gifter','Alerts','Chat on screen','Countdown']]
+ ['Category',['Scenes','Webcam frame','Goal bar','Top gifter','Chat on screen','Countdown']]
 ];
+const IC={
+ goal:'<rect x="6" y="20" width="36" height="9" rx="4.5"/><path d="M8.5 24.5h16"/><path d="M33 12v-4M27 13l-2-3M39 13l2-3"/>',
+ 'top-gifters':'<path d="M16 8h16v8a8 8 0 0 1-16 0z"/><path d="M16 11H9a6 6 0 0 0 7 7M32 11h7a6 6 0 0 1-7 7"/><path d="M24 24v8M17 40h14M19 40l1-8h8l1 8"/>',
+ alerts:'<path d="M14 30V21a10 10 0 0 1 20 0v9l3 4H11z"/><path d="M21 38a3 3 0 0 0 6 0"/><path d="M24 7v4M38 12l-3 3M10 12l3 3"/>',
+ chat:'<path d="M7 14a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6h-9l-6 5v-5.5A6 6 0 0 1 7 19z"/><path d="M13 14h12M13 19h7"/><path d="M34 18h1a6 6 0 0 1 6 6v4a6 6 0 0 1-3 5v5l-5-4h-7a6 6 0 0 1-5-3"/>',
+ countdown:'<circle cx="24" cy="27" r="13"/><path d="M24 20v7l5 3M20 8h8M24 8v6M36 15l2-2"/>',
+ scene:'<rect x="6" y="9" width="36" height="24" rx="4"/><path d="M18 40h12M24 33v7"/><path d="M13 16h10M13 21h6"/>',
+ frame:'<rect x="6" y="12" width="28" height="24" rx="4"/><path d="M34 21l8-5v16l-8-5"/><circle cx="20" cy="24" r="5"/>'};
 const OV=[
- {id:'goal',title:'Goal bar',cat:'Goal bar',blurb:'A progress bar for likes, follows, shares, chat or gifts. It celebrates when you hit the goal, then sets the next one.',where:'top of the screen',q:'goal=300'},
- {id:'top-gifters',title:'Top gifters',cat:'Top gifter',blurb:'A live leaderboard of who sent the most coins (or bits on Twitch) this stream. Your biggest fans get seen.',where:'top right'},
- {id:'alerts',title:'Alerts',cat:'Alerts',blurb:'Pops up a thank-you card for every follow, gift, share, sub and raid, one at a time, with an optional chime.',where:'top centre'},
- {id:'chat',title:'Chat on screen',cat:'Chat on screen',blurb:'Shows your chat on the stream so everyone can read it, even viewers watching the clip later.',where:'bottom left',q:'events=1'},
- {id:'countdown',title:'Countdown',cat:'Countdown',blurb:'"Starting soon" timer for the start of your stream or a break. Count down minutes or to a set time.',where:'centre',q:'minutes=5'}
+ {id:'scene',title:'Scenes',cat:'Scenes',blurb:'Full-screen Starting soon, Be right back and Ending screens with your name and an optional countdown.',where:'full screen',q:'minutes=5',kind:'w',g:['#a78bfa','#4f46e5']},
+ {id:'frame',title:'Webcam frame',cat:'Webcam frame',blurb:'A frame around your camera with your name and a LIVE badge. The middle stays see-through.',where:'around your camera',q:'name=Your%20name',kind:'w',g:['#f9a8d4','#be185d']},
+ {id:'goal',title:'Goal bar',cat:'Goal bar',blurb:'A progress bar for likes, follows, shares, chat or gifts. It celebrates when you hit the goal, then sets the next one.',where:'top of the screen',q:'goal=300',kind:'w',g:['#a98bd0','#c2434f']},
+ {id:'top-gifters',title:'Top gifters',cat:'Top gifter',blurb:'A live leaderboard of who sent the most coins (or bits on Twitch) this stream. Your biggest fans get seen.',where:'top right',kind:'w',g:['#fcd34d','#c2410c']},
+ {id:'chat',title:'Chat on screen',cat:'Chat on screen',blurb:'Shows your chat on the stream so everyone can read it, even viewers watching the clip later.',where:'bottom left',q:'events=1',kind:'w',g:['#6ee7b7','#0f766e']},
+ {id:'countdown',title:'Countdown',cat:'Countdown',blurb:'"Starting soon" timer for the start of your stream or a break. Count down minutes or to a set time.',where:'centre',q:'minutes=5',kind:'w',g:['#93c5fd','#1d4ed8']},
+ {id:'alerts',title:'Alerts',cat:'Alerts',blurb:'Pops up a thank-you card for every follow, gift, share, sub and raid, one at a time, with an optional chime.',where:'top centre',kind:'a',g:['#c4b5fd','#c2434f']}
 ];
+const THEMES=[
+ {id:'hq',name:'HQ Live',style:'hq',blurb:'Our own look: deep purple with a green glow. Clean, bold and easy to read.'},
+ {id:'neon',name:'Neon Night',style:'neon',blurb:'Pink and blue neon over a glowing grid, for late-night streams and gaming.'},
+ {id:'match-day',name:'Match Day',style:'sporty',blurb:'A football pitch, bold stadium letters and lime green. Made for football and sports streams.'},
+ {id:'arcade',name:'Arcade',style:'retro',blurb:'Pixel letters, scanlines and arcade yellow, like an old games machine.'},
+ {id:'candy-pop',name:'Candy Pop',style:'cartoon',blurb:'Bright, round and playful with thick outlines and polka dots.'},
+ {id:'clean',name:'Clean',style:'minimal',blurb:'Simple white on dark. Nothing gets in the way of you.'},
+ {id:'midnight',name:'Midnight',style:'dark',blurb:'Black and grey with a soft glow. Quiet and classy.'},
+ {id:'daylight',name:'Daylight',style:'light',blurb:'Light panels and bright blue, for daytime streams and talk shows.'},
+ {id:'christmas',name:'Christmas Cheer',style:'hq',holiday:'christmas',blurb:'Red and green with falling snowflakes, for the festive season.'},
+ {id:'heritage',name:'Heritage Day',style:'sporty',holiday:'heritage',blurb:'Green and gold with stars, for Heritage Day and Bokke game days.'},
+ {id:'halloween',name:'Halloween',style:'dark',holiday:'halloween',blurb:'Orange and purple on black, for spooky streams.'}
+];
+const T=id=>THEMES.find(t=>t.id===id);
+const tq=t=>[t.style!=='hq'?'style='+t.style:'',t.holiday?'holiday='+t.holiday:''].filter(Boolean);
+const ALERT_TYPES=[['follow','Follow','TikTok and Twitch'],['gift','Gift','Coins on TikTok, bits on Twitch'],['share','Share','TikTok'],['sub','Subscriber','Twitch'],['raid','Raid','Twitch']];
+let THEMEUSER={pf:'',user:''},themeTab='scenes';
+
 const SVAL={HQ:'hq',Neon:'neon',Minimal:'minimal',Dark:'dark',Light:'light',Retro:'retro',Sporty:'sporty',Cartoon:'cartoon'};
 const HVAL={'Christmas':'christmas','New Year':'newyear',"Valentine's Day":'valentines','Easter':'easter','Halloween':'halloween','Heritage Day':'heritage'};
 const LVAL={English:'en',Afrikaans:'af',isiZulu:'zu',Portuguese:'pt',Spanish:'es'};
@@ -298,10 +346,34 @@ function looks(){const q=[];const st=first('Style'),ho=first('Holiday'),la=first
 function waOverlay(){const l=picked();return 'https://wa.me/27674072899?text='+encodeURIComponent("Hi HQ Live, I'd like a custom overlay for my "+(PICK.Platform.size?[...PICK.Platform].join(' and '):'TikTok')+" LIVE stream."+(l.some(([g])=>g!=='Platform')?' '+FILTERS.filter(([g])=>g!=='Platform'&&PICK[g].size).map(([g])=>g+': '+[...PICK[g]].join(', ')).join('. ')+'.':''))}
 function pickSummary(){const l=picked();return l.length?`<div class="chips">${l.map(([g,v])=>`<button type="button" class="chip" data-unpick="${esc(g)}|${esc(v)}" aria-label="Remove ${esc(v)}">${esc(v)} <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="clr" data-clear>Clear all</button></div>`:''}
 function ovSrc(o,extra=[]){return `/overlays/${o.id}/?`+['preview'].concat(o.q?[o.q]:[],looks(),extra).join('&')}
+function prev(src,title,cls=''){return `<div class="ovp ${cls}"><iframe src="${src}" title="${esc(title)} preview" loading="lazy" tabindex="-1"></iframe></div>`}
+function wcard(o){return `<button type="button" class="wcard" data-ov="${o.id}"><span class="wban" style="--g1:${o.g[0]};--g2:${o.g[1]}"><svg viewBox="0 0 48 48" aria-hidden="true">${IC[o.id]}</svg></span><span class="wbody"><b>${o.title}</b><span>${o.id==='scene'||o.id==='frame'||o.id==='countdown'?'Any platform':'TikTok · Twitch'}</span></span></button>`}
 function ovCards(){
-  const cats=PICK.Category,list=OV.filter(o=>!cats.size||cats.has(o.cat));
-  const note=PICK.Game.size?`<p class="note ovnote">Every overlay works with every game, including ${esc([...PICK.Game].join(', '))}.</p>`:'';
-  return note+(list.length?`<div class="ovgrid">${list.map(o=>`<article class="ovc"><div class="ovp"><iframe src="${ovSrc(o)}" title="${o.title} preview" loading="lazy" tabindex="-1"></iframe></div><div class="body"><span class="tag">Overlay · ${o.where}</span><h3>${o.title}</h3><p>${o.blurb}</p><div class="row"><button class="btn" data-ov="${o.id}">Get my link</button></div></div></article>`).join('')}</div>`:`<div class="empty"><h3>No overlays match</h3><p>Clear a filter, or ask us to make this one for you.</p></div>`);
+  const ty=PICK.Type,show=k=>!ty.size||ty.has(k),cats=PICK.Category,sts=PICK.Style,hos=PICK.Holiday;
+  const themes=THEMES.filter(t=>(!sts.size||[...sts].some(v=>SVAL[v]===t.style))&&(!hos.size||[...hos].some(v=>HVAL[v]===t.holiday)));
+  const widgets=OV.filter(o=>o.kind==='w'&&(!cats.size||cats.has(o.cat)));
+  const extra=looks().filter(q=>q.startsWith('lang='));
+  let out=PICK.Game.size?`<p class="note ovnote">Every overlay works with every game, including ${esc([...PICK.Game].join(', '))}.</p>`:'';
+  if(show('Themes'))out+=`<section class="ovsec"><div class="sh"><h2>Themes</h2><span class="note">${themes.length} theme${themes.length===1?'':'s'} · each one is a full matching set</span></div>${themes.length?`<div class="ovgrid">${themes.map(t=>`<a class="ovc tcard" href="#theme-${t.id}">${prev('/overlays/scene/?'+['preview','minutes=5'].concat(tq(t),extra).join('&'),t.name)}<div class="body"><span class="tag">Theme · 9 pieces</span><h3>${t.name}</h3><p>${t.blurb}</p></div></a>`).join('')}</div>`:`<div class="empty"><h3>No themes match</h3><p>Try another style or holiday, or ask us to make one for you.</p></div>`}</section>`;
+  if(show('Alerts'))out+=`<section class="ovsec"><div class="sh"><h2>Alerts</h2><span class="note">Follow, gift, share, sub and raid alerts in each theme's look</span></div><div class="ovgrid">${themes.map(t=>`<a class="ovc tcard" href="#theme-${t.id}-alerts">${prev('/overlays/alerts/?'+['preview','test=follow'].concat(tq(t),extra).join('&'),t.name+' alerts','z')}<div class="body"><span class="tag">Alert set · 5 alerts</span><h3>${t.name} alerts</h3></div></a>`).join('')}</div></section>`;
+  if(show('Widgets'))out+=`<section class="ovsec"><div class="sh"><h2>Widgets</h2><span class="note">Use them on their own, in any style</span></div>${widgets.length?`<div class="wgrid">${widgets.map(wcard).join('')}</div>`:`<div class="empty"><h3>No widgets match</h3><p>Clear the Category filter to see them all.</p></div>`}</section>`;
+  return out;
+}
+function themeView(id,tab){
+  const t=T(id);if(!t)return overlaysView();if(tab)themeTab=tab;
+  const q=tq(t),src=(path,more=[])=>`/overlays/${path}/?`+['preview'].concat(more,q).join('&');
+  const card=(title,tag,src2,btn,extraAttr='',z='')=>`<article class="ovc">${prev(src2,title,z)}<div class="body"><span class="tag">${tag}</span><h3>${title}</h3><div class="row"><button class="btn" ${btn}${extraAttr}>Get my link</button></div></div></article>`;
+  const tabs={scenes:`<div class="ovgrid">${[['starting','Starting soon','minutes=5'],['brb','Be right back',''],['ending','Ending','']].map(([k,n,m])=>card(n,'Scene · full screen',src('scene',['scene='+k].concat(m?[m]:[])),`data-ov="scene" data-scene="${k}"`)).join('')}${card('Webcam frame','Frame · around your camera',src('frame',['name=Your%20name']),'data-ov="frame"')}</div>`,
+    alerts:`<p class="note" style="margin-bottom:14px">One link shows all five alerts. Each preview plays one type so you can see them all.</p><div class="ovgrid">${ALERT_TYPES.map(([k,n,w])=>card(n+' alert',w,src('alerts',['test='+k]),'data-ov="alerts"','','z')).join('')}</div>`,
+    widgets:`<div class="ovgrid">${['goal','top-gifters','chat','countdown'].map(w=>{const o=OV.find(x=>x.id===w);return card(o.title,'Widget · '+o.where,src(w,o.q?[o.q]:[]),`data-ov="${w}"`,'',w==='countdown'?'':'z')}).join('')}</div>`};
+  return `<a class="back" href="#overlays">← All overlays</a>
+  <div class="thero"><div>${prev(src('scene',['minutes=5'].concat(THEMEUSER.user?['handle='+encodeURIComponent(THEMEUSER.user)]:[])),t.name,'big')}</div>
+   <div class="tinfo"><span class="pill">Theme</span><h1>${t.name}</h1><p class="lead">${t.blurb}</p>
+    <ul class="tlist"><li><b>3</b> scenes</li><li><b>1</b> webcam frame</li><li><b>5</b> alerts</li><li><b>4</b> widgets</li></ul>
+    <form class="tuser" id="tuser"><label class="fl">Your username, so every link is ready to paste<div class="lrow">${sel('t-pf','',[['tiktok','TikTok'],['twitch','Twitch']],THEMEUSER.pf||(first('Platform')==='Twitch'?'twitch':'tiktok')).replace(/<label class="fl">|<\/label>/g,'')}<input id="t-un" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></div></label></form>
+   </div></div>
+  <div class="ttabs" role="tablist">${[['scenes','Scenes'],['alerts','Alerts'],['widgets','Widgets']].map(([k,n])=>`<button type="button" role="tab" aria-selected="${themeTab===k}" data-ttab="${k}">${n}</button>`).join('')}</div>
+  <div id="tpanel">${tabs[themeTab]}</div>`;
 }
 function refreshPicks(){
   FILTERS.forEach(([g])=>{const c=document.querySelector(`[data-count="${g}"]`);if(c)c.textContent=PICK[g].size?PICK[g].size:''});
@@ -312,18 +384,20 @@ function refreshPicks(){
   document.querySelectorAll('[data-f]').forEach(i=>i.checked=PICK[i.dataset.f].has(i.value));
 }
 function sel(id,label,opts,val){return `<label class="fl">${label}<select id="${id}">${opts.map(([v,t])=>`<option value="${v}"${v===val?' selected':''}>${t}</option>`).join('')}</select></label>`}
-function builder(id){
+function builder(id,preset={}){
   const o=OV.find(x=>x.id===id);if(!o)return;
-  const st=SVAL[first('Style')]||'hq',ho=HVAL[first('Holiday')]||'',la=LVAL[first('Language')]||'en',pf=first('Platform')==='Twitch'?'twitch':'tiktok';
+  const st=preset.style||SVAL[first('Style')]||'hq',ho=preset.holiday??(HVAL[first('Holiday')]||''),la=LVAL[first('Language')]||'en',pf=THEMEUSER.pf||(first('Platform')==='Twitch'?'twitch':'tiktok');
   const extra={goal:`${sel('b-metric','Count',[['likes','Likes'],['follows','Follows'],['shares','Shares'],['comments','Chat messages'],['diamonds','Gift coins / bits'],['subs','Subs (Twitch)']],'likes')}<label class="fl">Goal<input id="b-goal" type="number" min="1" value="1000"></label><label class="fl">Label (optional)<input id="b-label" maxlength="40" placeholder="Like goal"></label>`,
    'top-gifters':`${sel('b-count','How many names',[['3','Top 3'],['5','Top 5'],['10','Top 10']],'5')}`,
    alerts:`${sel('b-sound','Sound',[['1','Chime on'],['0','Silent']],'1')}<label class="fl">Show gifts worth at least<input id="b-min" type="number" min="1" value="1"></label>`,
    chat:`${sel('b-events','Also show',[['1','Follows and gifts too'],['0','Chat only']],'1')}${sel('b-fade','Messages fade after',[['30','30 seconds'],['60','1 minute'],['0','Never']],'30')}`,
+   scene:`${sel('b-scene','Screen',[['starting','Starting soon'],['brb','Be right back'],['ending','Ending']],preset.scene||'starting')}<label class="fl">Your name on screen (optional)<input id="b-handle" maxlength="40" placeholder="@yourname" value="${esc(THEMEUSER.user?'@'+THEMEUSER.user:'')}"></label><label class="fl">Countdown minutes (Starting soon / Be right back)<input id="b-min3" type="number" min="0" value="5"></label><label class="fl">Title (optional)<input id="b-stitle" maxlength="40"></label>`,
+   frame:`<label class="fl">Name on the frame<input id="b-name" maxlength="40" placeholder="Your name" value="${esc(THEMEUSER.user?'@'+THEMEUSER.user:'')}"></label>${sel('b-live','LIVE badge',[['1','Show'],['0','Hide']],'1')}`,
    countdown:`<label class="fl">Minutes<input id="b-min2" type="number" min="1" value="5"></label><label class="fl">Or count down to (time)<input id="b-to" type="time"></label><label class="fl">Title (optional)<input id="b-title" maxlength="40" placeholder="Starting soon"></label>`}[id];
   const d=document.createElement('div');d.className='bmodal';d.innerHTML=`<div class="bbox" role="dialog" aria-modal="true" aria-labelledby="bh"><button class="bx" data-bclose aria-label="Close">×</button>
    <h2 id="bh">${o.title}: your link</h2>
    <div class="bgrid"><form id="bform" class="bform">
-    ${id==='countdown'?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" autocomplete="off" spellcheck="false"></label>`}
+    ${['countdown','scene','frame'].includes(id)?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></label>`}
     ${sel('b-style','Style',Object.entries(SVAL).map(([t,v])=>[v,t]),st)}
     ${sel('b-hol','Holiday theme',[['','None']].concat(Object.entries(HVAL).map(([t,v])=>[v,t])),ho)}
     ${sel('b-lang','Language',Object.entries(LVAL).map(([t,v])=>[v,t]),la)}
@@ -344,10 +418,12 @@ function builder(id){
     if(id==='top-gifters'&&v('b-count')!=='5')q.push('count='+v('b-count'));
     if(id==='alerts'){if(v('b-sound')==='1')q.push('sound=1');if((parseInt(v('b-min'))||1)>1)q.push('min='+parseInt(v('b-min')))}
     if(id==='chat'){if(v('b-events')==='1')q.push('events=1');if(v('b-fade')!=='30')q.push('fade='+v('b-fade'))}
+    if(id==='scene'){if(v('b-scene')!=='starting')q.push('scene='+v('b-scene'));if(v('b-handle'))q.push('handle='+encodeURIComponent(v('b-handle')));const mm=parseInt(v('b-min3'))||0;if(mm&&v('b-scene')!=='ending')q.push('minutes='+mm);if(v('b-stitle'))q.push('title='+encodeURIComponent(v('b-stitle')))}
+    if(id==='frame'){if(v('b-name'))q.push('name='+encodeURIComponent(v('b-name')));if(v('b-live')==='0')q.push('live=0')}
     if(id==='countdown'){if(v('b-to'))q.push('to='+v('b-to'));else q.push('minutes='+(parseInt(v('b-min2'))||5));if(v('b-title'))q.push('title='+encodeURIComponent(v('b-title')))}
     const url=location.origin+'/overlays/'+id+'/'+(q.length?'?'+q.join('&'):'');document.getElementById('b-url').value=url;
     const ul=document.getElementById('b-userl');if(ul)ul.firstChild.textContent=pfv==='twitch'?'Twitch channel':'TikTok username';
-    const need=id==='countdown'?'The countdown needs no account.':pfv==='twitch'?'Twitch works straight away and free: it reads your public chat, bits, subs and raids.':u?`TikTok links work during your free 7-day trial, then with the Overlays plan (R99 a month). <a href="#games" data-after="trial" data-bclose>Start the free trial</a> with the same username, or <a href="#ovprices" data-bclose data-goov>see prices</a>.`:'Type your username to make your link. Without one the link plays the demo.';const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
+    const need=['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away and free: it reads your public chat, bits, subs and raids.':u?`TikTok links work during your free 7-day trial, then with the Overlays plan (R99 a month). <a href="#games" data-after="trial" data-bclose>Start the free trial</a> with the same username, or <a href="#ovprices" data-bclose data-goov>see prices</a>.`:'Type your username to make your link. Without one the link plays the demo.';const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
     clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'},250)};
   d.addEventListener('input',upd);d.addEventListener('change',upd);upd();
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
@@ -402,22 +478,24 @@ function render(){
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
-  else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():home();
+  else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():h.startsWith('theme-')?themeView(...(m=>[m[1],m[2]])(h.match(/^theme-(.+?)(?:-(alerts|widgets|scenes))?$/))):home();
   $('#view').innerHTML=html;
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('theme-')&&a.getAttribute('href')==='#overlays')||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
   const p=acct.profile;
   $('#me').innerHTML=`<span>${esc(p.tag)}</span><div class="av" style="background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div>`;
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
   if(h==='games'&&window.hqTrialInit)hqTrialInit();
   if(h==='overlays'){refreshPicks();fitPrev()}
+  if(h.startsWith('theme-'))fitPrev();
   if(afterNav){const t=document.getElementById(afterNav);afterNav='';if(t){setTimeout(()=>t.scrollIntoView({block:'start'}),0);return true}}
 }
 function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
 
 document.addEventListener('click',e=>{
   const gv=e.target.closest('[data-goov]');if(gv){e.preventDefault();closeBuilder();document.getElementById('ovprices')?.scrollIntoView({behavior:'smooth',block:'start'});return}
-  const ob=e.target.closest('[data-ov]');if(ob){builder(ob.dataset.ov);return}
+  const tt=e.target.closest('[data-ttab]');if(tt){themeTab=tt.dataset.ttab;const id=location.hash.slice(7).replace(/-(alerts|widgets|scenes)$/,'');history.replaceState(null,'','#theme-'+id+(themeTab==='scenes'?'':'-'+themeTab));render();return}
+  const ob=e.target.closest('[data-ov]');if(ob){const th=location.hash.startsWith('#theme-')?T(location.hash.slice(7).replace(/-(alerts|widgets|scenes)$/,'')):null;builder(ob.dataset.ov,th?{style:th.style,holiday:th.holiday||'',scene:ob.dataset.scene}:{scene:ob.dataset.scene});return}
   if(e.target.closest('[data-bclose]')||e.target.classList.contains('bmodal')){closeBuilder();if(!e.target.closest('a'))return}
   if(e.target.closest('[data-bcopy]')){const u=document.getElementById('b-url');navigator.clipboard?.writeText(u.value).then(()=>toast('Link copied'),()=>{u.select();document.execCommand('copy');toast('Link copied')});return}
   const un=e.target.closest('[data-unpick]');if(un){const[g,v]=un.dataset.unpick.split('|');PICK[g]?.delete(v);refreshPicks();return}
@@ -428,12 +506,13 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rm]');if(r){delete acct.lib[r.dataset.rm];saveGame(r.dataset.rm);toast('Removed from library');render();return}
   const c=e.target.closest('[data-col]');if(c){acct.profile.color=c.dataset.col;document.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b===c))}
 });
-document.addEventListener('change',e=>{const i=e.target.closest('[data-f]');if(!i)return;PICK[i.dataset.f][i.checked?'add':'delete'](i.value);refreshPicks()});
+document.addEventListener('input',e=>{if(e.target.id==='t-un'||e.target.id==='t-pf'){THEMEUSER={pf:$('#t-pf').value,user:$('#t-un').value.trim().replace(/^@/,'').replace(/[^\w.]/g,'')}}});
+document.addEventListener('change',e=>{if(e.target.id==='t-pf')THEMEUSER.pf=e.target.value;const i=e.target.closest('[data-f]');if(!i)return;PICK[i.dataset.f][i.checked?'add':'delete'](i.value);refreshPicks()});
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();const t=$('#tag').value.trim().slice(0,20);if(!t){toast('Pick a gamer tag');return}acct.profile.tag=t;saveProfile();toast('Profile saved');render()});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contains('fg')||!d.open||innerWidth<=860)return;document.querySelectorAll('.fg[open]').forEach(x=>x!==d&&(x.open=false))},true);
 document.addEventListener('click',e=>{if(innerWidth>860&&!e.target.closest('.fg'))document.querySelectorAll('.fg[open]').forEach(x=>x.open=false)});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeBuilder()});
-const fitPrev=()=>document.querySelectorAll('.ovp').forEach(p=>p.style.setProperty('--s',p.clientWidth/640));
+const fitPrev=()=>document.querySelectorAll('.ovp').forEach(p=>p.style.setProperty('--s',p.clientWidth/(p.classList.contains('z')?360:640)));
 new ResizeObserver(fitPrev).observe(document.documentElement);
 addEventListener('hashchange',()=>closeBuilder());
 addEventListener('hashchange',()=>{if(!render())scrollTo(0,0)});
