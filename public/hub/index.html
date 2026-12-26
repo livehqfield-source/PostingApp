@@ -104,7 +104,7 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .chev{display:inline-block;flex:none;margin-left:auto;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #c9d1d6;transition:transform .15s}
 .coll[open]>summary>.chev{transform:rotate(180deg)}.fg[open]>summary>.chev{border-top-color:#5eead4;transform:rotate(180deg)}
 .cnt{font-size:12px;font-weight:700;color:#0b0a14;background:#5eead4;border-radius:99px;padding:1px 8px}.cnt:empty{display:none}
-.fgroups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:2px 0 6px}
+.fgroups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:2px 0 6px}
 .fg{position:relative}.fg>summary{font-size:17px;font-weight:700}
 .fopts{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:220px;background:#323c45;border:1px solid #45515b;border-radius:12px;padding:8px;box-shadow:0 18px 40px #0008}
 .fg:last-child .fopts{left:auto;right:0}
@@ -250,6 +250,7 @@ const OVERLAYS=[
  {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'}
 ];
 const FILTERS=[
+ ['Platform',['TikTok','Twitch','YouTube','Kick']],
  ['Style',['Minimal','Neon','Retro','Cartoon','Sporty','Dark','Light']],
  ['Game',['Football','Zombies','Snow','Racing','Quiz']],
  ['Holiday',['Christmas','New Year','Valentine\'s Day','Easter','Halloween','Heritage Day']],
@@ -258,13 +259,13 @@ const FILTERS=[
 ];
 const PICK={};FILTERS.forEach(([g])=>PICK[g]=new Set());
 const picked=()=>FILTERS.flatMap(([g])=>[...PICK[g]].map(v=>[g,v]));
-function waOverlay(){const l=picked();return 'https://wa.me/27674072899?text='+encodeURIComponent("Hi HQ Live, I'd like an overlay for my TikTok LIVE."+(l.length?' '+FILTERS.filter(([g])=>PICK[g].size).map(([g])=>g+': '+[...PICK[g]].join(', ')).join('. ')+'.':''))}
+function waOverlay(){const l=picked();return 'https://wa.me/27674072899?text='+encodeURIComponent("Hi HQ Live, I'd like an overlay for my "+(PICK.Platform.size?[...PICK.Platform].join(' and '):'TikTok')+" LIVE stream."+(l.some(([g])=>g!=='Platform')?' '+FILTERS.filter(([g])=>g!=='Platform'&&PICK[g].size).map(([g])=>g+': '+[...PICK[g]].join(', ')).join('. ')+'.':''))}
 function pickSummary(){const l=picked();return l.length?`<div class="chips">${l.map(([g,v])=>`<button type="button" class="chip" data-unpick="${esc(g)}|${esc(v)}" aria-label="Remove ${esc(v)}">${esc(v)} <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="clr" data-clear>Clear all</button></div>`:''}
 function refreshPicks(){
   FILTERS.forEach(([g])=>{const c=document.querySelector(`[data-count="${g}"]`);if(c)c.textContent=PICK[g].size?PICK[g].size:''});
   const t=document.querySelector('[data-count="all"]');if(t)t.textContent=picked().length?picked().length+' selected':'';
   const sm=$('#picks');if(sm)sm.innerHTML=pickSummary();
-  const r=$('#pickres');if(r)r.innerHTML=picked().length?`<b>No ready-made overlays match yet.</b> Send us your picks and we'll make this overlay for you.`:`Pick a style, game, holiday, language or type of overlay above, then send us your picks.`;
+  const r=$('#pickres');if(r)r.innerHTML=picked().length?`<b>No ready-made overlays match yet.</b> Send us your picks and we'll make this overlay for you.`:`Pick a platform, style, game, holiday, language or type of overlay above, then send us your picks.`;
   const w=$('#pickwa');if(w)w.href=waOverlay();
   document.querySelectorAll('[data-f]').forEach(i=>i.checked=PICK[i.dataset.f].has(i.value));
 }
@@ -272,7 +273,7 @@ function overlaysView(){
   return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
    <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
    <div id="picks"></div></details>
-  <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:18px"><div><span class="pill">TikTok LIVE overlays</span><h1>Overlays for your LIVE</h1><p class="lead">Overlays sit on top of your TikTok LIVE: like goals, top gifters, follower alerts and chat on screen, in your colours.</p><p class="lead" id="pickres"></p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask about an overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
+  <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:18px"><div><span class="pill">Stream overlays</span><h1>Overlays for your LIVE</h1><p class="lead">Overlays sit on top of your LIVE stream on TikTok, Twitch, YouTube or Kick: like goals, top gifters, follower alerts and chat on screen, in your colours.</p><p class="lead" id="pickres"></p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask about an overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
 }
 function gamesView(){
   return `<div class="ghero"><div><span class="pill">For TikTok LIVE streamers and agencies</span><h1>Your viewers play.<br><em>Your LIVE grows.</em></h1><p class="lead">Put a game on your TikTok LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p><div class="row"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button><a class="btn ghost" href="/tiktok/zombie-party/" target="_blank" rel="noopener">Watch a demo</a></div><div class="facts"><div><b>4</b><span>games ready to go LIVE</span></div><div><b>0</b><span>downloads or apps</span></div><div><b>7 days</b><span>free, no card</span></div></div></div>
