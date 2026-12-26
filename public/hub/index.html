@@ -96,6 +96,24 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .ftr{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}.ftr a{color:var(--mute);text-decoration:none}.ftr a:hover{color:var(--ink)}.ftr .lk{display:flex;gap:16px;flex-wrap:wrap}
 @media(max-width:860px){.ghero{grid-template-columns:minmax(0,1fr)}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.phones{height:300px}.facts{gap:14px;flex-wrap:nowrap}.facts>div{flex:1}.facts b{font-size:30px}.facts span{font-size:13px;display:block;line-height:1.3}}
+.coll{background:#2a333b;border-radius:14px;padding:6px 8px;color:#e8edf0}
+.coll>summary,.fg>summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer;min-height:48px;padding:0 12px;border-radius:10px;font-weight:600}
+.coll>summary::-webkit-details-marker,.fg>summary::-webkit-details-marker{display:none}
+.coll>summary{font-size:18px;font-weight:500}.coll>summary svg{fill:#9aa6ae;flex:none}
+.coll summary:hover{background:#ffffff0d}
+.chev{display:inline-block;flex:none;margin-left:auto;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #c9d1d6;transition:transform .15s}
+.coll[open]>summary>.chev{transform:rotate(180deg)}.fg[open]>summary>.chev{border-top-color:#5eead4;transform:rotate(180deg)}
+.cnt{font-size:12px;font-weight:700;color:#0b0a14;background:#5eead4;border-radius:99px;padding:1px 8px}.cnt:empty{display:none}
+.fgroups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:2px 0 6px}
+.fg{position:relative}.fg>summary{font-size:17px;font-weight:700}
+.fopts{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:220px;background:#323c45;border:1px solid #45515b;border-radius:12px;padding:8px;box-shadow:0 18px 40px #0008}
+.fg:last-child .fopts{left:auto;right:0}
+.fo{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:8px;font-weight:500;margin:0;cursor:pointer}.fo:hover{background:#ffffff10}
+.fo input{width:18px;height:18px;accent-color:#5eead4}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px 10px}
+.chip{display:inline-flex;gap:6px;align-items:center;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid #5eead466;background:#5eead41a;color:#e8edf0;font-weight:600;font-size:14px}
+.clr{background:none;border:0;color:#9aa6ae;text-decoration:underline;font-size:14px;min-height:34px}
+@media(max-width:860px){.fgroups{grid-template-columns:minmax(0,1fr)}.fg:last-child .fopts{right:auto}.fopts{position:static;box-shadow:none;border:0;background:transparent;padding:0 0 6px 10px;min-width:0}}
 .row5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .mcard{background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:inherit}
 .mcard .art{aspect-ratio:4/3;position:relative;background:var(--pitch)}.mcard .art svg{position:absolute;inset:0;width:100%;height:100%}
@@ -231,8 +249,30 @@ const OVERLAYS=[
  {id:'snow-day',title:'Snow Day Stadium',blurb:'The whole LIVE clears a snowed-in pitch before kick-off. Likes grab shovels, gifts bring snowblowers and plows.'},
  {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'}
 ];
+const FILTERS=[
+ ['Style',['Minimal','Neon','Retro','Cartoon','Sporty','Dark','Light']],
+ ['Game',['Football','Zombies','Snow','Racing','Quiz']],
+ ['Holiday',['Christmas','New Year','Valentine\'s Day','Easter','Halloween','Heritage Day']],
+ ['Language',['English','Afrikaans','isiZulu','Portuguese','Spanish']],
+ ['Category',['Like goal','Top gifter','Follower alert','Gift alert','Chat on screen','Countdown','Leaderboard']]
+];
+const PICK={};FILTERS.forEach(([g])=>PICK[g]=new Set());
+const picked=()=>FILTERS.flatMap(([g])=>[...PICK[g]].map(v=>[g,v]));
+function waOverlay(){const l=picked();return 'https://wa.me/27674072899?text='+encodeURIComponent("Hi HQ Live, I'd like an overlay for my TikTok LIVE."+(l.length?' '+FILTERS.filter(([g])=>PICK[g].size).map(([g])=>g+': '+[...PICK[g]].join(', ')).join('. ')+'.':''))}
+function pickSummary(){const l=picked();return l.length?`<div class="chips">${l.map(([g,v])=>`<button type="button" class="chip" data-unpick="${esc(g)}|${esc(v)}" aria-label="Remove ${esc(v)}">${esc(v)} <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="clr" data-clear>Clear all</button></div>`:''}
+function refreshPicks(){
+  FILTERS.forEach(([g])=>{const c=document.querySelector(`[data-count="${g}"]`);if(c)c.textContent=PICK[g].size?PICK[g].size:''});
+  const t=document.querySelector('[data-count="all"]');if(t)t.textContent=picked().length?picked().length+' selected':'';
+  const sm=$('#picks');if(sm)sm.innerHTML=pickSummary();
+  const r=$('#pickres');if(r)r.innerHTML=picked().length?`<b>No ready-made overlays match yet.</b> Send us your picks and we'll make this overlay for you.`:`Pick a style, game, holiday, language or type of overlay above, then send us your picks.`;
+  const w=$('#pickwa');if(w)w.href=waOverlay();
+  document.querySelectorAll('[data-f]').forEach(i=>i.checked=PICK[i.dataset.f].has(i.value));
+}
 function overlaysView(){
-  return `<div class="ghero" style="grid-template-columns:minmax(0,1fr)"><div><span class="pill">TikTok LIVE overlays</span><h1>Overlays for your LIVE</h1><p class="lead">Overlays sit on top of your TikTok LIVE: like goals, top gifters, follower alerts and chat on screen, in your colours.</p><p class="lead">Want one for your LIVE? Tell us what you need and we'll set it up for you.</p><div class="row"><a class="btn" href="https://wa.me/27674072899?text=Hi%20HQ%20Live%2C%20I'd%20like%20an%20overlay%20for%20my%20TikTok%20LIVE." target="_blank" rel="noopener">Ask about an overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
+  return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
+   <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
+   <div id="picks"></div></details>
+  <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:18px"><div><span class="pill">TikTok LIVE overlays</span><h1>Overlays for your LIVE</h1><p class="lead">Overlays sit on top of your TikTok LIVE: like goals, top gifters, follower alerts and chat on screen, in your colours.</p><p class="lead" id="pickres"></p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask about an overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
 }
 function gamesView(){
   return `<div class="ghero"><div><span class="pill">For TikTok LIVE streamers and agencies</span><h1>Your viewers play.<br><em>Your LIVE grows.</em></h1><p class="lead">Put a game on your TikTok LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p><div class="row"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button><a class="btn ghost" href="/tiktok/zombie-party/" target="_blank" rel="noopener">Watch a demo</a></div><div class="facts"><div><b>4</b><span>games ready to go LIVE</span></div><div><b>0</b><span>downloads or apps</span></div><div><b>7 days</b><span>free, no card</span></div></div></div>
@@ -278,18 +318,24 @@ function render(){
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
   if(h==='games'&&window.hqTrialInit)hqTrialInit();
+  if(h==='overlays')refreshPicks();
   if(afterNav){const t=document.getElementById(afterNav);afterNav='';if(t){setTimeout(()=>t.scrollIntoView({block:'start'}),0);return true}}
 }
 function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added:Date.now()};saveGame(id);toast(G(id).title+' added to your library')}}
 
 document.addEventListener('click',e=>{
+  const un=e.target.closest('[data-unpick]');if(un){const[g,v]=un.dataset.unpick.split('|');PICK[g]?.delete(v);refreshPicks();return}
+  if(e.target.closest('[data-clear]')){FILTERS.forEach(([g])=>PICK[g].clear());refreshPicks();return}
   const af=e.target.closest('[data-after]');if(af)afterNav=af.dataset.after;
   const go=e.target.closest('[data-go]');if(go){document.getElementById(go.dataset.go)?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const a=e.target.closest('[data-add]');if(a){addGame(a.dataset.add);render();return}
   const r=e.target.closest('[data-rm]');if(r){delete acct.lib[r.dataset.rm];saveGame(r.dataset.rm);toast('Removed from library');render();return}
   const c=e.target.closest('[data-col]');if(c){acct.profile.color=c.dataset.col;document.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b===c))}
 });
+document.addEventListener('change',e=>{const i=e.target.closest('[data-f]');if(!i)return;PICK[i.dataset.f][i.checked?'add':'delete'](i.value);refreshPicks()});
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();const t=$('#tag').value.trim().slice(0,20);if(!t){toast('Pick a gamer tag');return}acct.profile.tag=t;saveProfile();toast('Profile saved');render()});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contains('fg')||!d.open||innerWidth<=860)return;document.querySelectorAll('.fg[open]').forEach(x=>x!==d&&(x.open=false))},true);
+document.addEventListener('click',e=>{if(innerWidth>860&&!e.target.closest('.fg'))document.querySelectorAll('.fg[open]').forEach(x=>x.open=false)});
 addEventListener('hashchange',()=>{if(!render())scrollTo(0,0)});
 
 /* ---- game engine ---- */
