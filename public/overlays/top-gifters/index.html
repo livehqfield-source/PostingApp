@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top gifters · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+.box{position:fixed;right:1.091rem;top:1.091rem;width:min(90vw,19.091rem);padding:0.727rem 0.818rem}
+h1{font-size:1.1em;margin-bottom:0.455rem;display:flex;justify-content:space-between;align-items:center}
+ol{list-style:none;padding:0;display:grid;gap:0.364rem}
+li{display:flex;align-items:center;gap:0.455rem;padding:0.364rem 0.455rem;border-radius:0.545rem;background:color-mix(in srgb,var(--fg) 7%,transparent);transition:transform .3s}
+li.bump{animation:bump .5s}@keyframes bump{40%{transform:scale(1.05)}}
+.rk{width:1.5em;text-align:center;font-weight:800;color:var(--mute)}li:nth-child(1) .rk{color:#ffd23f}li:nth-child(2) .rk{color:#d9d9d9}li:nth-child(3) .rk{color:#e0a06a}
+.nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pts{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:800}.pts small{color:var(--mute);font-weight:600;font-size:.7em;margin-left:0.182rem}
+.empty{color:var(--mute);font-size:.8em;padding:0.273rem 0.091rem}</style></head>
+<body>
+<div class="box panel" id="b"><h1 class="head"><span id="ttl"></span></h1><ol id="l"></ol></div>
+<script>
+{
+const {Q,t,esc,fmt,num,str,start,avatar,glyph}=HQ;
+const N=Math.min(num('count',5),10),unit=Q.get('twitch')?'bits':'coins',board=new Map();let last='';
+const $=id=>document.getElementById(id);$('b').dataset.glyph=glyph;$('ttl').textContent=str('title',t('top'));
+const draw=()=>{const rows=[...board.values()].sort((a,b)=>b.v-a.v).slice(0,N);
+ $('l').innerHTML=rows.length?rows.map((r,i)=>`<li class="${r.id===last?'bump':''}"><span class="rk">${i+1}</span>${avatar(r.u)}<span class="nm">${esc(r.u.name)}</span><span class="pts">${fmt(r.v)}<small>${unit}</small></span></li>`).join(''):`<div class="empty">${esc(t('empty'))}</div>`;last=''};
+draw();start(e=>{if(e.type!=='gift'||!e.diamonds)return;const r=board.get(e.user.id)||{id:e.user.id,u:e.user,v:0};r.v+=e.diamonds;r.u=e.user;board.set(r.id,r);last=r.id;draw()});
+}
+</script>
+</body></html>

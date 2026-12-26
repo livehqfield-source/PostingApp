@@ -58,7 +58,8 @@
       user = String(user).trim().replace(/^@/, '').toLowerCase();
       // LIVE stats for HQ's Creators page: running totals for this session, sent about once a minute while live.
       const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-      const game = (location.pathname.match(/\/tiktok\/([a-z0-9-]+)/) || [])[1] || 'game';
+      const ov = (location.pathname.match(/\/overlays\/([a-z0-9-]+)/) || [])[1];
+      const game = ov ? 'overlay-' + ov : (location.pathname.match(/\/tiktok\/([a-z0-9-]+)/) || [])[1] || 'game';
       const tot = { viewers: 0, likes: 0, comments: 0, gifts: 0, diamonds: 0, follows: 0, shares: 0 }, seen = new Set();
       const inner = onEvent;
       onEvent = ev => {

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat on screen · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+.box{position:fixed;left:1.091rem;bottom:1.091rem;width:min(90vw,23.636rem);padding:0.545rem;display:flex;flex-direction:column;gap:0.364rem;max-height:calc(100vh - 2.182rem);overflow:hidden;justify-content:flex-end}
+:root[data-style=minimal] .box{background:none;border:0;box-shadow:none}
+.m{display:flex;gap:0.455rem;align-items:flex-start;padding:0.364rem 0.455rem;border-radius:0.545rem;background:color-mix(in srgb,var(--fg) 6%,transparent);animation:in .3s ease-out}
+:root[data-style=minimal] .m{background:rgba(0,0,0,.45)}
+.m .av{width:1.6em;height:1.6em;font-size:.8em;margin-top:0.091rem}
+.m b{color:var(--acc);margin-right:0.273rem}.m span{overflow-wrap:anywhere}.m.ev{color:var(--mute);font-size:.85em}
+.m.out{transition:opacity .6s;opacity:0}
+@keyframes in{from{opacity:0;transform:translateY(0.545rem)}}</style></head>
+<body>
+<div class="box panel" id="b"></div>
+<script>
+{
+const {Q,t,esc,num,start,avatar,glyph}=HQ;
+const max=Math.min(num('max',7),20),fade=Q.get('fade')==='0'?0:num('fade',30),events=Q.get('events')==='1';
+const b=document.getElementById('b');b.dataset.glyph=glyph;
+const color=u=>/^#[0-9a-f]{6}$/i.test(u.color||'')?` style="color:${u.color}"`:'';
+const add=(html,cls='')=>{const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;b.append(d);while(b.children.length>max)b.firstElementChild.remove();if(fade)setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),700)},fade*1000)};
+start(e=>{if(e.type==='comment'&&e.text)add(`${avatar(e.user)}<div><b${color(e.user)}>${esc(e.user.name)}</b><span>${esc(e.text)}</span></div>`);
+ else if(events&&['follow','gift','share','sub'].includes(e.type))add(`${avatar(e.user)}<div><b>${esc(e.user.name)}</b><span>${e.type==='gift'?esc(t('sent')+' '+e.gift):e.type==='follow'?esc(t('followed')):e.type==='sub'?esc(t('subbed')):esc(t('shared'))}</span></div>`,'ev')});
+}
+</script>
+</body></html>

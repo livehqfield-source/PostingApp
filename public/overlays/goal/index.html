@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goal bar · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+.goal{position:fixed;left:50%;top:1.091rem;transform:translateX(-50%);width:min(92vw,40.909rem);padding:0.727rem 0.909rem 0.818rem}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:0.545rem;margin-bottom:0.455rem}
+.lbl{font-size:1.05em}.num{font-variant-numeric:tabular-nums;color:var(--mute)}.num b{color:var(--fg)}
+.bar{height:1.182rem;border-radius:4.5rem;background:color-mix(in srgb,var(--fg) 14%,transparent);overflow:hidden;position:relative}
+.fill{height:100%;width:0;border-radius:4.5rem;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .5s cubic-bezier(.2,.8,.2,1);box-shadow:var(--glow)}
+.pct{position:absolute;inset:0;display:grid;place-items:center;font-size:.72em;font-weight:800;color:#fff;text-shadow:0 0.045rem 0.136rem #000a}
+.win{position:absolute;inset:0;display:grid;place-items:center;border-radius:var(--rad);background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff;font-size:1.3em;opacity:0;transform:scale(.9);transition:.3s}
+.goal.done .win{opacity:1;transform:none}</style></head>
+<body>
+<div class="goal panel" id="g"><div class="top"><span class="lbl head" id="lbl"></span><span class="num"><b id="n">0</b> / <span id="of">0</span></span></div><div class="bar"><div class="fill" id="f"></div><div class="pct" id="p">0%</div></div><div class="win head" id="win"></div></div>
+<script>
+{
+const {Q,t,fmt,num,str,start,glyph}=HQ;
+const metric=['likes','follows','shares','comments','diamonds','subs'].includes(Q.get('metric'))?Q.get('metric'):'likes';
+const DEF={likes:10000,follows:50,shares:25,comments:200,diamonds:1000,subs:10};
+let goal=num('goal',DEF[metric]);const step=num('step',goal);let n=0,celebrating=0;
+const $=id=>document.getElementById(id);$('g').dataset.glyph=glyph;
+$('lbl').textContent=str('label',t(metric));$('win').textContent=str('done',t('reached'));
+const draw=()=>{const p=Math.min(n/goal,1);$('n').textContent=fmt(n);$('of').textContent=fmt(goal);$('f').style.width=(p*100)+'%';$('p').textContent=Math.floor(p*100)+'%'};
+const add=v=>{n+=v;if(n>=goal&&!celebrating){celebrating=1;draw();$('g').classList.add('done');setTimeout(()=>{$('g').classList.remove('done');if(Q.get('repeat')!=='0')while(goal<=n)goal+=step;celebrating=0;draw()},4000)}if(!celebrating)draw()};
+const MAP={like:e=>metric==='likes'&&e.count,follow:()=>metric==='follows'&&1,share:()=>metric==='shares'&&1,comment:()=>metric==='comments'&&1,gift:e=>metric==='diamonds'&&e.diamonds,sub:e=>metric==='subs'&&(e.count||1)};
+draw();start(e=>{const v=MAP[e.type]?.(e);if(v)add(v)});
+}
+</script>
+</body></html>

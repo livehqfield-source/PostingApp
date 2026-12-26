@@ -1020,7 +1020,7 @@ app.get("/api/tiktok/token", async (c) => {
     const s = await get<{ expires_at: string; games: string | null }>("SELECT expires_at, games FROM tiktok_streamers WHERE username=?", user);
     if (s && s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
     const game = c.req.query("game") ?? "";
-    if (s && s.games && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
+    if (s && s.games && !game.startsWith("overlay-") && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
     if (s) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
   }
   if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
