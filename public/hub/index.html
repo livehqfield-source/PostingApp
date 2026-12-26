@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Sports Game hub</title>
-<meta name="claude:search" content="A web game hub for football games: sign in, build a game library, and play arcade games like a penalty shootout and keepy uppy in the browser. Each player has a profile with a gamer tag, and their best scores and play counts are saved. Looks like a floodlit night stadium, similar to a small Steam-style launcher or arcade portal.">
+<meta name="claude:search" content="A web game hub for football games: sign in, build a game library, and play arcade games like a penalty shootout and keepy uppy in the browser, and browse TikTok LIVE game overlays for streamers. Each player has a profile with a gamer tag, and their best scores and play counts are saved. Looks like a floodlit night stadium, similar to a small Steam-style launcher or arcade portal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Inter:wght@400;600;700&display=swap">
 <style>
@@ -78,6 +78,13 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 .side .big{grid-template-columns:1fr 1fr}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
+.ovl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-top:20px}
+.ovl .card img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#08140e}
+@media(max-width:600px){.ovl .card img{aspect-ratio:4/5;object-position:top}}
+.steps3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.steps3 div{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.steps3 b{font-family:"Big Shoulders Display",Impact,sans-serif;font-size:36px;color:var(--gold);line-height:1}
+.steps3 p{margin:6px 0 0;color:var(--mute);font-size:15px}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-size:14px}
 @media(max-width:760px){.prof,.play{grid-template-columns:minmax(0,1fr)}.me span{display:none}}
 @media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 10px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
@@ -87,7 +94,7 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-si
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="#home"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#f4f7f2"/><path d="M15 8l5 3.6-1.9 5.9h-6.2L10 11.6z" fill="#0b1a13"/><path d="M15 2v6M20 11.6l7-2M18.1 17.5l4 6M11.9 17.5l-4 6M10 11.6l-7-2" stroke="#0b1a13" stroke-width="1.6"/></svg><b>The Sports Game</b></a>
-  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#profile">Profile</a></nav>
+  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#overlays">Overlays</a><a href="#profile">Profile</a></nav>
   <a class="me" href="#profile" id="me"></a>
 </div></header>
 <main class="wrap" id="view"></main>
@@ -170,13 +177,26 @@ function playView(g){
   <aside class="side"><div class="big"><div><b id="sc">0</b>${g.unit}</div><div><b id="bs">${r.best||0}</b>best</div></div><p class="note" style="margin-top:14px">${g.how}</p>${acct.lib[g.id]?'':`<p class="note">Playing adds this game to your library.</p>`}</aside></div>`;
 }
 
+const OVERLAYS=[
+ {id:'zombie-party',title:'Zombie Block Party',blurb:'Likes send zombies with the viewer\'s name. Gifts buy weapons, medkits and airstrikes to hold the barricade.'},
+ {id:'goal-rush',title:'Goal Rush',blurb:'Viewers comment 1 to 4 to join a team. Likes push the ball and gifts fire power shots. First to 3 goals wins.'},
+ {id:'snow-day',title:'Snow Day Stadium',blurb:'The whole LIVE clears a snowed-in pitch before kick-off. Likes grab shovels, gifts bring snowblowers and plows.'},
+ {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'}
+];
+function overlays(){
+  return `<h1>TikTok LIVE overlays</h1><p class="note" style="max-width:640px">Put a game on your TikTok LIVE. Every like, comment, follow, share and gift does something on screen, with the viewer's name on it. Each preview plays by itself with a bot crowd.</p>
+  <div class="ovl">${OVERLAYS.map(o=>`<article class="card"><img src="/img/games/${o.id}.webp" width="540" height="960" alt="${o.title} running on a TikTok LIVE" loading="lazy"><div class="body"><span class="tag">LIVE overlay · 1080 × 1920</span><h3>${o.title}</h3><p>${o.blurb}</p><div class="row"><a class="btn" href="/tiktok/${o.id}/" target="_blank" rel="noopener">Watch it play</a></div></div></article>`).join('')}</div>
+  <section><h2>Add one to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your link</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every game.</p></div><div><b>2</b><h3>Add it as a source</h3><p>In TikTok LIVE Studio or OBS, add the link as a browser source at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to your viewers.</p></div></div>
+  <div class="row" style="margin-top:20px"><a class="btn" href="/tiktok-games#trial">Start your free trial</a><a class="btn ghost" href="/tiktok-games#pricing">See prices</a></div></section>`;
+}
+
 let game=null;
 function render(){
   const h=location.hash.slice(1)||'home';
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
-  else html=h==='library'?library():h==='profile'?profile():home();
+  else html=h==='library'?library():h==='profile'?profile():h==='overlays'?overlays():home();
   $('#view').innerHTML=html;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
   const p=acct.profile;
