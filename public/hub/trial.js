@@ -35,7 +35,8 @@ window.hqTrialInit = () => {
   const showLinks = (u, expires) => {
     user = u; f.hidden = true; out.hidden = false;
     const url = (id) => location.origin + '/tiktok/' + id + '/?tiktok=' + encodeURIComponent(u);
-    const li = (id) => '<li><b>' + e(nameOf(id)) + '</b><br><a href="' + url(id) + '" target="_blank" rel="noopener">' + url(id) + '</a></li>';
+    const li = (id) => '<li><b>' + e(nameOf(id)) + '</b><br><a href="' + url(id) + '" target="_blank" rel="noopener">' + url(id) + '</a>' +
+      (id === 'last-stand' ? '<br><small>Team battle (red vs blue):</small> <a href="' + url(id) + '&mode=teams" target="_blank" rel="noopener">' + url(id) + '&mode=teams</a>' : '') + '</li>';
     const list = allowed || games.map((g) => g[0]);
     out.innerHTML = '<h3>You\'re in, @' + e(u) + '! ' + (list.length === 1 ? e(nameOf(list[0])) + ' works' : 'Your games work') + ' until ' + day(expires) + '.</h3>' +
       '<p>' + (list.length === 1 ? 'Your link:' : 'Your links:') + '</p><ul>' + list.map(li).join('') + '</ul>' + steps +
