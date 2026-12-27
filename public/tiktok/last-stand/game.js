@@ -43,16 +43,18 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- state ----------------
-const S = { phase: 'join', t: CFG.joinSecs, fightT: 0, zone: AR.r, round: 1, connected: false, mode: 'live', note: '', username: '', viewers: 0, lastWinner: null, totalLikes: 0 };
+const S = { shake: 0, phase: 'join', t: CFG.joinSecs, fightT: 0, zone: AR.r, round: 1, connected: false, mode: 'live', note: '', username: '', viewers: 0, lastWinner: null, totalLikes: 0 };
 const players = new Map();     // every viewer we've seen: wins, kills, etc.
 let fighters = [];             // fighters in this round
 const feed = [], parts = [], floats = [], banners = [];
+let loot = [], lootT = 8;   // health packs and weapon crates that drop into the arena
 const COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#8b5cf6', '#d946ef', '#ec4899', '#84cc16', '#f43f5e'];
 
 function player(u) {
   const id = String(u.id || u.uniqueId || u.name || '?');
   let p = players.get(id);
-  if (!p) { p = { id, name: String(u.name || u.nickname || u.uniqueId || 'viewer').slice(0, 16), wins: 0, kills: 0, col: COLORS[players.size % COLORS.length], f: null }; players.set(id, p); }
+  if (!p) { p = { id, name: String(u.name || u.nickname || u.uniqueId || 'viewer').slice(0, 16), wins: 0, kills: 0, col: COLORS[players.size % COLORS.length], f: null, img: null }; players.set(id, p); }
+  if (u.avatar && !p.img && /^https:/.test(u.avatar)) { const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; im.onload = () => { p.img = im; }; im.src = u.avatar; p.img = false; }
   return p;
 }
 function spawn(p) {
@@ -88,7 +90,7 @@ function endRound(w) {
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .05), i * 120));
 }
 function newRound() {
-  S.round++; S.phase = 'join'; S.t = CFG.joinSecs; S.zone = AR.r;
+  S.round++; S.phase = 'join'; S.t = CFG.joinSecs; S.zone = AR.r; loot = []; lootT = 8;
   const back = fighters.map(f => f.p); fighters = [];
   back.forEach(p => { p.f = null; spawn(p); });     // last round's fighters are back in automatically
   banner('ROUND ' + S.round, 'comment to join the arena', '#38bdf8');
@@ -144,6 +146,8 @@ function step(dt) {
   else {
     S.fightT += dt;
     if (S.fightT > CFG.shrinkAfter) S.zone = Math.max(70, S.zone - dt * 9);
+    lootT -= dt;
+    if (lootT <= 0 && loot.length < 4) { lootT = rnd(6, 10); const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * Math.min(S.zone - 40, AR.r - 70); loot.push({ x: AR.x + Math.cos(a) * d, y: AR.y + Math.sin(a) * d, kind: Math.random() < .55 ? 'hp' : 'crate', z: 420, t: 0 }); beep(500, .15, 'triangle', .03); }
     const alive = fighters.filter(f => f.alive);
     if (alive.length <= 1) endRound(alive[0]);
   }
@@ -157,6 +161,9 @@ function step(dt) {
     if (S.phase === 'fight') {
       let best = null, bd = 1e9;
       for (const o of alive) if (o !== f) { const d = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (d < bd) { bd = d; best = o; } }
+      const want = loot.filter(l => l.z <= 0 && (l.kind === 'crate' ? f.tier < MAXT : f.hp < f.max * .55));
+      let lt = null, ld = 1e9; for (const l of want) { const d = (l.x - f.x) ** 2 + (l.y - f.y) ** 2; if (d < ld) { ld = d; lt = l; } }
+      if (lt && (!best || ld < bd * .8)) { tx = lt.x; ty = lt.y; f.face = Math.atan2(ty - f.y, tx - f.x); best = null; }
       if (best) {
         tx = best.x; ty = best.y; const d = Math.sqrt(bd); f.face = Math.atan2(best.y - f.y, best.x - f.x);
         const reach = T.reach + (f.mega > 0 ? 12 : 0) + 20;
@@ -177,12 +184,21 @@ function step(dt) {
     if (d > lim) { f.x = AR.x + dx / d * lim; f.y = AR.y + dy / d * lim; }
     if (S.phase === 'fight' && d > S.zone) damage(f, 14 * dt, null, true);   // outside the safe zone hurts
   }
+  for (let i = loot.length - 1; i >= 0; i--) {
+    const l = loot[i]; l.t += dt; if (l.z > 0) { l.z = Math.max(0, l.z - dt * 700); if (l.z === 0) burst(l.x, l.y, '#e5d3b3', 10); continue; }
+    const g = alive.find(f => (f.x - l.x) ** 2 + (f.y - l.y) ** 2 < 36 * 36);
+    if (g) { loot.splice(i, 1); burst(l.x, l.y, l.kind === 'hp' ? '#4ade80' : '#facc15', 16);
+      if (l.kind === 'hp') { const h = Math.min(g.max - g.hp, 45); g.hp += h; float(g.x, g.y - 64, '+' + Math.round(h) + ' HP', '#4ade80'); beep(700, .12, 'sine', .05); }
+      else { g.tier = Math.min(MAXT, g.tier + 1); float(g.x, g.y - 64, TIERS[g.tier].name.toUpperCase(), TIERS[g.tier].col); addFeed(`${g.p.name} found a ${TIERS[g.tier].name}`, TIERS[g.tier].col); beep(880, .12, 'triangle', .05); } }
+    else if (S.phase === 'fight' && Math.hypot(l.x - AR.x, l.y - AR.y) > S.zone) loot.splice(i, 1);
+  }
+  S.shake = Math.max(0, S.shake - dt * 30);
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .9; q.vy *= .9; if (q.t <= 0) parts.splice(i, 1); }
   for (let i = floats.length - 1; i >= 0; i--) { floats[i].t -= dt; floats[i].y -= 50 * dt; if (floats[i].t <= 0) floats.splice(i, 1); }
   for (let i = banners.length - 1; i >= 0; i--) { banners[i].t -= dt; if (banners[i].t <= 0) banners.splice(i, 1); }
   for (let i = feed.length - 1; i >= 0; i--) { feed[i].t -= dt; if (feed[i].t <= 0) feed.splice(i, 1); }
 }
-const rad = f => (f.mega > 0 ? 30 : 22);
+const rad = f => (f.mega > 0 ? 42 : 31);
 function attack(f, o) {
   const T = TIERS[f.tier]; f.cool = T.cd; f.swing = 1;
   const dmg = T.dmg * (f.mega > 0 ? 1.4 : 1) * rnd(.85, 1.15);
@@ -193,10 +209,10 @@ function attack(f, o) {
 function damage(o, dmg, by, zone) {
   if (!o.alive || o.spawnT > 0) return;
   if (o.shield > 0 && !zone) { if (Math.random() < .5) float(o.x, o.y - 50, 'BLOCK', '#a78bfa'); return; }
-  o.hp -= dmg; o.hit = 1;
+  o.hp -= dmg; o.hit = 1; if (dmg >= 14) S.shake = Math.max(S.shake, 6);
   if (!zone && dmg >= 6) burst(o.x, o.y, '#fff', 3);
   if (o.hp <= 0) {
-    o.alive = false; o.hp = 0; burst(o.x, o.y, o.p.col, 26);
+    o.alive = false; o.hp = 0; burst(o.x, o.y, o.p.col, 26); S.shake = Math.max(S.shake, 9); floats.push({ x: o.x, y: o.y - 30, text: '💀', col: '#fff', t: 1.2 });
     if (by) { by.kills++; by.p.kills++; addFeed(`${by.p.name} ⚔ ${o.p.name}`, by.p.col); if (by.kills === 3 || by.kills === 5 || by.kills === 10) banner(`${by.kills} KO STREAK`, by.p.name, '#f97316'); }
     else addFeed(`${o.p.name} fell to the zone`, '#ef4444');
     beep(90, .25, 'sawtooth', .05);
@@ -235,36 +251,72 @@ function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
 function text(t, x, y, size, col, align = 'center', weight = 900) { cx.font = `${weight} ${size}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; cx.textAlign = align; cx.fillStyle = col; cx.fillText(t, x, y); }
 
 function drawFighter(f, time) {
-  const r = rad(f), T = TIERS[f.tier];
+  const r = rad(f), T = TIERS[f.tier], sc = r / 22;
+  const moving = Math.hypot(f.vx, f.vy) > 25, step = moving ? Math.sin(time * 14 + f.wob) : 0;
   cx.save(); cx.translate(f.x, f.y);
   if (f.spawnT > 0) cx.globalAlpha = 1 - f.spawnT;
-  cx.fillStyle = '#0006'; cx.beginPath(); cx.ellipse(3, r * .8, r * 1.05, r * .45, 0, 0, TAU); cx.fill();
-  if (f.mega > 0) { cx.fillStyle = '#22d3ee33'; cx.beginPath(); cx.arc(0, 0, r + 14 + Math.sin(time * 8) * 3, 0, TAU); cx.fill(); }
-  // weapon: swings in an arc when attacking
-  const sw = f.swing > 0 ? Math.sin((1 - f.swing) * Math.PI) * 1.6 - .8 : -.5;
-  cx.save(); cx.rotate(f.face + sw);
-  cx.strokeStyle = T.col; cx.lineCap = 'round'; cx.lineWidth = f.tier >= 4 ? 10 : 7;
-  if (f.tier === MAXT) { cx.shadowColor = T.col; cx.shadowBlur = 16; }
-  cx.beginPath(); cx.moveTo(r - 4, 0); cx.lineTo(r + T.len, 0); cx.stroke();
-  if (f.tier === 3) { cx.fillStyle = T.col; cx.beginPath(); cx.moveTo(r + T.len - 14, -2); cx.quadraticCurveTo(r + T.len + 4, -18, r + T.len + 4, 0); cx.quadraticCurveTo(r + T.len + 4, 14, r + T.len - 14, 2); cx.fill(); }
-  if (f.tier === 4) { cx.fillStyle = T.col; cx.fillRect(r + T.len - 8, -12, 16, 24); }
+  cx.fillStyle = '#0007'; cx.beginPath(); cx.ellipse(0, 20 * sc, 22 * sc, 9 * sc, 0, 0, TAU); cx.fill();
+  if (f.mega > 0) { cx.fillStyle = '#22d3ee2e'; cx.beginPath(); cx.arc(0, 0, r + 18 + Math.sin(time * 8) * 4, 0, TAU); cx.fill(); }
+  const dir = Math.cos(f.face) >= 0 ? 1 : -1;   // which side the fighter faces
+  cx.scale(sc, sc);
+  // legs
+  cx.strokeStyle = '#1e1b2e'; cx.lineWidth = 7; cx.lineCap = 'round';
+  cx.beginPath(); cx.moveTo(-6, 8); cx.lineTo(-7 - step * 5, 19); cx.moveTo(6, 8); cx.lineTo(7 + step * 5, 19); cx.stroke();
+  // body (tunic in the player's colour, a belt and a shoulder plate)
+  const hitc = f.hit > .7;
+  cx.fillStyle = hitc ? '#fff' : f.p.col; cx.beginPath(); cx.roundRect(-12, -10, 24, 22, 8); cx.fill();
+  cx.fillStyle = hitc ? '#fff' : shade(f.p.col); cx.fillRect(-12, 3, 24, 4);
+  cx.fillStyle = '#cbd5e1'; cx.beginPath(); cx.ellipse(-11 * dir, -7, 6, 4, 0, 0, TAU); cx.fill();
+  // back arm
+  cx.strokeStyle = shade(f.p.col); cx.lineWidth = 6; cx.beginPath(); cx.moveTo(-9 * dir, -5); cx.lineTo(-14 * dir, 4 + step * 2); cx.stroke();
+  // weapon arm: swings toward the target when attacking
+  const sw = f.swing > 0 ? Math.sin((1 - f.swing) * Math.PI) * 1.9 - 1 : -.6;
+  cx.save(); cx.translate(9 * dir, -4); cx.rotate(f.face + sw * dir);
+  cx.strokeStyle = f.p.col; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(10, 0); cx.stroke();
+  cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(11, 0, 3.5, 0, TAU); cx.fill();
+  cx.translate(11, 0);
+  if (f.tier === 0) { cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(2, 0, 5, 0, TAU); cx.fill(); }
+  else {
+    if (f.tier === MAXT) { cx.shadowColor = T.col; cx.shadowBlur = 18; }
+    cx.strokeStyle = '#4b3621'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(5, 0); cx.stroke();   // handle
+    cx.fillStyle = T.col; cx.strokeStyle = T.col;
+    if (f.tier === 1) { cx.beginPath(); cx.moveTo(5, -3); cx.lineTo(19, 0); cx.lineTo(5, 3); cx.fill(); }
+    else if (f.tier === 2 || f.tier === MAXT) { cx.fillRect(4, -6, 3, 12); cx.beginPath(); cx.moveTo(7, -3); cx.lineTo(7 + T.len * .8, -2); cx.lineTo(10 + T.len * .8, 0); cx.lineTo(7 + T.len * .8, 2); cx.lineTo(7, 3); cx.fill(); }
+    else if (f.tier === 3) { cx.lineWidth = 4; cx.strokeStyle = '#6b4f2e'; cx.beginPath(); cx.moveTo(5, 0); cx.lineTo(30, 0); cx.stroke(); cx.beginPath(); cx.moveTo(22, -2); cx.quadraticCurveTo(34, -16, 36, -2); cx.lineTo(36, 2); cx.quadraticCurveTo(34, 16, 22, 2); cx.fill(); }
+    else if (f.tier === 4) { cx.lineWidth = 4; cx.strokeStyle = '#6b4f2e'; cx.beginPath(); cx.moveTo(5, 0); cx.lineTo(32, 0); cx.stroke(); cx.beginPath(); cx.roundRect(28, -11, 14, 22, 3); cx.fill(); }
+    cx.shadowBlur = 0;
+  }
+  if (f.swing > .3 && f.tier > 0) { cx.strokeStyle = T.col + '88'; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, 0, T.len * .9, -.9, .9); cx.stroke(); }   // swing trail
   cx.restore();
-  // body
-  const bg = cx.createRadialGradient(-r * .35, -r * .35, 2, 0, 0, r); bg.addColorStop(0, '#fff'); bg.addColorStop(.25, f.p.col); bg.addColorStop(1, shade(f.p.col));
-  cx.fillStyle = f.hit > .7 ? '#fff' : bg; cx.beginPath(); cx.arc(0, 0, r, 0, TAU); cx.fill();
-  cx.lineWidth = 3; cx.strokeStyle = '#0008'; cx.stroke();
-  text(f.p.name[0].toUpperCase(), 0, r * .38, r * 1.05, '#fff');
-  if (f.shield > 0) { cx.strokeStyle = `rgba(167,139,250,${.5 + .3 * Math.sin(time * 10)})`; cx.lineWidth = 5; cx.beginPath(); cx.arc(0, 0, r + 8, 0, TAU); cx.stroke(); }
-  if (f.speed > 0) { cx.strokeStyle = '#38bdf8aa'; cx.lineWidth = 3; for (let k = 0; k < 3; k++) { cx.beginPath(); cx.moveTo(-r - 6 - k * 9, -8 + k * 8); cx.lineTo(-r - 20 - k * 9, -8 + k * 8); cx.stroke(); } }
-  // name tag + health bar
-  const tw = Math.max(70, Math.min(170, f.p.name.length * 13 + 26));
-  cx.fillStyle = '#0b1020d9'; rr(-tw / 2, -r - 46, tw, 26, 7); cx.fill();
-  cx.fillStyle = f.p.col; rr(-tw / 2, -r - 46, 6, 26, 3); cx.fill();
-  text(f.p.name, 3, -r - 27, 17, '#fff', 'center', 800);
-  cx.fillStyle = '#0009'; rr(-tw / 2, -r - 16, tw, 8, 4); cx.fill();
+  // head: the viewer's TikTok photo when we have it, inside a helmet rim
+  const hy = -20;
+  if (f.p.img) { cx.save(); cx.beginPath(); cx.arc(0, hy, 11, 0, TAU); cx.clip(); cx.drawImage(f.p.img, -11, hy - 11, 22, 22); cx.restore(); }
+  else { cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(0, hy, 11, 0, TAU); cx.fill(); cx.fillStyle = '#1e1b2e'; cx.beginPath(); cx.arc(4 * dir, hy - 1, 1.8, 0, TAU); cx.arc(-1 * dir, hy - 1, 1.8, 0, TAU); cx.fill(); }
+  cx.strokeStyle = f.tier >= 3 ? T.col : '#94a3b8'; cx.lineWidth = 3.5; cx.beginPath(); cx.arc(0, hy, 12, Math.PI * 1.05, Math.PI * 1.95); cx.stroke();
+  if (f.tier >= 4) { cx.fillStyle = T.col; cx.beginPath(); cx.moveTo(-3, hy - 13); cx.lineTo(0, hy - 22); cx.lineTo(3, hy - 13); cx.fill(); }   // crest
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.translate(f.x + shakeX, f.y + shakeY); if (f.spawnT > 0) cx.globalAlpha = 1 - f.spawnT;
+  if (f.shield > 0) { cx.strokeStyle = `rgba(167,139,250,${.5 + .3 * Math.sin(time * 10)})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(0, -4 * sc, r + 12, 0, TAU); cx.stroke(); }
+  if (f.speed > 0) { cx.strokeStyle = '#38bdf8aa'; cx.lineWidth = 3; for (let k = 0; k < 3; k++) { cx.beginPath(); cx.moveTo(-dir * (r + 6 + k * 9), -8 + k * 8); cx.lineTo(-dir * (r + 20 + k * 9), -8 + k * 8); cx.stroke(); } }
+  // name tag + health bar (+ KO count)
+  const top = -r * 1.95 - 30;
+  const tw = Math.max(70, Math.min(180, f.p.name.length * 13 + 26 + (f.kills ? 36 : 0)));
+  cx.fillStyle = '#0b1020d9'; rr(-tw / 2, top, tw, 26, 7); cx.fill();
+  cx.fillStyle = f.p.col; rr(-tw / 2, top, 6, 26, 3); cx.fill();
+  text(f.p.name, (f.kills ? -14 : 3), top + 19, 17, '#fff', 'center', 800);
+  if (f.kills) text('💀' + f.kills, tw / 2 - 20, top + 19, 15, '#fca5a5', 'center', 800);
+  cx.fillStyle = '#0009'; rr(-tw / 2, top + 30, tw, 8, 4); cx.fill();
   const hpc = f.hp / f.max > .5 ? '#22c55e' : f.hp / f.max > .25 ? '#eab308' : '#ef4444';
-  cx.fillStyle = hpc; rr(-tw / 2, -r - 16, tw * clamp(f.hp / f.max, 0, 1), 8, 4); cx.fill();
-  if (f.tier > 0) { cx.fillStyle = T.col; cx.beginPath(); cx.arc(tw / 2 + 2, -r - 12, 9, 0, TAU); cx.fill(); text(String(f.tier), tw / 2 + 2, -r - 7, 13, '#111'); }
+  cx.fillStyle = hpc; rr(-tw / 2, top + 30, tw * clamp(f.hp / f.max, 0, 1), 8, 4); cx.fill();
+  if (f.tier > 0) { cx.fillStyle = T.col; cx.beginPath(); cx.arc(tw / 2 + 4, top + 34, 9, 0, TAU); cx.fill(); text(String(f.tier), tw / 2 + 4, top + 39, 13, '#111'); }
+  cx.restore(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.translate(shakeX, shakeY);
+}
+function drawLoot(l, time) {
+  const y = l.y - l.z, bob = l.z > 0 ? 0 : Math.sin(time * 4 + l.x) * 3;
+  cx.fillStyle = '#0006'; cx.beginPath(); cx.ellipse(l.x, l.y + 12, 16 * (1 - l.z / 600), 6, 0, 0, TAU); cx.fill();
+  cx.save(); cx.translate(l.x, y - 6 + bob);
+  if (l.kind === 'hp') { cx.fillStyle = '#f8fafc'; cx.beginPath(); cx.roundRect(-15, -12, 30, 24, 6); cx.fill(); cx.fillStyle = '#ef4444'; cx.fillRect(-3.5, -9, 7, 18); cx.fillRect(-9, -3.5, 18, 7); }
+  else { cx.fillStyle = '#8b5a2b'; cx.beginPath(); cx.roundRect(-16, -13, 32, 26, 4); cx.fill(); cx.strokeStyle = '#facc15'; cx.lineWidth = 3; cx.strokeRect(-16, -13, 32, 26); cx.beginPath(); cx.moveTo(-16, -13); cx.lineTo(16, 13); cx.moveTo(16, -13); cx.lineTo(-16, 13); cx.stroke(); }
+  if (l.z <= 0) { cx.strokeStyle = (l.kind === 'hp' ? '#4ade80' : '#facc15') + '99'; cx.lineWidth = 2; cx.beginPath(); cx.arc(0, 0, 24 + Math.sin(time * 5) * 3, 0, TAU); cx.stroke(); }
   cx.restore();
 }
 function shade(hex) { const n = parseInt(hex.slice(1), 16); const k = .45; return `rgb(${(n >> 16 & 255) * k | 0},${(n >> 8 & 255) * k | 0},${(n & 255) * k | 0})`; }
@@ -320,14 +372,17 @@ function drawHUD(time) {
   }
 }
 
-let last = performance.now();
+let last = performance.now(), shakeX = 0, shakeY = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const time = now / 1000;
   step(dt);
-  cx.drawImage(floor, 0, 0);
+  shakeX = S.shake ? rnd(-S.shake, S.shake) : 0; shakeY = S.shake ? rnd(-S.shake, S.shake) : 0;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(floor, 0, 0); cx.translate(shakeX, shakeY);
+  for (const l of loot) drawLoot(l, time);
   for (const q of parts) { cx.globalAlpha = Math.min(1, q.t * 2); cx.fillStyle = q.col; cx.beginPath(); cx.arc(q.x, q.y, q.r, 0, TAU); cx.fill(); } cx.globalAlpha = 1;
   const alive = fighters.filter(f => f.alive).sort((a, b) => a.y - b.y);
   for (const f of alive) drawFighter(f, time);
+  cx.setTransform(1, 0, 0, 1, 0, 0);
   drawHUD(time);
   requestAnimationFrame(frame);
 }
