@@ -37,12 +37,37 @@ html:not(.pro) .acc-l,html:not(.pro) .acc-r,html:not(.pro) .tagline,html:not(.pr
 html:not(.pro) .stat b.flash{animation:none}
 .hq-wm{bottom:auto;top:.6rem}
 @media(max-aspect-ratio:1/1){.acc-l,.acc-r,.tagline{display:none}}
+
+/* ---- Frontline (army) gameplay ---- */
+.cmp,.rec,.haz{display:none}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cmp{display:block;position:fixed;top:1rem;left:50%;transform:translateX(-50%);width:min(46vw,26rem);height:2.1rem;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:.15rem;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.cmp .rail{position:absolute;top:0;left:0;display:flex;white-space:nowrap;font:600 .85rem/2.1rem Teko,sans-serif;letter-spacing:.1em;color:var(--fg);animation:cmp 40s linear infinite}
+.cmp .rail span{width:3.2rem;text-align:center}.cmp .rail span.c{color:var(--acc);font-weight:700}
+@keyframes cmp{to{transform:translateX(-50%)}}
+.cmp::after{content:"";position:absolute;left:50%;top:0;width:0;height:0;transform:translateX(-50%);border:.4rem solid transparent;border-top-color:var(--acc)}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .tagline{top:3.6rem}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .rec{display:flex;position:fixed;top:1.35rem;left:4.2rem;align-items:center;gap:.4rem;font:600 .9rem Teko,sans-serif;letter-spacing:.16em;color:#fff}
+.rec b{width:.6rem;height:.6rem;border-radius:50%;background:#ef4444;box-shadow:0 0 .6rem #ef4444;animation:blink 1.2s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+:root[data-style=tactical] .haz{display:block;position:absolute;left:0;right:0;top:-.42rem;height:.32rem;background:repeating-linear-gradient(-45deg,#e0b84a 0 .45rem,#1a1a12 .45rem .9rem)}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .stat small::before{content:"// "}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .stat b,:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .me b{font-family:Teko,sans-serif;font-size:1.25em;font-weight:600;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mini .tr{height:.8rem;border-radius:.1rem;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--fg) 16%,transparent) 0 .5rem,transparent .5rem .7rem)}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mini .fl{border-radius:0;background:repeating-linear-gradient(90deg,var(--acc) 0 .5rem,transparent .5rem .7rem)}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .me .dot{border-radius:.15rem;font-family:"Saira Stencil One",sans-serif;font-weight:400}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam span{left:.8rem;top:auto;bottom:-.9rem;border-radius:.6rem .6rem .6rem .6rem/.9rem;padding:.35em 1em .35em 1.7em;background:linear-gradient(135deg,#e8e8e8,#8d8d8d 55%,#d0d0d0);color:#1a1a1a;font:400 .7rem "Saira Stencil One",sans-serif;box-shadow:0 .15rem .4rem #0007}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam span::before{content:"";position:absolute;left:.55rem;top:50%;width:.45rem;height:.45rem;border-radius:50%;transform:translateY(-50%);background:#333;box-shadow:inset 0 0 0 .1rem #999}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam::before{padding:.35rem;background:repeating-linear-gradient(-45deg,var(--acc) 0 .5rem,color-mix(in srgb,var(--acc) 40%,#111) .5rem 1rem)}
+:root[data-style=tactical] .cam::before{background:repeating-linear-gradient(-45deg,#e0b84a 0 .5rem,#2c321a .5rem 1rem)}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .acc-l,:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .acc-r{border-color:var(--acc)}
+html:not(.pro) .cmp,html:not(.pro) .rec,html:not(.pro) .haz{display:none!important}
+@media(max-aspect-ratio:1/1){.cmp,.rec{display:none!important}}
 </style></head>
 <body>
 <div class="game">YOUR GAME</div>
-<i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
+<div class="cmp"><div class="rail" id="rail"></div></div><div class="rec"><b></b>REC</div><i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
 <div class="cam" id="cam"><span id="camn"></span></div>
-<div class="gbar panel" id="g">
+<div class="gbar panel" id="g"><i class="haz"></i>
  <div class="me"><span class="dot" id="dot">?</span><b id="hn" class="head"></b><span class="lv">LIVE</span></div>
  <div class="stat"><small id="l1"></small><b id="lf"></b></div>
  <div class="stat"><small id="l2"></small><b id="tg"></b></div>
@@ -62,6 +87,7 @@ if(!Q.has('preview'))document.querySelector('.game').remove();
 const metric=['likes','follows','diamonds'].includes(Q.get('metric'))?Q.get('metric'):'likes';let goal=num('goal',{likes:5000,follows:50,diamonds:1000}[metric]),n=0;
 $('gl').textContent=t(metric);
 const draw=()=>{$('gn').textContent=fmt(n)+' / '+fmt(goal);$('gf').style.width=Math.min(100,n/goal*100)+'%'};draw();
+const C=['N','15','30','NE','60','75','E','105','120','SE','150','165','S','195','210','SW','240','255','W','285','300','NW','330','345'];$('rail').innerHTML=[...C,...C].map(x=>`<span class="${/[A-Z]/.test(x)?'c':''}">${x}</span>`).join('');
 const set=(id,v)=>{const b=$(id);b.textContent=v;b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')};
 const board=new Map();
 start(e=>{
