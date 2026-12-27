@@ -78,12 +78,11 @@ html.pro:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mmap{d
 .mmap .en{position:absolute;width:.5rem;height:.5rem;border-radius:50%;background:#ef4444;box-shadow:0 0 .5rem #ef4444;animation:ping 3.2s infinite}
 @keyframes ping{0%,100%{opacity:.15}10%{opacity:1}40%{opacity:.4}}
 .mmap .nn{position:absolute;left:50%;top:.2rem;transform:translateX(-50%);font:600 .8rem Teko,sans-serif;color:var(--acc)}
-html.pro:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .acc-l{display:none}
 @media(max-aspect-ratio:1/1){.mmap{display:none!important}.feed{top:auto!important;bottom:calc(42vw*9/16 + 2.5rem);right:1rem;width:70vw!important}}
 </style></head>
 <body>
 <div class="game">YOUR GAME</div>
-<div class="mmap"><span class="nn">N</span><i class="en" style="left:68%;top:28%"></i><i class="en" style="left:26%;top:62%;animation-delay:-1.1s"></i><i class="en" style="left:72%;top:70%;animation-delay:-2.2s"></i><span class="me2"></span></div><div class="feed" id="feed"></div><div class="cmp"><div class="rail" id="rail"></div></div><div class="rec"><b></b>REC</div><i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
+<div class="feed" id="feed"></div><div class="cmp"><div class="rail" id="rail"></div></div><div class="rec"><b></b>REC</div><i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
 <div class="cam" id="cam"><span id="camn"></span></div>
 <div class="gbar panel" id="g"><i class="haz"></i>
  <div class="me"><span class="dot" id="dot">?</span><b id="hn" class="head"></b><span class="lv">LIVE</span></div>
