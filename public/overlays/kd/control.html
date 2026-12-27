@@ -25,12 +25,28 @@ button{font:inherit;border:0;border-radius:18px;color:#fff;cursor:pointer;touch-
 .note{font-size:12.5px;color:#8b92a0;line-height:1.5}
 .note kbd{background:#1f2430;border-radius:4px;padding:1px 6px;font-family:inherit;color:#fff}
 .err{background:#7f1d1d;padding:12px;border-radius:12px;font-size:14px}
+
+.voice{display:flex;align-items:center;gap:12px;background:#161a22;border-radius:14px;padding:12px 14px}
+.voice button{background:#2563eb;padding:12px 16px;font-size:15px;font-weight:800;border-radius:12px;flex:none}
+.voice button.on{background:#dc2626;animation:vp 1.4s infinite}
+@keyframes vp{50%{box-shadow:0 0 0 6px #dc262633}}
+.voice p{font-size:13px;color:#b6bcc8;line-height:1.4}.voice p b{color:#fff}
+#heard{display:block;font-size:12px;color:#8b92a0;margin-top:3px;min-height:15px}
+details{background:#161a22;border-radius:14px;padding:12px 14px;font-size:13.5px;color:#c7ccd6}
+summary{font-weight:800;color:#fff;cursor:pointer}
+details p{margin:8px 0;line-height:1.5;color:#9aa0ad}
+.lk{display:flex;gap:6px;margin:6px 0;align-items:center}.lk span{width:62px;font-weight:700;flex:none}
+.lk input{flex:1;min-width:0;background:#0b0d12;border:1px solid #2a3140;color:#cbd5e1;border-radius:8px;padding:8px;font-size:12px}
+.lk button{background:#2a3140;padding:8px 10px;font-size:12px;font-weight:700;border-radius:8px}
 </style></head>
 <body>
 <h1>K/D remote <span id="st">connecting…</span></h1>
 <div class="stats"><div><small>Kills</small><b id="k">0</b></div><div><small>Deaths</small><b id="d">0</b></div><div class="kd"><small>K/D</small><b id="r">0.00</b></div><div><small>Streak</small><b id="s">0</b></div></div>
 <div class="big"><button class="kill" data-op="kill">+ KILL<small>key K</small></button><button class="death" data-op="death">+ DEATH<small>key D</small></button></div>
 <div class="row"><button data-op="unkill">Undo kill</button><button data-op="undeath">Undo death</button><button data-op="reset" id="reset">Reset match</button></div>
+<div class="voice"><button type="button" id="vbtn">🎙️ Voice on</button><p>Say <b>"kill"</b> or <b>"death"</b> (or <b>"undo"</b>) and it counts. Works in Chrome or Edge on PC and Android. Allow the microphone.<span id="heard"></span></p></div>
+<details><summary>🎛️ Stream Deck / hotkey buttons</summary><p>Each link below counts one press. On a <b>Stream Deck</b>: add a <i>Website</i> action, paste the link and tick <i>Access in background</i>. Any macro or hotkey app that can open a link in the background works too.</p><div id="lks"></div></details>
+<details><summary>🛡️ Let a mod count for you</summary><p>Send this page's link to a mod or friend watching your stream. They tap +KILL and +DEATH while you play. Only send it to someone you trust: anyone with the link can change your numbers.</p></details>
 <p class="note">Keep this page open on your phone, or on your PC and press <kbd>K</kbd> for a kill and <kbd>D</kbd> for a death. The counter on stream updates in about 2 seconds. Keep this link private: anyone with it can change your numbers.</p>
 <script>
 {
@@ -41,12 +57,30 @@ const st=(t,ok)=>{$('st').textContent=t;$('st').className=ok?'':'off'};
 if(!id||!secret){document.body.insertAdjacentHTML('beforeend','<p class="err">This remote link is incomplete. Make a new K/D counter on the HQ Live overlays page.</p>')}
 let busy=Promise.resolve(),cur={kills:0,deaths:0,streak:0},pending=0;
 const local=op=>{const c=cur;if(op==='kill'){c.kills++;c.streak++}else if(op==='death'){c.deaths++;c.streak=0}else if(op==='unkill'){c.kills=Math.max(0,c.kills-1);c.streak=Math.max(0,c.streak-1)}else if(op==='undeath')c.deaths=Math.max(0,c.deaths-1);else{c.kills=c.deaths=c.streak=0}show(c)};
-const send=op=>{if(op==='reset'&&!confirm('Reset kills, deaths and streak to 0?'))return;if(navigator.vibrate)navigator.vibrate(op==='kill'||op==='death'?30:10);local(op);pending++;
+const send=(op,ask=true)=>{if(op==='reset'&&ask&&!confirm('Reset kills, deaths and streak to 0?'))return;if(navigator.vibrate)navigator.vibrate(op==='kill'||op==='death'?30:10);local(op);pending++;
  busy=busy.then(async()=>{try{const r=await fetch('/api/kd/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,op})});const j=await r.json();pending--;if(!r.ok){st(j.error||'error',false);return}if(!pending)show(j);st('live',true)}catch{pending--;st('offline: retry',false)}})};
 document.querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.op)));
 addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==='k')send(e.shiftKey?'unkill':'kill');else if(k==='d')send(e.shiftKey?'undeath':'death')});
 const load=async()=>{try{const r=await fetch('/api/kd/'+id,{cache:'no-store'});if(r.ok){show(await r.json());st('live',true)}else st('not found',false)}catch{st('offline',false)}};
 if(id)load();
+// one-press links for Stream Deck / hotkey apps
+if(id&&secret){const base=location.origin+'/api/kd/'+id+'/';$('lks').innerHTML=[['kill','+ Kill'],['death','+ Death'],['unkill','Undo kill'],['reset','Reset']].map(([o,n])=>`<div class="lk"><span>${n}</span><input readonly value="${base+o}?s=${secret}"><button type="button">Copy</button></div>`).join('');
+ $('lks').querySelectorAll('.lk button').forEach(b=>b.onclick=()=>{const i=b.previousElementSibling;navigator.clipboard?.writeText(i.value).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)},()=>{i.select();document.execCommand('copy')})})}
+// voice
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,want=false,last=0,lastOp='';
+const vb=$('vbtn');
+if(!SR){vb.disabled=true;vb.textContent='🎙️ Not in this browser';$('heard').textContent='Open this page in Chrome or Edge to use voice.'}
+else vb.onclick=()=>{want=!want;vb.classList.toggle('on',want);vb.textContent=want?'🎙️ Listening… (tap to stop)':'🎙️ Voice on';if(want)listen();else rec&&rec.stop()};
+function listen(){rec=new SR();rec.lang=navigator.language||'en-US';rec.continuous=true;rec.interimResults=false;
+ rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript.toLowerCase().trim();$('heard').textContent='Heard: "'+t+'"';
+  const now=Date.now();if(now-last<900)continue;
+  if(/\b(undo|oops|cancel)\b/.test(t)){if(lastOp){send(lastOp==='kill'?'unkill':'undeath');lastOp=''}last=now;continue}
+  const kills=(t.match(/\b(kill|kills|killed|got him|got one)\b/g)||[]).length,deaths=(t.match(/\b(death|died|dead|i'm down|got me)\b/g)||[]).length;
+  if(deaths&&!kills){send('death');lastOp='death';last=now}else if(kills){for(let k=0;k<Math.min(kills,3);k++)send('kill');lastOp='kill';last=now}}};
+ rec.onend=()=>{if(want)setTimeout(()=>{try{rec.start()}catch{}},250)};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;vb.classList.remove('on');vb.textContent='🎙️ Voice on';$('heard').textContent='Microphone blocked: allow it in the browser and try again.'}};
+ try{rec.start()}catch{}}
+
 }
 </script>
 </body></html>

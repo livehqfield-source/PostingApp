@@ -17,4 +17,7 @@ test("K/D counter: create, update with secret, read publicly", async () => {
   await op("reset");
   assert.deepEqual(await (await app.request("/api/kd/" + id)).json(), { kills: 0, deaths: 0, streak: 0, best: 0 });
   assert.equal((await app.request("/api/kd/nope123")).status, 404);
+  assert.equal((await app.request(`/api/kd/${id}/kill?s=${secret}`)).status, 200);
+  assert.equal((await app.request(`/api/kd/${id}/kill?s=bad`)).status, 403);
+  assert.deepEqual(await (await app.request("/api/kd/" + id)).json(), { kills: 1, deaths: 0, streak: 1, best: 1 });
 });

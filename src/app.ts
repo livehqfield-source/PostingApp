@@ -1269,20 +1269,32 @@ app.get("/api/kd/:id", async (c) => {
   const r = await get<KdRow>("SELECT secret, kills, deaths, streak, best FROM kd_counters WHERE id=?", kdId(c.req.param("id")));
   return r ? c.json(kdOut(r)) : c.json({ error: "not found" }, 404);
 });
-app.post("/api/kd/:id", async (c) => {
-  const id = kdId(c.req.param("id"));
-  const b = z.object({ secret: z.string().max(40), op: z.enum(["kill", "death", "unkill", "undeath", "reset"]) }).parse(await c.req.json());
-  if (!tokenAllowed("kd:" + id, 600, 10 * 60_000)) return c.json({ error: "too many" }, 429);
+const KD_OPS = ["kill", "death", "unkill", "undeath", "reset"] as const;
+async function kdApply(id: string, secret: string, op: (typeof KD_OPS)[number]) {
+  if (!tokenAllowed("kd:" + id, 600, 10 * 60_000)) return { status: 429 as const, body: { error: "too many" } };
   const r = await get<KdRow>("SELECT secret, kills, deaths, streak, best FROM kd_counters WHERE id=?", id);
-  if (!r || r.secret !== b.secret) return c.json({ error: "wrong link" }, 403);
+  if (!r || r.secret !== secret) return { status: 403 as const, body: { error: "wrong link" } };
   let { kills, deaths, streak, best } = r;
-  if (b.op === "kill") { kills++; streak++; best = Math.max(best, streak); }
-  else if (b.op === "death") { deaths++; streak = 0; }
-  else if (b.op === "unkill") { kills = Math.max(0, kills - 1); streak = Math.max(0, streak - 1); }
-  else if (b.op === "undeath") deaths = Math.max(0, deaths - 1);
+  if (op === "kill") { kills++; streak++; best = Math.max(best, streak); }
+  else if (op === "death") { deaths++; streak = 0; }
+  else if (op === "unkill") { kills = Math.max(0, kills - 1); streak = Math.max(0, streak - 1); }
+  else if (op === "undeath") deaths = Math.max(0, deaths - 1);
   else { kills = 0; deaths = 0; streak = 0; best = 0; }
   await run("UPDATE kd_counters SET kills=?, deaths=?, streak=?, best=?, updated_at=? WHERE id=?", kills, deaths, streak, best, now(), id);
-  return c.json({ kills, deaths, streak, best });
+  return { status: 200 as const, body: { kills, deaths, streak, best } };
+}
+app.post("/api/kd/:id", async (c) => {
+  const b = z.object({ secret: z.string().max(40), op: z.enum(KD_OPS) }).parse(await c.req.json());
+  const r = await kdApply(kdId(c.req.param("id")), b.secret, b.op);
+  return c.json(r.body, r.status);
+});
+// One-press link for a Stream Deck "Website" button (open in background) or any hotkey/macro tool.
+app.get("/api/kd/:id/:op", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const op = KD_OPS.find((o) => o === c.req.param("op"));
+  if (!op) return c.json({ error: "unknown" }, 404);
+  const r = await kdApply(kdId(c.req.param("id")), (c.req.query("s") ?? "").slice(0, 40), op);
+  return c.json(r.body, r.status);
 });
 app.get("/api/overlays/keys", async (c) => c.json({ keys: await all("SELECT code, theme, buyer, created_at, revoked FROM overlay_keys ORDER BY created_at DESC LIMIT 500"), themes: OVERLAY_THEMES }));
 app.post("/api/overlays/keys", async (c) => {
