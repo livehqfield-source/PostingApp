@@ -36,12 +36,13 @@ button{font:inherit;border:0;border-radius:18px;color:#fff;cursor:pointer;touch-
 {
 const P=new URLSearchParams(location.search),id=(P.get('id')||'').replace(/[^a-z0-9]/gi,''),secret=P.get('s')||'';
 const $=x=>document.getElementById(x);
-const show=v=>{$('k').textContent=v.kills;$('d').textContent=v.deaths;$('r').textContent=(v.deaths?v.kills/v.deaths:v.kills).toFixed(2);$('s').textContent=v.streak};
+const show=v=>{cur={kills:v.kills,deaths:v.deaths,streak:v.streak};$('k').textContent=v.kills;$('d').textContent=v.deaths;$('r').textContent=(v.deaths?v.kills/v.deaths:v.kills).toFixed(2);$('s').textContent=v.streak};
 const st=(t,ok)=>{$('st').textContent=t;$('st').className=ok?'':'off'};
 if(!id||!secret){document.body.insertAdjacentHTML('beforeend','<p class="err">This remote link is incomplete. Make a new K/D counter on the HQ Live overlays page.</p>')}
-let busy=Promise.resolve();
-const send=op=>{if(op==='reset'&&!confirm('Reset kills, deaths and streak to 0?'))return;if(navigator.vibrate)navigator.vibrate(op==='kill'||op==='death'?30:10);
- busy=busy.then(async()=>{try{const r=await fetch('/api/kd/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,op})});const j=await r.json();if(!r.ok){st(j.error||'error',false);return}show(j);st('live',true)}catch{st('offline: retry',false)}})};
+let busy=Promise.resolve(),cur={kills:0,deaths:0,streak:0},pending=0;
+const local=op=>{const c=cur;if(op==='kill'){c.kills++;c.streak++}else if(op==='death'){c.deaths++;c.streak=0}else if(op==='unkill'){c.kills=Math.max(0,c.kills-1);c.streak=Math.max(0,c.streak-1)}else if(op==='undeath')c.deaths=Math.max(0,c.deaths-1);else{c.kills=c.deaths=c.streak=0}show(c)};
+const send=op=>{if(op==='reset'&&!confirm('Reset kills, deaths and streak to 0?'))return;if(navigator.vibrate)navigator.vibrate(op==='kill'||op==='death'?30:10);local(op);pending++;
+ busy=busy.then(async()=>{try{const r=await fetch('/api/kd/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,op})});const j=await r.json();pending--;if(!r.ok){st(j.error||'error',false);return}if(!pending)show(j);st('live',true)}catch{pending--;st('offline: retry',false)}})};
 document.querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.op)));
 addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==='k')send(e.shiftKey?'unkill':'kill');else if(k==='d')send(e.shiftKey?'undeath':'death')});
 const load=async()=>{try{const r=await fetch('/api/kd/'+id,{cache:'no-store'});if(r.ok){show(await r.json());st('live',true)}else st('not found',false)}catch{st('offline',false)}};
