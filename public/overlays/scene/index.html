@@ -6,45 +6,137 @@
 <script src="/tiktok/shared/tiktok-cloud.js"></script>
 <script src="../shared/live.js?v=1"></script>
 <style>
-.scene{position:fixed;inset:0;overflow:hidden;display:grid;place-items:center;text-align:center;background:#0c0a1a;isolation:isolate}
-.scene::before,.scene::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(8vmax);opacity:.55;z-index:-2;animation:drift 18s ease-in-out infinite alternate}
-.scene::before{background:var(--acc);left:-20vmax;top:-25vmax}.scene::after{background:var(--acc2);right:-25vmax;bottom:-30vmax;animation-delay:-9s}
-@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.1)}}
-.pat{position:absolute;inset:0;z-index:-1;opacity:.5}
-:root[data-style=neon] .scene{background:#07031a}:root[data-style=neon] .pat{background:linear-gradient(transparent 0 calc(100% - 2px),color-mix(in srgb,var(--acc2) 60%,transparent) 0) 0 0/100% 6vmin,linear-gradient(90deg,transparent 0 calc(100% - 2px),color-mix(in srgb,var(--acc) 60%,transparent) 0) 0 0/6vmin 100%;transform:perspective(60vmin) rotateX(62deg) translateY(30%) scale(2.2);transform-origin:bottom;mask:linear-gradient(transparent 30%,#000)}
-:root[data-style=sporty] .scene{background:#0b3d22}:root[data-style=sporty] .pat{background:repeating-linear-gradient(90deg,#ffffff08 0 8vmin,transparent 8vmin 16vmin),radial-gradient(circle at 50% 50%,transparent 17vmin,#ffffff55 17vmin 17.5vmin,transparent 17.6vmin),linear-gradient(90deg,transparent calc(50% - .25vmin),#ffffff55 0 calc(50% + .25vmin),transparent 0);opacity:1}
-:root[data-style=retro] .scene{background:#1a0f33}:root[data-style=retro] .pat{background:repeating-linear-gradient(transparent 0 3px,#0004 3px 6px),linear-gradient(90deg,#ffcc0014 1px,transparent 1px) 0 0/4vmin 4vmin,linear-gradient(#ffcc0014 1px,transparent 1px) 0 0/4vmin 4vmin;opacity:1}
-:root[data-style=cartoon] .scene{background:#ffe8d1;color:#1d1d1f}:root[data-style=cartoon] .pat{background:radial-gradient(circle,#ff7a0033 1.2vmin,transparent 1.3vmin) 0 0/7vmin 7vmin;opacity:1}
-:root[data-style=minimal] .scene{background:#141416}:root[data-style=minimal] .scene::before,:root[data-style=minimal] .scene::after{opacity:.18}
-:root[data-style=dark] .scene{background:#050506}:root[data-style=dark] .scene::before,:root[data-style=dark] .scene::after{opacity:.25}
-:root[data-style=light] .scene{background:#f4f6fb;color:#111}:root[data-style=light] .scene::before,:root[data-style=light] .scene::after{opacity:.3}
-.in{padding:4vmin;max-width:92vw}
-.eb{display:inline-block;font-size:1.1em;padding:.35em 1em;border-radius:99px;background:color-mix(in srgb,var(--acc) 30%,transparent);border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);margin-bottom:.8em}
-.big{font-family:var(--head);font-weight:900;font-size:clamp(2.4rem,11vmin,9rem);line-height:.95;letter-spacing:-.01em;text-transform:uppercase;text-shadow:var(--glow)}
-:root[data-style=retro] .big{font-size:clamp(1.4rem,6.5vmin,5rem);line-height:1.3}
-:root[data-style=neon] .big{color:#fff;text-shadow:0 0 1vmin var(--acc),0 0 4vmin var(--acc)}
-.sub{margin-top:.6em;font-size:clamp(1rem,3.2vmin,2.4rem);opacity:.85;font-weight:600}
-.cd{margin-top:.5em;font-family:var(--head);font-weight:800;font-size:clamp(1.6rem,8vmin,6rem);font-variant-numeric:tabular-nums;background:linear-gradient(90deg,var(--acc2),var(--acc));-webkit-background-clip:text;background-clip:text;color:transparent}
-.cd:empty{display:none}
-.fall{position:absolute;top:-10vh;color:var(--acc2);opacity:.8;z-index:-1;animation:fall linear infinite;font-size:3vmin}
+.scene{position:fixed;inset:0;overflow:hidden;background:#0c0a1a;isolation:isolate;color:#fff}
+.layer{position:absolute;inset:0;pointer-events:none}
+.aur{z-index:-3}.aur i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(9vmax);opacity:.55;animation:drift 20s ease-in-out infinite alternate}
+.aur i:nth-child(1){background:var(--acc);left:-22vmax;top:-28vmax}.aur i:nth-child(2){background:var(--acc2);right:-26vmax;bottom:-32vmax;animation-delay:-10s}.aur i:nth-child(3){background:color-mix(in srgb,var(--acc) 50%,var(--acc2));left:30vw;top:40vh;width:40vmax;height:40vmax;opacity:.25;animation-duration:26s}
+@keyframes drift{to{transform:translate(9vmax,6vmax) scale(1.12)}}
+.decor{z-index:-1}
+.vign{z-index:5;background:radial-gradient(120% 90% at 50% 50%,transparent 55%,#0009)}
+/* frame */
+.brk{position:absolute;width:6vmin;height:6vmin;border:.45vmin solid color-mix(in srgb,var(--acc2) 85%,#fff);z-index:6;opacity:.9}
+.brk.tl{left:3vmin;top:3vmin;border-right:0;border-bottom:0}.brk.tr{right:3vmin;top:3vmin;border-left:0;border-bottom:0}.brk.bl{left:3vmin;bottom:3vmin;border-right:0;border-top:0}.brk.br{right:3vmin;bottom:3vmin;border-left:0;border-top:0}
+/* top bar */
+.top{position:absolute;left:6vmin;right:6vmin;top:5.5vmin;display:flex;justify-content:space-between;align-items:center;z-index:6;font-size:clamp(.8rem,2.3vmin,1.6rem)}
+.hd{display:flex;align-items:center;gap:.6em;font-weight:800}.hd .dot{width:2.2em;height:2.2em;border-radius:30%;background:linear-gradient(135deg,var(--acc2),var(--acc));display:grid;place-items:center;font-weight:900;color:#fff;box-shadow:0 .3em 1em #0005}
+.chip{display:flex;align-items:center;gap:.5em;padding:.45em 1em;border-radius:99px;background:#0006;border:1px solid #ffffff2a;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.85em;backdrop-filter:blur(6px)}
+.chip b{width:.6em;height:.6em;border-radius:50%;background:var(--acc2);box-shadow:0 0 .8em var(--acc2);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.clock{font-variant-numeric:tabular-nums;opacity:.8;margin-left:.8em}
+/* centre */
+.in{position:absolute;inset:0;display:grid;place-items:center;text-align:center;z-index:4;padding:14vmin 6vmin}
+.eb{font-size:clamp(.9rem,2.8vmin,2rem);font-weight:700;letter-spacing:.24em;text-transform:uppercase;opacity:.85;margin-bottom:1.6vmin}
+.big{font-family:var(--head);font-weight:900;font-size:clamp(2.4rem,12vmin,10rem);line-height:.92;text-transform:uppercase;letter-spacing:-.01em;background:linear-gradient(180deg,#fff 30%,color-mix(in srgb,#fff 55%,var(--acc2)));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .6vmin 2vmin #0007);animation:rise .9s cubic-bezier(.2,.9,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(4vmin) scale(.96)}}
+.bar2{width:min(46vmin,60vw);height:.7vmin;margin:3vmin auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,var(--acc2),var(--acc),transparent)}
+.cd{display:flex;gap:1.4vmin;justify-content:center;margin-top:3.2vmin}.cd:empty{display:none}
+.tile{min-width:11vmin;padding:1.4vmin 1.6vmin;border-radius:1.6vmin;background:#0007;border:1px solid #ffffff26;backdrop-filter:blur(8px);font-family:var(--head);font-weight:900;font-size:clamp(1.6rem,8vmin,6.4rem);line-height:1;font-variant-numeric:tabular-nums;box-shadow:inset 0 -.6vmin 0 color-mix(in srgb,var(--acc) 60%,transparent)}
+.tile small{display:block;font:700 clamp(.55rem,1.6vmin,1.1rem) var(--font);letter-spacing:.18em;opacity:.7;margin-top:.8vmin;text-transform:uppercase}
+.colon{font-family:var(--head);font-weight:900;font-size:clamp(1.6rem,7vmin,5.6rem);align-self:center;opacity:.6;animation:pulse 1s steps(1) infinite}
+.sub{margin-top:2.6vmin;font-size:clamp(1rem,3.2vmin,2.4rem);font-weight:600;opacity:.9}
+/* ticker */
+.bot{position:absolute;left:0;right:0;bottom:5.5vmin;height:7vmin;z-index:6;display:flex;align-items:center;overflow:hidden;background:linear-gradient(90deg,transparent,#0008 12%,#0008 88%,transparent);border-top:1px solid #ffffff1c;border-bottom:1px solid #ffffff1c;font-size:clamp(.8rem,2.4vmin,1.7rem);font-weight:700}
+.tk{display:flex;gap:6vmin;white-space:nowrap;animation:tick 38s linear infinite;animation-delay:-14s;padding-left:100%}
+.tk span{display:flex;align-items:center;gap:.6em}.tk i{font-style:normal;color:var(--acc2)}
+@keyframes tick{to{transform:translateX(-100%)}}
+.fall{position:absolute;top:-10vh;color:var(--acc2);opacity:.85;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(120vh) rotate(360deg)}}
-.dots{display:inline-flex;gap:.4em;margin-left:.2em}.dots i{width:.5em;height:.5em;border-radius:50%;background:var(--acc);animation:blink 1.4s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
-@keyframes blink{50%{opacity:.2}}</style></head>
+/* ---- per theme artwork ---- */
+/* neon: synthwave sun, grid, mountains */
+:root[data-style=neon] .scene{background:linear-gradient(#07021a 0 55%,#1a0433)}
+.sun{position:absolute;left:50%;bottom:34%;width:46vmin;height:46vmin;transform:translateX(-50%);border-radius:50%;background:linear-gradient(#ffd36e,#ff3cac 70%);-webkit-mask:repeating-linear-gradient(transparent 0 58%,#000 58% 100%) ,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 55%,transparent 55% 59%,#000 59% 67%,transparent 67% 70%,#000 70% 77%,transparent 77% 80%,#000 80% 86%,transparent 86% 89%,#000 89%);box-shadow:0 0 12vmin #ff3cac88;opacity:.9}
+.grid{position:absolute;left:-50%;right:-50%;bottom:-2%;height:36%;background:linear-gradient(transparent 0 calc(100% - 2px),#2bd2ff 0) 0 0/100% 5vmin,linear-gradient(90deg,transparent 0 calc(100% - 2px),#ff3cac 0) 0 0/7vmin 100%;transform:perspective(40vmin) rotateX(58deg);transform-origin:top;animation:gridmove 3s linear infinite;opacity:.8;-webkit-mask:linear-gradient(#000,transparent 95%)}
+@keyframes gridmove{to{background-position:0 5vmin,0 0}}
+.mtn{position:absolute;left:0;right:0;bottom:34%;height:14vmin;background:#12052a;clip-path:polygon(0 100%,0 60%,8% 30%,16% 65%,26% 20%,36% 70%,44% 45%,50% 80%,56% 45%,64% 70%,74% 15%,84% 60%,92% 35%,100% 55%,100% 100%);opacity:.95}
+:root[data-style=neon] .big{background:none;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 0 1vmin #fff,0 0 3vmin var(--acc),0 0 7vmin var(--acc);filter:none}
+/* sporty: stadium */
+:root[data-style=sporty] .scene{background:radial-gradient(120% 70% at 50% 100%,#14713d,#06301a 70%)}
+.pitch{position:absolute;left:-10%;right:-10%;bottom:-8%;height:58%;background:repeating-linear-gradient(90deg,#ffffff0a 0 9vmin,transparent 9vmin 18vmin),linear-gradient(#1a8a4a,#0d5a2e);transform:perspective(60vmin) rotateX(48deg);transform-origin:bottom;border-top:.5vmin solid #ffffff66}
+.pitch::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:.5vmin;background:#ffffff66}.pitch::after{content:"";position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;border:.5vmin solid #ffffff66;border-radius:50%;transform:translate(-50%,-50%)}
+.flood{position:absolute;top:-6vh;width:40vw;height:90vh;background:conic-gradient(from 170deg at 50% 0,transparent,#fffbe055 8deg,transparent 18deg);filter:blur(1vmin);animation:sway 7s ease-in-out infinite alternate}
+.flood.l{left:-6vw;transform-origin:50% 0;rotate:-18deg}.flood.r{right:-6vw;rotate:18deg;animation-delay:-3s}
+@keyframes sway{to{opacity:.55}}
+.crowd{position:absolute;left:0;right:0;top:0;height:30%;background:radial-gradient(circle,#ffffff22 .35vmin,transparent .5vmin) 0 0/2.4vmin 2.4vmin;-webkit-mask:linear-gradient(#000,transparent);opacity:.6;animation:twk 2s steps(2) infinite}
+@keyframes twk{50%{opacity:.35}}
+:root[data-style=sporty] .tile{background:#061a10e0;border-color:#c4f43a55;color:#c4f43a;box-shadow:inset 0 -.6vmin 0 #c4f43a55}
+/* retro: arcade */
+:root[data-style=retro] .scene{background:#120a26}
+.stars{background:radial-gradient(circle,#fff .3vmin,transparent .4vmin) 0 0/9vmin 9vmin,radial-gradient(circle,#ffcc00 .3vmin,transparent .4vmin) 4vmin 5vmin/13vmin 13vmin;animation:twk 1.6s steps(2) infinite;opacity:.7}
+.scan{background:repeating-linear-gradient(transparent 0 2px,#0005 2px 4px);z-index:7}
+.crt{z-index:7;box-shadow:inset 0 0 12vmin #000c;border-radius:3vmin}
+.coin{position:absolute;left:0;right:0;bottom:15vmin;text-align:center;font:clamp(.7rem,2.4vmin,1.6rem) "Press Start 2P",monospace;color:#ffcc00;animation:pulse 1s steps(1) infinite;z-index:6}
+:root[data-style=retro] .big{background:none;-webkit-text-fill-color:#fff;color:#fff;text-shadow:.6vmin .6vmin 0 var(--acc2),1.2vmin 1.2vmin 0 #0008;font-size:clamp(1.4rem,7vmin,5.4rem);line-height:1.35}
+:root[data-style=retro] .tile{border-radius:0;font-family:"Press Start 2P",monospace;font-size:clamp(1rem,5vmin,3.6rem);border:.5vmin solid #ffcc00;box-shadow:.6vmin .6vmin 0 #ff5577}
+/* cartoon: stickers */
+:root[data-style=cartoon] .scene{background:#ffe1c7;color:#1d1d1f}
+.dots{background:radial-gradient(circle,#ff7a0030 1.1vmin,transparent 1.2vmin) 0 0/6vmin 6vmin}
+.wave{position:absolute;left:-5%;right:-5%;height:22vmin;bottom:-4vmin;background:#00b4ff;border-radius:50% 50% 0 0/40% 40% 0 0;box-shadow:0 -3vmin 0 #ff7a00,0 -6vmin 0 #ffd23f}
+.stk{position:absolute;font-size:9vmin;animation:bob 3s ease-in-out infinite;filter:drop-shadow(.5vmin .5vmin 0 #1d1d1f)}
+@keyframes bob{50%{transform:translateY(-2vmin) rotate(8deg)}}
+:root[data-style=cartoon] .big{background:none;-webkit-text-fill-color:#fff;color:#fff;-webkit-text-stroke:.5vmin #1d1d1f;text-shadow:1vmin 1vmin 0 #1d1d1f;filter:none}
+:root[data-style=cartoon] .eb,:root[data-style=cartoon] .sub{color:#1d1d1f}
+:root[data-style=cartoon] .tile{background:#fff;color:#1d1d1f;border:.5vmin solid #1d1d1f;box-shadow:.8vmin .8vmin 0 #1d1d1f}
+:root[data-style=cartoon] .chip,:root[data-style=cartoon] .bot{background:#fff;color:#1d1d1f;border:.4vmin solid #1d1d1f}
+:root[data-style=cartoon] .brk{border-color:#1d1d1f}
+/* minimal */
+:root[data-style=minimal] .scene{background:#111113}:root[data-style=minimal] .aur i{opacity:.12}
+.lines{background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/12vmin 100%}
+:root[data-style=minimal] .big{background:none;-webkit-text-fill-color:#fff;color:#fff;font-weight:800;letter-spacing:-.03em;text-transform:none}
+:root[data-style=minimal] .tile{background:none;border:0;box-shadow:none;border-bottom:.3vmin solid #fff;border-radius:0}
+:root[data-style=minimal] .brk{display:none}
+/* dark */
+:root[data-style=dark] .scene{background:#050506}:root[data-style=dark] .aur i{opacity:.22}
+.part{position:absolute;width:.6vmin;height:.6vmin;border-radius:50%;background:#fff;opacity:.5;animation:float linear infinite}
+@keyframes float{from{transform:translateY(105vh)}to{transform:translateY(-10vh)}}
+/* light */
+:root[data-style=light] .scene{background:#eef2fb;color:#111}:root[data-style=light] .aur i{opacity:.35}
+:root[data-style=light] .big{background:linear-gradient(180deg,#111 40%,var(--acc));-webkit-background-clip:text;background-clip:text;filter:none}
+:root[data-style=light] .tile{background:#fff;border-color:#0001;box-shadow:0 1vmin 3vmin #0001,inset 0 -.6vmin 0 var(--acc)}
+:root[data-style=light] .chip,:root[data-style=light] .bot{background:#ffffffd0;color:#111;border-color:#0001}:root[data-style=light] .vign{display:none}
+/* hq: aurora ribbons */
+.rib{position:absolute;left:-20%;right:-20%;height:24vmin;top:58%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc2) 55%,transparent),color-mix(in srgb,var(--acc) 55%,transparent),transparent);filter:blur(2.5vmin);transform:rotate(-8deg);animation:ribbon 12s ease-in-out infinite alternate;opacity:.6}
+.rib.b{top:22%;transform:rotate(10deg);animation-delay:-6s;opacity:.4}
+@keyframes ribbon{to{transform:rotate(4deg) translateY(-6vmin)}}
+</style></head>
 <body>
-<div class="scene" id="s"><div class="pat"></div><div class="in"><span class="eb head" id="eb"></span><div class="big" id="big"></div><div class="cd" id="cd"></div><p class="sub" id="sub"></p></div></div>
+<div class="scene" id="s"><div class="layer aur"><i></i><i></i><i></i></div><div class="layer decor" id="decor"></div><div class="layer vign"></div>
+<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>
+<header class="top"><div class="hd" id="hd"></div><div class="chip" id="chip"><b></b><span id="chipt"></span><span class="clock" id="clock"></span></div></header>
+<div class="in"><div><div class="eb" id="eb"></div><div class="big" id="big"></div><div class="bar2"></div><div class="cd" id="cd"></div><p class="sub" id="sub"></p></div></div>
+<div class="bot" id="bot"><div class="tk" id="tk"></div></div></div>
 <script>
 {
-const {Q,t,str,num,glyph}=HQ;
+const {Q,t,str,num,esc,glyph}=HQ;
 const kind=['starting','brb','ending'].includes(Q.get('scene'))?Q.get('scene'):'starting';
-const $=id=>document.getElementById(id);
+const style=document.documentElement.dataset.style;const $=id=>document.getElementById(id);
 $('big').textContent=str('title',kind==='brb'?t('brb'):kind==='ending'?t('ending'):t('soon'));
-const sub=str('sub',kind==='ending'?t('followcta'):'');$('sub').textContent=sub;$('sub').hidden=!sub;
-const h=(Q.get('handle')||'').replace(/[^\w.@ -]/g,'').slice(0,40);if(h){$('eb').textContent=h[0]==='@'?h:'@'+h}else $('eb').remove();
-if(kind!=='ending'&&(Q.has('minutes')||Q.has('to'))){let end;const at=(Q.get('to')||'').match(/^(\d{1,2}):(\d{2})$/);
+$('chipt').textContent=kind==='starting'?'Live soon':kind==='brb'?'Break':'Offline';
+const h=(Q.get('handle')||'').replace(/[^\w.@ -]/g,'').slice(0,40);const hn=h?(h[0]==='@'?h:'@'+h):'';
+$('hd').innerHTML=hn?`<span class="dot">${esc(hn[1].toUpperCase())}</span><span>${esc(hn)}</span>`:'';
+const sub=str('sub',kind==='ending'?t('followcta'):kind==='brb'?t('brbsub'):'');$('sub').textContent=sub;$('sub').hidden=!sub;
+const hasCd=kind!=='ending'&&(Q.has('minutes')||Q.has('to'));
+$('eb').textContent=kind==='ending'?t('seeyou'):hasCd?(kind==='brb'?t('backin'):t('startsin')):'';
+const clock=()=>{const d=new Date();$('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};clock();setInterval(clock,15000);
+if(hasCd){let end;const at=(Q.get('to')||'').match(/^(\d{1,2}):(\d{2})$/);
  if(at){end=new Date();end.setHours(+at[1],+at[2],0,0);if(end<new Date())end.setDate(end.getDate()+1)}else end=Date.now()+num('minutes',5)*60000;
- const pad=n=>String(n).padStart(2,'0');const tick=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));const m=s/60|0;$('cd').textContent=s?(m>=60?(m/60|0)+':'+pad(m%60):pad(m))+':'+pad(s%60):'';if(s)setTimeout(tick,1000-(Date.now()%1000))};tick()}
-else if(kind==='brb')$('big').insertAdjacentHTML('beforeend','<span class="dots"><i></i><i></i><i></i></span>');
-if(glyph)for(let i=0;i<18;i++){const g=document.createElement('span');g.className='fall';g.textContent=glyph;g.style.left=Math.random()*100+'vw';g.style.animationDuration=8+Math.random()*10+'s';g.style.animationDelay=-Math.random()*18+'s';g.style.fontSize=2+Math.random()*3+'vmin';$('s').append(g)}
+ const pad=n=>String(n).padStart(2,'0');
+ const tick=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));if(!s){$('cd').innerHTML='';$('eb').textContent='';return}const hh=s/3600|0,m=(s%3600)/60|0,x=s%60;
+  $('cd').innerHTML=(hh?`<div class="tile">${hh}<small>hrs</small></div><span class="colon">:</span>`:'')+`<div class="tile">${pad(m)}<small>min</small></div><span class="colon">:</span><div class="tile">${pad(x)}<small>sec</small></div>`;setTimeout(tick,1000-(Date.now()%1000))};tick()}
+// ticker
+const items=(Q.get('ticker')||'').split('|').map(x=>x.trim()).filter(Boolean).slice(0,6);
+const tk=items.length?items:[hn?`${t('follow')} ${hn}`:t('follow'),t('support'),kind==='ending'?t('followcta'):t('soon')];
+$('tk').innerHTML=[...tk,...tk].map(x=>`<span><i>✦</i>${esc(x)}</span>`).join('');
+if(Q.get('ticker')==='0')$('bot').remove();
+// artwork
+const D=$('decor'),add=h=>D.insertAdjacentHTML('beforeend',h);
+if(style==='neon')add('<div class="sun"></div><div class="mtn"></div><div class="grid"></div>');
+else if(style==='sporty')add('<div class="crowd"></div><div class="flood l"></div><div class="flood r"></div><div class="pitch"></div>');
+else if(style==='retro'){add('<div class="layer stars"></div><div class="coin">INSERT COIN</div>');$('s').insertAdjacentHTML('beforeend','<div class="layer scan"></div><div class="layer crt"></div>')}
+else if(style==='cartoon'){add('<div class="layer dots"></div><div class="wave"></div>');[['⭐',8,18,0],['💖',84,22,.6],['🎮',12,70,1.2],['✨',88,68,1.8],['🎉',72,10,.9]].forEach(([e,x,y,d])=>add(`<span class="stk" style="left:${x}%;top:${y}%;animation-delay:-${d}s">${e}</span>`))}
+else if(style==='minimal')add('<div class="layer lines"></div>');
+else if(style==='dark')for(let i=0;i<40;i++)add(`<i class="part" style="left:${Math.random()*100}%;animation-duration:${14+Math.random()*20}s;animation-delay:-${Math.random()*30}s;opacity:${.15+Math.random()*.5}"></i>`);
+else add('<div class="rib"></div><div class="rib b"></div>');
+if(glyph)for(let i=0;i<22;i++)add(`<span class="fall" style="left:${Math.random()*100}vw;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s;font-size:${2+Math.random()*3}vmin">${glyph}</span>`);
 }
 </script>
 </body></html>
