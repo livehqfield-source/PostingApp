@@ -4,7 +4,7 @@ window.hqTrialInit = () => {
   const f = document.getElementById('trialForm'); if (!f || f.dataset.wired) return; f.dataset.wired = '1';
   const msg = document.getElementById('tmsg'), out = document.getElementById('trialLinks');
   const H = document.getElementById('trialH'), P = document.getElementById('trialP'), box = document.getElementById('inviteBox');
-  const games = [['zombie-party', 'Zombie Block Party'], ['snow-day', 'Snow Day Stadium'], ['bomb-run', 'Bomb Run'], ['goal-rush', 'Goal Rush']];
+  const games = [['zombie-party', 'Zombie Block Party'], ['snow-day', 'Snow Day Stadium'], ['bomb-run', 'Bomb Run'], ['goal-rush', 'Goal Rush'], ['last-stand', 'Last Stand Arena']];
   const q = new URLSearchParams(location.search), invite = q.get('invite') || '';
   const nameOf = (id) => (games.find((g) => g[0] === id) || [id, id])[1];
   const day = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

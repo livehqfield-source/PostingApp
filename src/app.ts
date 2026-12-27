@@ -1040,7 +1040,7 @@ app.get("/api/tiktok/token", async (c) => {
 const Trial = z.object({ username: z.string().trim().min(2).max(60), name: z.string().trim().min(1, "Please add your name.").max(100), email: z.string().trim().toLowerCase().email("Please check your email address."), website: z.string().max(200).optional(), invite: z.string().max(20).optional() });
 // Invite links (/tiktok-games?invite=CODE): the 7-day pass starts on the first click, not when the link is made.
 const SEED_INVITES: string[] = []; // the first ten single-use links were replaced by one shared link
-const TT_GAME_IDS = ["zombie-party", "snow-day", "bomb-run", "goal-rush"];
+const TT_GAME_IDS = ["zombie-party", "snow-day", "bomb-run", "goal-rush", "last-stand"];
 const gameId = (s?: string | null) => (s && TT_GAME_IDS.includes(s) ? s : null);
 const inviteCode = (s: string) => /^[a-f0-9]{8}$/.test(s) ? s : "";
 interface InviteRow { code: string; label: string; opened_at: string | null; expires_at: string | null; username: string | null; clicks: number; created_at: string; game: string | null; max_uses: number | null }

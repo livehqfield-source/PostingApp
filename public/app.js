@@ -755,6 +755,8 @@ const TT_GAMES = [
     gifts: [['Rose', 'speed boost'], ['Finger Heart', 'more fuse time'], ['Rosa', 'shield'], ['Perfume', 'drop the bomb (bad)'], ['Doughnut', 'freeze (bad)'], ['Paper Crane', 'skip half a level'], ['Hand Hearts', 'back a level (bad)'], ['Confetti', 'skip a level'], ['Corgi', 'detonate (bad)'], ['Money Gun', 'skip 2 levels']] },
   { id: 'goal-rush', name: '⚽ Goal Rush', about: 'Four teams race their balls into the net. Viewers comment 1, 2, 3 or 4 to join a team; their comments, likes, follows, shares and gifts push the team\'s ball forward. First team to 3 goals wins the round.',
     gifts: [['Any gift', 'pushes the sender\'s team forward (3 per coin)'], ['30+ coins (Doughnut…)', 'power shot'], ['100+ coins (Hand Hearts, Corgi…)', 'super strike: instant goal']] },
+  { id: 'last-stand', name: '⚔️ Last Stand Arena', about: 'A free-for-all arena. Viewers comment (or join the LIVE) during the join phase to spawn in as a fighter with their name and health bar; fighters battle by themselves. Likes heal, follows give a shield, shares a speed boost. Last fighter standing wins the round; a gift brings a fallen fighter back.',
+    gifts: [['Under 10 coins (Rose…)', 'weapon +1 tier'], ['10 to 99 coins (Doughnut…)', 'weapon +2 tiers'], ['100+ coins (Hand Hearts, Corgi…)', 'MEGA: Plasma Blade, shield, bigger fighter'], ['Any gift while knocked out', 'revive into the fight']] },
 ];
 /* Creators: invite links (the 7-day pass starts on the first click), each creator's pass and their LIVE stats. */
 async function ttCreators() {
