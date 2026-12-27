@@ -305,7 +305,7 @@ const FILTERS=[
  ['Game',['Shooter','Football','Zombies','Snow','Racing','Quiz']],
  ['Holiday',['Christmas','New Year','Valentine\'s Day','Easter','Halloween','Heritage Day']],
  ['Language',['English','Afrikaans','isiZulu','Portuguese','Spanish']],
- ['Category',['Scenes','Webcam frame','Goal bar','Top gifter','Chat on screen','Countdown','Kill/death counter']]
+ ['Category',['Scenes','Webcam frame','Goal bar','Top gifter','Chat on screen','Countdown']]
 ];
 const IC={
  goal:'<rect x="6" y="20" width="36" height="9" rx="4.5"/><path d="M8.5 24.5h16"/><path d="M33 12v-4M27 13l-2-3M39 13l2-3"/>',
@@ -313,14 +313,12 @@ const IC={
  alerts:'<path d="M14 30V21a10 10 0 0 1 20 0v9l3 4H11z"/><path d="M21 38a3 3 0 0 0 6 0"/><path d="M24 7v4M38 12l-3 3M10 12l3 3"/>',
  chat:'<path d="M7 14a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6h-9l-6 5v-5.5A6 6 0 0 1 7 19z"/><path d="M13 14h12M13 19h7"/><path d="M34 18h1a6 6 0 0 1 6 6v4a6 6 0 0 1-3 5v5l-5-4h-7a6 6 0 0 1-5-3"/>',
  countdown:'<circle cx="24" cy="27" r="13"/><path d="M24 20v7l5 3M20 8h8M24 8v6M36 15l2-2"/>',
- kd:'<path d="M24 6v8M24 34v8M6 24h8M34 24h8"/><circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="3"/>',
  gameplay:'<rect x="5" y="8" width="38" height="26" rx="3"/><rect x="9" y="22" width="12" height="8" rx="1.5"/><path d="M5 30h38M27 26h12"/><path d="M18 40h12"/>',
  scene:'<rect x="6" y="9" width="36" height="24" rx="4"/><path d="M18 40h12M24 33v7"/><path d="M13 16h10M13 21h6"/>',
  frame:'<rect x="6" y="12" width="28" height="24" rx="4"/><path d="M34 21l8-5v16l-8-5"/><circle cx="20" cy="24" r="5"/>'};
 const OV=[
  {id:'scene',title:'Scenes',cat:'Scenes',blurb:'Full-screen Starting soon, Be right back and Ending screens with your name and an optional countdown.',where:'full screen',q:'minutes=5',kind:'w',g:['#a78bfa','#4f46e5']},
  {id:'gameplay',title:'Gameplay scene',cat:'Scenes',blurb:'Sits on top of your game: your name, LIVE badge, latest follower, top gifter, latest gift and a goal bar, with a spot for your camera.',where:'over your game',q:'handle=yourname',kind:'w',g:['#fdba74','#9a3412']},
- {id:'kd',title:'K/D counter',cat:'Kill/death counter',blurb:'Kills, deaths, K/D ratio and kill streak on screen. Tap +KILL or +DEATH on your phone remote (or press K and D) and it updates live.',where:'top corner',q:'',kind:'w',g:['#86efac','#14532d']},
  {id:'frame',title:'Webcam frame',cat:'Webcam frame',blurb:'A frame around your camera with your name and a LIVE badge. The middle stays see-through.',where:'around your camera',q:'name=Your%20name',kind:'w',g:['#f9a8d4','#be185d']},
  {id:'goal',title:'Goal bar',cat:'Goal bar',blurb:'A progress bar for likes, follows, shares, chat or gifts. It celebrates when you hit the goal, then sets the next one.',where:'top of the screen',q:'goal=300',kind:'w',g:['#a98bd0','#c2434f']},
  {id:'top-gifters',title:'Top gifters',cat:'Top gifter',blurb:'A live leaderboard of who sent the most coins (or bits on Twitch) this stream. Your biggest fans get seen.',where:'top right',kind:'w',g:['#fcd34d','#c2410c']},
@@ -410,12 +408,11 @@ function builder(id,preset={}){
    scene:`${sel('b-scene','Screen',[['starting','Starting soon'],['brb','Be right back'],['ending','Ending']],preset.scene||'starting')}<label class="fl">Your name on screen (optional)<input id="b-handle" maxlength="40" placeholder="@yourname" value="${esc(THEMEUSER.user?'@'+THEMEUSER.user:'')}"></label><label class="fl">Countdown minutes (Starting soon / Be right back)<input id="b-min3" type="number" min="0" value="5"></label><label class="fl">Title (optional)<input id="b-stitle" maxlength="40"></label>`,
    gameplay:`${sel('b-cam','Camera spot',[['left','Bottom left'],['right','Bottom right'],['0','No camera']],'left')}<label class="fl">Name on the camera (optional)<input id="b-camname" maxlength="30"></label>${sel('b-gm','Goal counts',[['likes','Likes'],['follows','Follows'],['diamonds','Gift coins / bits']],'likes')}<label class="fl">Goal<input id="b-gg" type="number" min="1" value="5000"></label>`,
    frame:`<label class="fl">Name on the frame<input id="b-name" maxlength="40" placeholder="Your name" value="${esc(THEMEUSER.user?'@'+THEMEUSER.user:'')}"></label>${sel('b-live','LIVE badge',[['1','Show'],['0','Hide']],'1')}`,
-   kd:`${sel('b-pos','Position',[['left','Top left'],['right','Top right'],['center','Top middle']],'left')}<input type="hidden" id="b-kdid"><input type="hidden" id="b-kds"><div class="fl" id="b-kdbox"><button class="btn" type="button" id="b-kdmake">Make my K/D counter</button></div>`,
    countdown:`<label class="fl">Minutes<input id="b-min2" type="number" min="1" value="5"></label><label class="fl">Or count down to (time)<input id="b-to" type="time"></label><label class="fl">Title (optional)<input id="b-title" maxlength="40" placeholder="Starting soon"></label>`}[id];
   const d=document.createElement('div');d.className='bmodal';d.innerHTML=`<div class="bbox" role="dialog" aria-modal="true" aria-labelledby="bh"><button class="bx" data-bclose aria-label="Close">×</button>
    <h2 id="bh">${o.title}: your link</h2>
    <div class="bgrid"><form id="bform" class="bform">
-    ${['countdown','scene','frame','kd'].includes(id)?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></label>`}
+    ${['countdown','scene','frame'].includes(id)?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></label>`}
     ${sel('b-ver','Version',[['basic','Basic (free)'],['pro','Advanced (theme key)']],preset.theme?'pro':'basic')}
     ${sel('b-theme','Theme',THEMES.map(t=>[t.id,t.name]),preset.theme||(THEMES.find(t=>t.style===st&&(t.holiday||'')===ho)||THEMES[0]).id)}
     <label class="fl" id="b-keyl">Theme key<input id="b-key" maxlength="24" placeholder="HQ-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
@@ -445,20 +442,12 @@ function builder(id,preset={}){
     if(id==='scene'){if(v('b-scene')!=='starting')q.push('scene='+v('b-scene'));if(v('b-handle'))q.push('handle='+encodeURIComponent(v('b-handle')));const mm=parseInt(v('b-min3'))||0;if(mm&&v('b-scene')!=='ending')q.push('minutes='+mm);if(v('b-stitle'))q.push('title='+encodeURIComponent(v('b-stitle')))}
     if(id==='gameplay'){if(v('b-cam')!=='left')q.push('cam='+v('b-cam'));if(v('b-camname'))q.push('camname='+encodeURIComponent(v('b-camname')));if(v('b-gm')!=='likes')q.push('metric='+v('b-gm'));q.push('goal='+(parseInt(v('b-gg'))||5000))}
     if(id==='frame'){if(v('b-name'))q.push('name='+encodeURIComponent(v('b-name')));if(v('b-live')==='0')q.push('live=0')}
-    if(id==='kd'){if(v('b-kdid'))q.push('id='+v('b-kdid'));if(v('b-pos')!=='left')q.push('pos='+v('b-pos'))}
     if(id==='countdown'){if(v('b-to'))q.push('to='+v('b-to'));else q.push('minutes='+(parseInt(v('b-min2'))||5));if(v('b-title'))q.push('title='+encodeURIComponent(v('b-title')))}
     const url=location.origin+'/overlays/'+id+'/'+(q.length?'?'+q.join('&'):'');document.getElementById('b-url').value=url;
     const ul=document.getElementById('b-userl');if(ul)ul.firstChild.textContent=pfv==='twitch'?'Twitch channel':'TikTok username';
-    const k0=v('b-key');const need=(v('b-ver')==='pro'?(k0?'Advanced unlocks when your theme key matches this theme. ':`Advanced needs a theme key: buy ${esc(T(v('b-theme')).name)} (R${PRICE(T(v('b-theme')))}) on <a href="#theme-${v('b-theme')}" data-bclose>its theme page</a>, then paste the key you get. Without a key the link shows Basic. `):'Basic is free. ')+(id==='kd'?(v('b-kdid')?'Your counter is ready. Open the remote on your phone and tap +KILL / +DEATH during your match.':'Press <b>Make my K/D counter</b> to get your own counter and phone remote. Free, no sign-up.'):['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away: it reads your public chat, bits, subs and raids.':u?`TikTok needs a free HQ Live sign-up once: <a href="#games" data-after="trial" data-bclose>sign up free</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.');const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
+    const k0=v('b-key');const need=(v('b-ver')==='pro'?(k0?'Advanced unlocks when your theme key matches this theme. ':`Advanced needs a theme key: buy ${esc(T(v('b-theme')).name)} (R${PRICE(T(v('b-theme')))}) on <a href="#theme-${v('b-theme')}" data-bclose>its theme page</a>, then paste the key you get. Without a key the link shows Basic. `):'Basic is free. ')+(['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away: it reads your public chat, bits, subs and raids.':u?`TikTok needs a free HQ Live sign-up once: <a href="#games" data-after="trial" data-bclose>sign up free</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.');const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
     clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'+(v('b-ver')==='pro'?'':'&basic')},250)};
   d.addEventListener('input',upd);d.addEventListener('change',upd);upd();
-  if(id==='kd'){const box=document.getElementById('b-kdbox');
-   const ready=c=>{document.getElementById('b-kdid').value=c.id;document.getElementById('b-kds').value=c.secret;const rem=location.origin+'/overlays/kd/control.html?id='+c.id+'&s='+c.secret;
-    box.innerHTML=`<span>Phone remote (keep it private)</span><div class="lrow"><input id="b-rem" readonly value="${esc(rem)}"><button class="btn" type="button" id="b-remcopy">Copy</button></div><span class="note"><a href="${esc(rem)}" target="_blank" rel="noopener">Open the remote</a> · send it to your phone · <a href="#" id="b-kdnew">make a new counter</a></span>`;
-    document.getElementById('b-remcopy').onclick=()=>{navigator.clipboard?.writeText(rem).then(()=>toast('Remote link copied'))};
-    document.getElementById('b-kdnew').onclick=e=>{e.preventDefault();if(confirm('Make a brand new counter? Your old links stop being used.')){localStorage.removeItem('hq_kd');box.innerHTML='<button class="btn" type="button" id="b-kdmake">Make my K/D counter</button>';document.getElementById('b-kdid').value='';hook();upd()}};upd()};
-   const hook=()=>{const b=document.getElementById('b-kdmake');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='Making…';try{const r=await fetch('/api/kd',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});const j=await r.json();if(!r.ok||!j.id)throw 0;localStorage.setItem('hq_kd',JSON.stringify(j));ready(j)}catch{b.disabled=false;b.textContent='Try again';toast('Could not make the counter, try again')}}};
-   try{const c=JSON.parse(localStorage.getItem('hq_kd')||'null');if(c&&c.id)ready(c);else hook()}catch{hook()}}
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
 }
 function closeBuilder(){document.querySelector('.bmodal')?.remove();document.body.style.overflow=''}

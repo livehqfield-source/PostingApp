@@ -118,7 +118,6 @@ async function migrate() {
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN games TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN invite TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN overlays_until TEXT"); } catch { /* already there */ }
-  await db.execute("CREATE TABLE IF NOT EXISTS kd_counters (id TEXT PRIMARY KEY, secret TEXT NOT NULL, kills INTEGER NOT NULL DEFAULT 0, deaths INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
   await db.execute("CREATE TABLE IF NOT EXISTS overlay_keys (code TEXT PRIMARY KEY, theme TEXT NOT NULL, buyer TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
