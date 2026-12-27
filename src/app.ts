@@ -149,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/kd" || p.startsWith("/api/kd/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1251,6 +1251,38 @@ app.get("/api/overlays/key", async (c) => {
   if (!r || r.revoked || (theme && r.theme !== theme)) return c.json({ ok: false });
   const t = OVERLAY_THEMES[r.theme];
   return c.json({ ok: true, theme: r.theme, name: t?.name ?? r.theme, style: t?.style ?? "hq", holiday: t?.holiday ?? "" });
+});
+// K/D counter for streams: the overlay reads it, the streamer's remote (holding the secret) changes it.
+const kdId = (s: string) => s.replace(/[^a-z0-9]/gi, "").slice(0, 16);
+const kdRand = (n: number) => { const a = "abcdefghjkmnpqrstuvwxyz23456789", b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join(""); };
+type KdRow = { secret: string; kills: number; deaths: number; streak: number; best: number };
+const kdOut = (r: KdRow) => ({ kills: r.kills, deaths: r.deaths, streak: r.streak, best: r.best });
+app.post("/api/kd", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "x";
+  if (!tokenAllowed("kdnew:" + ip, 10, 60 * 60_000)) return c.json({ error: "too many" }, 429);
+  const id = kdRand(10), secret = kdRand(16), t = now();
+  await run("INSERT INTO kd_counters (id, secret, created_at, updated_at) VALUES (?,?,?,?)", id, secret, t, t);
+  return c.json({ id, secret });
+});
+app.get("/api/kd/:id", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const r = await get<KdRow>("SELECT secret, kills, deaths, streak, best FROM kd_counters WHERE id=?", kdId(c.req.param("id")));
+  return r ? c.json(kdOut(r)) : c.json({ error: "not found" }, 404);
+});
+app.post("/api/kd/:id", async (c) => {
+  const id = kdId(c.req.param("id"));
+  const b = z.object({ secret: z.string().max(40), op: z.enum(["kill", "death", "unkill", "undeath", "reset"]) }).parse(await c.req.json());
+  if (!tokenAllowed("kd:" + id, 600, 10 * 60_000)) return c.json({ error: "too many" }, 429);
+  const r = await get<KdRow>("SELECT secret, kills, deaths, streak, best FROM kd_counters WHERE id=?", id);
+  if (!r || r.secret !== b.secret) return c.json({ error: "wrong link" }, 403);
+  let { kills, deaths, streak, best } = r;
+  if (b.op === "kill") { kills++; streak++; best = Math.max(best, streak); }
+  else if (b.op === "death") { deaths++; streak = 0; }
+  else if (b.op === "unkill") { kills = Math.max(0, kills - 1); streak = Math.max(0, streak - 1); }
+  else if (b.op === "undeath") deaths = Math.max(0, deaths - 1);
+  else { kills = 0; deaths = 0; streak = 0; best = 0; }
+  await run("UPDATE kd_counters SET kills=?, deaths=?, streak=?, best=?, updated_at=? WHERE id=?", kills, deaths, streak, best, now(), id);
+  return c.json({ kills, deaths, streak, best });
 });
 app.get("/api/overlays/keys", async (c) => c.json({ keys: await all("SELECT code, theme, buyer, created_at, revoked FROM overlay_keys ORDER BY created_at DESC LIMIT 500"), themes: OVERLAY_THEMES }));
 app.post("/api/overlays/keys", async (c) => {

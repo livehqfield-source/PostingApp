@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>K/D remote · HQ Live</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0d12">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font-family:Inter,system-ui,sans-serif;background:#0b0d12;color:#f4f4f6;min-height:100vh;display:flex;flex-direction:column;padding:16px;gap:14px;user-select:none}
+h1{font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:#9aa0ad;display:flex;justify-content:space-between;align-items:center}
+h1 span{font-size:12px;color:#34d399}h1 span.off{color:#f87171}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div{background:#161a22;border-radius:12px;padding:10px 4px;text-align:center}
+.stats small{display:block;font-size:11px;letter-spacing:.12em;color:#9aa0ad;text-transform:uppercase}
+.stats b{font-size:28px;font-variant-numeric:tabular-nums}
+.stats .kd b{color:#fbbf24}
+.big{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:240px}
+button{font:inherit;border:0;border-radius:18px;color:#fff;cursor:pointer;touch-action:manipulation}
+.big button{font-size:clamp(26px,8vw,44px);font-weight:900;letter-spacing:.04em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.big button small{font-size:13px;font-weight:600;opacity:.75;letter-spacing:.08em}
+.kill{background:linear-gradient(160deg,#16a34a,#065f46)}.death{background:linear-gradient(160deg,#dc2626,#7f1d1d)}
+.big button:active{transform:scale(.97);filter:brightness(1.2)}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.row button{background:#1f2430;padding:14px 6px;font-size:14px;font-weight:700}
+.row button:active{background:#2a3140}
+.note{font-size:12.5px;color:#8b92a0;line-height:1.5}
+.note kbd{background:#1f2430;border-radius:4px;padding:1px 6px;font-family:inherit;color:#fff}
+.err{background:#7f1d1d;padding:12px;border-radius:12px;font-size:14px}
+</style></head>
+<body>
+<h1>K/D remote <span id="st">connecting…</span></h1>
+<div class="stats"><div><small>Kills</small><b id="k">0</b></div><div><small>Deaths</small><b id="d">0</b></div><div class="kd"><small>K/D</small><b id="r">0.00</b></div><div><small>Streak</small><b id="s">0</b></div></div>
+<div class="big"><button class="kill" data-op="kill">+ KILL<small>key K</small></button><button class="death" data-op="death">+ DEATH<small>key D</small></button></div>
+<div class="row"><button data-op="unkill">Undo kill</button><button data-op="undeath">Undo death</button><button data-op="reset" id="reset">Reset match</button></div>
+<p class="note">Keep this page open on your phone, or on your PC and press <kbd>K</kbd> for a kill and <kbd>D</kbd> for a death. The counter on stream updates in about 2 seconds. Keep this link private: anyone with it can change your numbers.</p>
+<script>
+{
+const P=new URLSearchParams(location.search),id=(P.get('id')||'').replace(/[^a-z0-9]/gi,''),secret=P.get('s')||'';
+const $=x=>document.getElementById(x);
+const show=v=>{$('k').textContent=v.kills;$('d').textContent=v.deaths;$('r').textContent=(v.deaths?v.kills/v.deaths:v.kills).toFixed(2);$('s').textContent=v.streak};
+const st=(t,ok)=>{$('st').textContent=t;$('st').className=ok?'':'off'};
+if(!id||!secret){document.body.insertAdjacentHTML('beforeend','<p class="err">This remote link is incomplete. Make a new K/D counter on the HQ Live overlays page.</p>')}
+let busy=Promise.resolve();
+const send=op=>{if(op==='reset'&&!confirm('Reset kills, deaths and streak to 0?'))return;if(navigator.vibrate)navigator.vibrate(op==='kill'||op==='death'?30:10);
+ busy=busy.then(async()=>{try{const r=await fetch('/api/kd/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,op})});const j=await r.json();if(!r.ok){st(j.error||'error',false);return}show(j);st('live',true)}catch{st('offline: retry',false)}})};
+document.querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.op)));
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==='k')send(e.shiftKey?'unkill':'kill');else if(k==='d')send(e.shiftKey?'undeath':'death')});
+const load=async()=>{try{const r=await fetch('/api/kd/'+id,{cache:'no-store'});if(r.ok){show(await r.json());st('live',true)}else st('not found',false)}catch{st('offline',false)}};
+if(id)load();
+}
+</script>
+</body></html>
