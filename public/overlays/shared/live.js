@@ -18,7 +18,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Looks
-  const STYLES = ['hq', 'neon', 'minimal', 'dark', 'light', 'retro', 'sporty', 'cartoon'];
+  const STYLES = ['hq', 'neon', 'minimal', 'dark', 'light', 'retro', 'sporty', 'cartoon', 'tactical', 'ranked', 'zone'];
   const HOL = {
     christmas: { a: '#e63946', b: '#2a9d8f', glyph: '❄' }, newyear: { a: '#ffd166', b: '#c0c0c0', glyph: '✦' },
     valentines: { a: '#ff4d6d', b: '#ff99ac', glyph: '♥' }, easter: { a: '#b8a1ff', b: '#8ce99a', glyph: '✿' },
@@ -26,7 +26,7 @@
   };
   const root = document.documentElement;
   let style = STYLES.includes(Q.get('style')) ? Q.get('style') : 'hq', hol = HOL[Q.get('holiday')], holName = Q.get('holiday') || '';
-  const fonts = { retro: 'Press+Start+2P', sporty: 'Big+Shoulders+Display:wght@800;900', cartoon: 'Fredoka:wght@500;700' };
+  const fonts = { retro: 'Press+Start+2P', sporty: 'Big+Shoulders+Display:wght@800;900', cartoon: 'Fredoka:wght@500;700', tactical: 'Teko:wght@500;600;700', ranked: 'Teko:wght@500;600;700', zone: 'Teko:wght@500;600;700' };
   const loadFont = st => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800' + (fonts[st] ? '&family=' + fonts[st] : '') + '&display=swap'; document.head.append(l); };
   const look = (st, hn) => {
     style = st; root.dataset.style = st; hol = HOL[hn]; holName = hn || '';

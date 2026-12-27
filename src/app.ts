@@ -1240,6 +1240,7 @@ const OVERLAY_THEMES: Record<string, { name: string; style: string; holiday?: st
   midnight: { name: "Midnight", style: "dark" }, daylight: { name: "Daylight", style: "light" },
   christmas: { name: "Christmas Cheer", style: "hq", holiday: "christmas" }, heritage: { name: "Heritage Day", style: "sporty", holiday: "heritage" },
   halloween: { name: "Halloween", style: "dark", holiday: "halloween" },
+  "frontline-mp": { name: "Frontline: Multiplayer", style: "tactical" }, "frontline-ranked": { name: "Frontline: Ranked", style: "ranked" }, "frontline-dropzone": { name: "Frontline: Drop Zone", style: "zone" },
 };
 app.get("/api/overlays/key", async (c) => {
   c.header("Cache-Control", "no-store");

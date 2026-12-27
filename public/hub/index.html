@@ -301,8 +301,8 @@ const OVERLAYS=[
 const FILTERS=[
  ['Type',['Themes','Alerts','Widgets']],
  ['Platform',['TikTok','Twitch']],
- ['Style',['HQ','Neon','Minimal','Dark','Light','Retro','Sporty','Cartoon']],
- ['Game',['Football','Zombies','Snow','Racing','Quiz']],
+ ['Style',['HQ','Neon','Minimal','Dark','Light','Retro','Sporty','Cartoon','Tactical','Ranked','Battle royale']],
+ ['Game',['Shooter','Football','Zombies','Snow','Racing','Quiz']],
  ['Holiday',['Christmas','New Year','Valentine\'s Day','Easter','Halloween','Heritage Day']],
  ['Language',['English','Afrikaans','isiZulu','Portuguese','Spanish']],
  ['Category',['Scenes','Webcam frame','Goal bar','Top gifter','Chat on screen','Countdown']]
@@ -325,6 +325,9 @@ const OV=[
  {id:'alerts',title:'Alerts',cat:'Alerts',blurb:'Pops up a thank-you card for every follow, gift, share, sub and raid, one at a time, with an optional chime.',where:'top centre',kind:'a',g:['#c4b5fd','#c2434f']}
 ];
 const THEMES=[
+ {id:'frontline-mp',name:'Frontline: Multiplayer',style:'tactical',game:'Shooter',price:199,blurb:'A tactical HUD with radar sweep, crosshair and map grid. Made for multiplayer shooter streams.'},
+ {id:'frontline-ranked',name:'Frontline: Ranked',style:'ranked',game:'Shooter',price:199,blurb:'Gold and crimson with rank badges from Bronze to Elite. Made for ranked grinds and climbing streams.'},
+ {id:'frontline-dropzone',name:'Frontline: Drop Zone',style:'zone',game:'Shooter',price:199,blurb:'A battle royale map with a closing zone and a flight path. Made for drop-in, last-squad-standing streams.'},
  {id:'hq',name:'HQ Live',style:'hq',blurb:'Our own look: deep purple with a green glow. Clean, bold and easy to read.'},
  {id:'neon',name:'Neon Night',style:'neon',blurb:'Pink and blue neon over a glowing grid, for late-night streams and gaming.'},
  {id:'match-day',name:'Match Day',style:'sporty',blurb:'A football pitch, bold stadium letters and lime green. Made for football and sports streams.'},
@@ -338,11 +341,12 @@ const THEMES=[
  {id:'halloween',name:'Halloween',style:'dark',holiday:'halloween',blurb:'Orange and purple on black, for spooky streams.'}
 ];
 const T=id=>THEMES.find(t=>t.id===id);
+const PRICE=t=>t.price||149,PAYEUR={149:'7.86',199:'10.50'};const payUrl=t=>'https://paypal.me/xxraichuxxza/'+(PAYEUR[PRICE(t)]||(PRICE(t)/18.95).toFixed(2))+'EUR';
 const tq=t=>[t.style!=='hq'?'style='+t.style:'',t.holiday?'holiday='+t.holiday:''].filter(Boolean);
 const ALERT_TYPES=[['follow','Follow','TikTok and Twitch'],['gift','Gift','Coins on TikTok, bits on Twitch'],['share','Share','TikTok'],['sub','Subscriber','Twitch'],['raid','Raid','Twitch']];
 let THEMEUSER={pf:'',user:''},themeTab='scenes';
 
-const SVAL={HQ:'hq',Neon:'neon',Minimal:'minimal',Dark:'dark',Light:'light',Retro:'retro',Sporty:'sporty',Cartoon:'cartoon'};
+const SVAL={HQ:'hq',Neon:'neon',Minimal:'minimal',Dark:'dark',Light:'light',Retro:'retro',Sporty:'sporty',Cartoon:'cartoon',Tactical:'tactical',Ranked:'ranked','Battle royale':'zone'};
 const HVAL={'Christmas':'christmas','New Year':'newyear',"Valentine's Day":'valentines','Easter':'easter','Halloween':'halloween','Heritage Day':'heritage'};
 const LVAL={English:'en',Afrikaans:'af',isiZulu:'zu',Portuguese:'pt',Spanish:'es'};
 const PICK={};FILTERS.forEach(([g])=>PICK[g]=new Set());
@@ -356,11 +360,11 @@ function prev(src,title,cls=''){return `<div class="ovp ${cls}"><iframe src="${s
 function wcard(o){return `<button type="button" class="wcard" data-ov="${o.id}"><span class="wban" style="--g1:${o.g[0]};--g2:${o.g[1]}"><svg viewBox="0 0 48 48" aria-hidden="true">${IC[o.id]}</svg></span><span class="wbody"><b>${o.title}</b><span>${o.id==='scene'||o.id==='frame'||o.id==='countdown'?'Any platform':'TikTok · Twitch'}</span></span></button>`}
 function ovCards(){
   const ty=PICK.Type,show=k=>!ty.size||ty.has(k),cats=PICK.Category,sts=PICK.Style,hos=PICK.Holiday;
-  const themes=THEMES.filter(t=>(!sts.size||[...sts].some(v=>SVAL[v]===t.style))&&(!hos.size||[...hos].some(v=>HVAL[v]===t.holiday)));
+  const gms=PICK.Game;const themes=THEMES.filter(t=>(!sts.size||[...sts].some(v=>SVAL[v]===t.style))&&(!hos.size||[...hos].some(v=>HVAL[v]===t.holiday))&&(!gms.size||!t.game||gms.has(t.game)));
   const widgets=OV.filter(o=>o.kind==='w'&&(!cats.size||cats.has(o.cat)));
   const extra=looks().filter(q=>q.startsWith('lang='));
-  let out=PICK.Game.size?`<p class="note ovnote">Every overlay works with every game, including ${esc([...PICK.Game].join(', '))}.</p>`:'';
-  if(show('Themes'))out+=`<section class="ovsec"><div class="sh"><h2>Themes</h2><span class="note">${themes.length} theme${themes.length===1?'':'s'} · each one is a full matching set</span></div>${themes.length?`<div class="ovgrid">${themes.map(t=>`<a class="ovc tcard" href="#theme-${t.id}">${prev('/overlays/scene/?'+['preview','minutes=5'].concat(tq(t),extra).join('&'),t.name)}<div class="body"><span class="tag">Theme · 9 pieces</span><h3>${t.name}</h3><p>${t.blurb}</p></div></a>`).join('')}</div>`:`<div class="empty"><h3>No themes match</h3><p>Try another style or holiday, or ask us to make one for you.</p></div>`}</section>`;
+  let out=PICK.Game.size?`<p class="note ovnote">Showing themes made for ${esc([...PICK.Game].join(', '))}, plus our all-round themes that suit any game.</p>`:'';
+  if(show('Themes'))out+=`<section class="ovsec"><div class="sh"><h2>Themes</h2><span class="note">${themes.length} theme${themes.length===1?'':'s'} · each one is a full matching set</span></div>${themes.length?`<div class="ovgrid">${themes.map(t=>`<a class="ovc tcard" href="#theme-${t.id}">${prev('/overlays/scene/?'+['preview','minutes=5'].concat(tq(t),extra).join('&'),t.name)}<div class="body"><span class="tag">Theme · 9 pieces · Advanced R${PRICE(t)}</span><h3>${t.name}</h3><p>${t.blurb}</p></div></a>`).join('')}</div>`:`<div class="empty"><h3>No themes match</h3><p>Try another style or holiday, or ask us to make one for you.</p></div>`}</section>`;
   if(show('Alerts'))out+=`<section class="ovsec"><div class="sh"><h2>Alerts</h2><span class="note">Follow, gift, share, sub and raid alerts in each theme's look</span></div><div class="ovgrid">${themes.map(t=>`<a class="ovc tcard" href="#theme-${t.id}-alerts">${prev('/overlays/alerts/?'+['preview','test=follow'].concat(tq(t),extra).join('&'),t.name+' alerts','z')}<div class="body"><span class="tag">Alert set · 5 alerts</span><h3>${t.name} alerts</h3></div></a>`).join('')}</div></section>`;
   if(show('Widgets'))out+=`<section class="ovsec"><div class="sh"><h2>Widgets</h2><span class="note">Use them on their own, in any style</span></div>${widgets.length?`<div class="wgrid">${widgets.map(wcard).join('')}</div>`:`<div class="empty"><h3>No widgets match</h3><p>Clear the Category filter to see them all.</p></div>`}</section>`;
   return out;
@@ -377,7 +381,7 @@ function themeView(id,tab){
    <div class="tinfo"><span class="pill">Theme</span><h1>${t.name}</h1><p class="lead">${t.blurb}</p>
     <ul class="tlist"><li><b>3</b> scenes</li><li><b>1</b> webcam frame</li><li><b>5</b> alerts</li><li><b>4</b> widgets</li></ul>
     <div class="vtog" role="group" aria-label="Preview version"><button type="button" data-ver="pro" aria-pressed="true">Advanced</button><button type="button" data-ver="basic" aria-pressed="false">Basic (free)</button></div>
-    <div class="buy"><div><b>Advanced: R149</b><span>Pay once, keep it. Basic is free.</span></div><a class="btn" href="https://paypal.me/xxraichuxxza/7.86EUR" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn ghost" href="https://wa.me/27674072899?text=${encodeURIComponent("Hi HQ Live, I paid R149 for the "+t.name+" theme (Advanced). Please send my theme key.")}" target="_blank" rel="noopener">I've paid: get my key</a></div>
+    <div class="buy"><div><b>Advanced: R${PRICE(t)}</b><span>Pay once, keep it. Basic is free.</span></div><a class="btn" href="${payUrl(t)}" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn ghost" href="https://wa.me/27674072899?text=${encodeURIComponent("Hi HQ Live, I paid R"+PRICE(t)+" for the "+t.name+" theme (Advanced). Please send my theme key.")}" target="_blank" rel="noopener">I've paid: get my key</a></div>
     <form class="tuser" id="tuser"><label class="fl">Your username, so every link is ready to paste<div class="lrow">${sel('t-pf','',[['tiktok','TikTok'],['twitch','Twitch']],THEMEUSER.pf||(first('Platform')==='Twitch'?'twitch':'tiktok')).replace(/<label class="fl">|<\/label>/g,'')}<input id="t-un" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></div></label></form>
    </div></div>
   <div class="ttabs" role="tablist">${[['scenes','Scenes'],['alerts','Alerts'],['widgets','Widgets']].map(([k,n])=>`<button type="button" role="tab" aria-selected="${themeTab===k}" data-ttab="${k}">${n}</button>`).join('')}</div>
@@ -437,7 +441,7 @@ function builder(id,preset={}){
     if(id==='countdown'){if(v('b-to'))q.push('to='+v('b-to'));else q.push('minutes='+(parseInt(v('b-min2'))||5));if(v('b-title'))q.push('title='+encodeURIComponent(v('b-title')))}
     const url=location.origin+'/overlays/'+id+'/'+(q.length?'?'+q.join('&'):'');document.getElementById('b-url').value=url;
     const ul=document.getElementById('b-userl');if(ul)ul.firstChild.textContent=pfv==='twitch'?'Twitch channel':'TikTok username';
-    const k0=v('b-key');const need=(v('b-ver')==='pro'?(k0?'Advanced unlocks when your theme key matches this theme. ':`Advanced needs a theme key: <a href="#ovprices" data-bclose data-goov>buy this theme for R149</a>, then paste the key you get. Without a key the link shows Basic. `):'Basic is free. ')+(['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away: it reads your public chat, bits, subs and raids.':u?`TikTok needs a free HQ Live sign-up once: <a href="#games" data-after="trial" data-bclose>sign up free</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.');const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
+    const k0=v('b-key');const need=(v('b-ver')==='pro'?(k0?'Advanced unlocks when your theme key matches this theme. ':`Advanced needs a theme key: buy ${esc(T(v('b-theme')).name)} (R${PRICE(T(v('b-theme')))}) on <a href="#theme-${v('b-theme')}" data-bclose>its theme page</a>, then paste the key you get. Without a key the link shows Basic. `):'Basic is free. ')+(['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away: it reads your public chat, bits, subs and raids.':u?`TikTok needs a free HQ Live sign-up once: <a href="#games" data-after="trial" data-bclose>sign up free</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.');const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
     clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'+(v('b-ver')==='pro'?'':'&basic')},250)};
   d.addEventListener('input',upd);d.addEventListener('change',upd);upd();
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
@@ -447,12 +451,12 @@ function overlaysView(){
   return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
    <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
    <div id="picks"></div></details>
-  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick a theme, choose your look, copy your link into TikTok LIVE Studio or OBS. Every theme is free in Basic; upgrade any theme to Advanced for R149, once.</p></div>
+  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick a theme, choose your look, copy your link into TikTok LIVE Studio or OBS. Every theme is free in Basic; upgrade any theme to Advanced from R149, once.</p></div>
   <div id="ovcards"></div>
   <section id="ovprices" style="margin-top:34px"><h2>Theme prices</h2><p class="note">Every theme comes in two versions. Pay once per theme and it's yours to keep. No monthly fees.</p><div class="plans3 plans2">
    <div><h3>Basic</h3><div class="pr">Free <small>every theme</small></div><ul><li>Scenes, alerts and widgets in the theme's colours</li><li>Works on TikTok and Twitch</li><li>Small "HQ Live" tag in the corner</li></ul><button class="btn ghost" type="button" data-go="ovcards">Pick a theme</button></div>
-   <div class="hot"><h3>Advanced</h3><div class="pr">R149 <small>per theme, once</small></div><ul><li>Full animated artwork on every scene</li><li>Countdown tiles, name badge, LIVE badge and scrolling bar</li><li>Alerts with icons, confetti, shine, timer and sound</li><li>Your own colour, holiday effects, no HQ Live tag</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/7.86EUR" target="_blank" rel="noopener">Pay R149 with PayPal</a></div>
-  </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us on 067 407 2899 with the theme you chose and we'll send your theme key. Paste it into the link builder and your links switch to Advanced.</p></section>
+   <div class="hot"><h3>Advanced</h3><div class="pr">From R149 <small>per theme, once</small></div><ul><li>Full animated artwork on every scene</li><li>Countdown tiles, name badge, LIVE badge and scrolling bar</li><li>Alerts with icons, confetti, shine, timer and sound</li><li>Your own colour, holiday effects, no HQ Live tag</li></ul><button class="btn" type="button" data-go="ovcards">Choose a theme to buy</button></div>
+  </div><p class="note" style="margin-top:12px">Most themes are R149; detailed themes for trending games, like the Frontline shooter themes, are R199. Buy from the theme's page. PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us on 067 407 2899 with the theme you chose and we'll send your theme key. Paste it into the link builder and your links switch to Advanced.</p></section>
   <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:28px"><div><span class="pill">Custom overlays</span><h2 style="font-size:32px">Want something made just for you?</h2><p class="lead">Your logo, your colours, your own idea. Tick what you want in the filters above and send us your picks.</p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask for a custom overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
 }
 function gamesView(){
