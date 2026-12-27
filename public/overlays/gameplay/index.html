@@ -94,11 +94,32 @@ html:not(.pro) .cbr{display:none}
 html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh{border:0;background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--panel) 80%,var(--acc)));box-shadow:inset 0 -.2rem 0 var(--acc)}
 html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cbr{border-color:var(--acc)}
 @media(max-aspect-ratio:1/1){.camh{height:1.7rem;font-size:.75em}}
+
+/* ---- Frontline camera: military-shooter HUD frame (Advanced) ---- */
+.chud,.camh .rk,.camh .sig{display:none}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam{--cut:1.1rem;clip-path:none;background-clip:padding-box}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam::before,html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cbr{display:none}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .chud{display:block;position:absolute;inset:-.35rem;width:calc(100% + .7rem);height:calc(100% + .7rem);overflow:visible;pointer-events:none;filter:drop-shadow(0 0 .35rem #000a)}
+.chud .fr{fill:none;stroke:#f4f1e6;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.chud .ac{fill:none;stroke:var(--acc);stroke-width:3.2;vector-effect:non-scaling-stroke}
+.chud .tk{stroke:#f4f1e6aa;stroke-width:1;vector-effect:non-scaling-stroke}
+.chud .gl{fill:#0b0d0a;opacity:.0}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh{left:-.35rem;right:auto;bottom:calc(100% + .45rem);height:2.2rem;padding:0 1.6rem 0 .5rem;gap:.55rem;border:0;border-radius:0;background:linear-gradient(90deg,#0c0f0bf2,#1a1f16e6);box-shadow:inset .22rem 0 0 var(--acc),0 .2rem .6rem #0008;clip-path:polygon(0 0,calc(100% - 1.1rem) 0,100% 100%,0 100%);color:#f4f1e6}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh::after{content:"";position:absolute;left:.22rem;right:1.1rem;bottom:0;height:1px;background:linear-gradient(90deg,#f4f1e680,transparent)}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .rk{display:block;flex:none;width:1.35rem;height:1.35rem}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .un{flex:none;max-width:12rem;font-family:Teko,sans-serif;font-weight:600;font-size:1.25em;letter-spacing:.08em;line-height:1;padding-top:.15rem}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .sig{display:flex;align-items:flex-end;gap:.12rem;height:.9rem;flex:none}
+.camh .sig i{width:.2rem;background:#f4f1e6}.camh .sig i:nth-child(1){height:30%}.camh .sig i:nth-child(2){height:55%}.camh .sig i:nth-child(3){height:80%}.camh .sig i:nth-child(4){height:100%;opacity:.35}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .lvb{border-radius:0;background:#d7261e;padding:.25em .6em .15em;font-size:.8em;clip-path:polygon(.35rem 0,100% 0,calc(100% - .35rem) 100%,0 100%)}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .rd{width:.6rem;height:.6rem;background:#ff3b30;box-shadow:0 0 .6rem #ff3b30}
+.cop{display:none}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cop{display:block;position:absolute;right:.6rem;bottom:.45rem;font:600 .78rem Teko,sans-serif;letter-spacing:.2em;color:#f4f1e6cc;text-shadow:0 0 .3rem #000}
+@media(max-aspect-ratio:1/1){html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh{height:1.9rem}html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .un{max-width:40vw;font-size:1.05em}}
 </style></head>
 <body>
 <div class="game">YOUR GAME</div>
 <div class="feed" id="feed"></div><div class="cmp"><div class="rail" id="rail"></div></div><div class="rec"><b></b>REC</div><i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
-<div class="cam" id="cam"><div class="camh"><b class="rd"></b><span class="un" id="camn"></span><span class="lvb">LIVE</span></div><i class="cbr a"></i><i class="cbr b"></i><i class="cbr c"></i><i class="cbr d"></i></div>
+<div class="cam" id="cam"><div class="camh"><svg class="rk" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6l7-4 7 4v3l-7-4-7 4zM3 11l7-4 7 4v3l-7-4-7 4zM3 16l7-4 7 4v2.5l-7-4-7 4z" fill="var(--acc)"/></svg><span class="un" id="camn"></span><span class="sig"><i></i><i></i><i></i><i></i></span><b class="rd"></b><span class="lvb">LIVE</span></div><svg class="chud" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><polygon class="fr" points="5,1 95,1 99,7 99,53 95,59 5,59 1,53 1,7"/><polyline class="ac" points="1,15 1,7 5,1 17,1"/><polyline class="ac" points="83,59 95,59 99,53 99,45"/><line class="tk" x1="30" y1="1" x2="30" y2="3.2"/><line class="tk" x1="40" y1="1" x2="40" y2="2.4"/><line class="tk" x1="50" y1="1" x2="50" y2="3.8"/><line class="tk" x1="60" y1="1" x2="60" y2="2.4"/><line class="tk" x1="70" y1="1" x2="70" y2="3.2"/><line class="tk" x1="99" y1="22" x2="97.4" y2="22"/><line class="tk" x1="99" y1="30" x2="96.6" y2="30"/><line class="tk" x1="99" y1="38" x2="97.4" y2="38"/><line class="tk" x1="1" y1="30" x2="3.4" y2="30"/></svg><span class="cop">CAM 01</span><i class="cbr a"></i><i class="cbr b"></i><i class="cbr c"></i><i class="cbr d"></i></div>
 <div class="gbar panel" id="g"><i class="haz"></i>
  <div class="me"><span class="dot" id="dot">?</span><b id="hn" class="head"></b><span class="lv">LIVE</span></div>
  <div class="stat"><small id="l1"></small><b id="lf"></b></div>
