@@ -24,9 +24,8 @@ html.preview .game{position:fixed;inset:0;background:radial-gradient(60% 50% at 
 .cam.right{left:auto;right:1rem}
 .cam::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:.3rem;background:linear-gradient(135deg,var(--acc2),var(--acc));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 html.preview .cam{background:radial-gradient(circle at 50% 40%,#d9b38c 0 13%,transparent 13.5%),radial-gradient(ellipse at 50% 100%,#3b4a6b 0 34%,transparent 34.5%),#2a2640}
-.cam span{position:absolute;left:.6rem;top:-.75rem;font-size:.6em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.25em .7em;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff}
 /* portrait (TikTok vertical): bar at the top, camera top right */
-@media(max-aspect-ratio:1/1){.gbar{top:1rem;bottom:auto;flex-wrap:wrap;gap:.6rem}.stat,.mini{flex:1 1 40%;border-left:0;padding-left:0}.cam{top:auto;bottom:1rem;left:auto;right:1rem;width:42vw}.cam.right{right:1rem}}
+@media(max-aspect-ratio:1/1){.gbar{top:1rem;bottom:auto;flex-wrap:wrap;gap:.6rem}.stat,.mini{flex:1 1 40%;border-left:0;padding-left:0}.cam{top:auto;bottom:1rem;left:auto;right:1rem;width:58vw}.cam.right{right:1rem}}
 /* Advanced extras */
 .acc-l,.acc-r{position:fixed;top:1rem;width:2.6rem;height:2.6rem;border:.22rem solid var(--acc2)}
 .acc-l{left:1rem;border-right:0;border-bottom:0}.acc-r{right:1rem;border-left:0;border-bottom:0}
@@ -55,8 +54,6 @@ html:not(.pro) .stat b.flash{animation:none}
 :root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mini .tr{height:.8rem;border-radius:.1rem;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--fg) 16%,transparent) 0 .5rem,transparent .5rem .7rem)}
 :root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mini .fl{border-radius:0;background:repeating-linear-gradient(90deg,var(--acc) 0 .5rem,transparent .5rem .7rem)}
 :root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .me .dot{border-radius:.15rem;font-family:"Saira Stencil One",sans-serif;font-weight:400}
-html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam span{left:.8rem;top:auto;bottom:-.9rem;border-radius:.6rem .6rem .6rem .6rem/.9rem;padding:.35em 1em .35em 1.7em;background:linear-gradient(135deg,#e8e8e8,#8d8d8d 55%,#d0d0d0);color:#1a1a1a;font:400 .7rem "Saira Stencil One",sans-serif;box-shadow:0 .15rem .4rem #0007}
-html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam span::before{content:"";position:absolute;left:.55rem;top:50%;width:.45rem;height:.45rem;border-radius:50%;transform:translateY(-50%);background:#333;box-shadow:inset 0 0 0 .1rem #999}
 html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cam::before{padding:.35rem;background:repeating-linear-gradient(-45deg,var(--acc) 0 .5rem,color-mix(in srgb,var(--acc) 40%,#111) .5rem 1rem)}
 html.pro:root[data-style=tactical] .cam::before{background:repeating-linear-gradient(-45deg,#e0b84a 0 .5rem,#2c321a .5rem 1rem)}
 :root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .acc-l,:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .acc-r{border-color:var(--acc)}
@@ -78,12 +75,30 @@ html.pro:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .mmap{d
 .mmap .en{position:absolute;width:.5rem;height:.5rem;border-radius:50%;background:#ef4444;box-shadow:0 0 .5rem #ef4444;animation:ping 3.2s infinite}
 @keyframes ping{0%,100%{opacity:.15}10%{opacity:1}40%{opacity:.4}}
 .mmap .nn{position:absolute;left:50%;top:.2rem;transform:translateX(-50%);font:600 .8rem Teko,sans-serif;color:var(--acc)}
-@media(max-aspect-ratio:1/1){.mmap{display:none!important}.feed{top:auto!important;bottom:calc(42vw*9/16 + 2.5rem);right:1rem;width:70vw!important}}
+@media(max-aspect-ratio:1/1){.mmap{display:none!important}.feed{top:auto!important;bottom:calc(58vw*9/16 + 4.4rem);right:1rem;width:70vw!important}}
+
+/* camera header: username + flashing red dot + LIVE */
+.camh{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;gap:.5rem;height:2rem;padding:0 .7rem;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:var(--rad) var(--rad) 0 0;font-weight:800;font-size:.85em;white-space:nowrap}
+.camh .rd{flex:none;width:.7rem;height:.7rem;border-radius:50%;background:#ff2d2d;box-shadow:0 0 .55rem #ff2d2d;animation:rdot 1s ease-in-out infinite}
+@keyframes rdot{50%{opacity:.15;box-shadow:none}}
+.camh .un{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--head)}
+.camh .lvb{flex:none;font-size:.72em;font-weight:900;letter-spacing:.14em;color:#fff;background:#ff2d2d;border-radius:.25em;padding:.2em .55em}
+.cam{border-top-left-radius:0;border-top-right-radius:0}
+.cam::before{border-top-left-radius:0;border-top-right-radius:0}
+.cbr{position:absolute;width:1.3rem;height:1.3rem;border:.2rem solid #fff;opacity:.9;pointer-events:none}
+.cbr.a{left:.6rem;top:.6rem;border-right:0;border-bottom:0}.cbr.b{right:.6rem;top:.6rem;border-left:0;border-bottom:0}.cbr.c{left:.6rem;bottom:.6rem;border-right:0;border-top:0}.cbr.d{right:.6rem;bottom:.6rem;border-left:0;border-top:0}
+html:not(.pro) .cbr{display:none}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh{font-family:Teko,sans-serif;font-size:1.05em;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .un{font-family:"Saira Stencil One",sans-serif;font-weight:400;font-size:.9em}
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh .lvb{font-family:Teko,sans-serif;font-size:.85em;letter-spacing:.12em}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .camh{border:0;background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--panel) 80%,var(--acc)));box-shadow:inset 0 -.2rem 0 var(--acc)}
+html.pro:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .cbr{border-color:var(--acc)}
+@media(max-aspect-ratio:1/1){.camh{height:1.7rem;font-size:.75em}}
 </style></head>
 <body>
 <div class="game">YOUR GAME</div>
 <div class="feed" id="feed"></div><div class="cmp"><div class="rail" id="rail"></div></div><div class="rec"><b></b>REC</div><i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
-<div class="cam" id="cam"><span id="camn"></span></div>
+<div class="cam" id="cam"><div class="camh"><b class="rd"></b><span class="un" id="camn"></span><span class="lvb">LIVE</span></div><i class="cbr a"></i><i class="cbr b"></i><i class="cbr c"></i><i class="cbr d"></i></div>
 <div class="gbar panel" id="g"><i class="haz"></i>
  <div class="me"><span class="dot" id="dot">?</span><b id="hn" class="head"></b><span class="lv">LIVE</span></div>
  <div class="stat"><small id="l1"></small><b id="lf"></b></div>
@@ -99,7 +114,7 @@ $('hn').textContent=hn||'LIVE';$('dot').textContent=(hn[1]||'L').toUpperCase();$
 $('l1').textContent=t('latestf');$('l2').textContent=t('topg');$('l3').textContent=t('lastgift');
 ['lf','tg','lg'].forEach(i=>$(i).textContent=t('nobody'));
 $('tl').textContent=str('tagline',hn?`${t('follow')} ${hn}`:t('support'));
-const cam=Q.get('cam');if(cam==='0')$('cam').remove();else{if(cam==='right')$('cam').classList.add('right');const cn=str('camname','');if(cn)$('camn').textContent=cn;else $('camn').remove()}
+const cam=Q.get('cam');if(cam==='0')$('cam').remove();else{if(cam==='right')$('cam').classList.add('right');$('camn').textContent=str('camname','')||hn||'LIVE'}
 if(!Q.has('preview'))document.querySelector('.game').remove();
 const metric=['likes','follows','diamonds'].includes(Q.get('metric'))?Q.get('metric'):'likes';let goal=num('goal',{likes:5000,follows:50,diamonds:1000}[metric]),n=0;
 $('gl').textContent=t(metric);
