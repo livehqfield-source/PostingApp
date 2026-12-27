@@ -148,6 +148,33 @@ html:not(.pro) .aur i{animation:none}
 :root[data-style=zone] .big{background:linear-gradient(180deg,#fff 40%,#22d3ee);-webkit-background-clip:text;background-clip:text}
 :root[data-style=zone] .tile{background:#04161be6;border-color:#22d3ee55;box-shadow:inset 0 -.5vmin 0 #ef4444}
 :root[data-style=zone] .brk{border-color:#22d3ee}
+
+/* ---- Frontline cinematic FX (Advanced; decor is hidden in Basic) ---- */
+.fl-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.beam{position:absolute;bottom:-10vmin;width:34vmin;height:130vmin;transform-origin:50% 100%;background:linear-gradient(0deg,var(--bc,#fff3c440),transparent 85%);clip-path:polygon(44% 100%,56% 100%,100% 0,0 0);filter:blur(.6vmin);mix-blend-mode:screen;animation:sweepL 9s ease-in-out infinite alternate}
+.beam.l{left:8%}.beam.r{right:8%;animation-name:sweepR;animation-duration:11s}
+@keyframes sweepL{from{transform:rotate(-34deg)}to{transform:rotate(18deg)}}
+@keyframes sweepR{from{transform:rotate(30deg)}to{transform:rotate(-20deg)}}
+.smk{position:absolute;width:70vmin;height:34vmin;border-radius:50%;background:radial-gradient(closest-side,#c8c2a833,transparent);filter:blur(3vmin);animation:drift 26s linear infinite}
+@keyframes drift{from{transform:translateX(-60vmin)}to{transform:translateX(140vw)}}
+.trc{position:absolute;height:.35vmin;width:22vmin;border-radius:9px;background:linear-gradient(90deg,transparent,#ffd27a,#fff);box-shadow:0 0 1.4vmin #ffb02e;opacity:0;animation:trace 5.5s linear infinite}
+@keyframes trace{0%{opacity:0;transform:translateX(-30vmin) rotate(var(--a))}2%{opacity:1}12%{opacity:1;transform:translateX(130vw) rotate(var(--a))}13%,100%{opacity:0;transform:translateX(130vw) rotate(var(--a))}}
+.spk{position:absolute;bottom:-2vmin;width:.55vmin;height:.55vmin;border-radius:50%;background:#ffb547;box-shadow:0 0 1vmin #ff8a00;animation:rise linear infinite}
+@keyframes rise{from{transform:translate(0,0);opacity:0}10%{opacity:1}to{transform:translate(var(--dx),-80vh);opacity:0}}
+.flash{position:absolute;inset:0;background:radial-gradient(circle at var(--fx,70%) 40%,#ffe9b066,transparent 40%);opacity:0;animation:flash 7s infinite}
+@keyframes flash{0%,91%,100%{opacity:0}92%{opacity:1}94%{opacity:0}95.5%{opacity:.7}97%{opacity:0}}
+:root[data-style=ranked] .beam{--bc:#f5c54240}:root[data-style=zone] .beam{--bc:#22d3ee38}
+:root[data-style=zone] .trc{background:linear-gradient(90deg,transparent,#67e8f9,#fff);box-shadow:0 0 1.4vmin #22d3ee}
+/* glitch-in title + periodic glitch */
+html.pro:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .big{animation:gin 1.1s steps(1) both,gl 6s 2s infinite}
+@keyframes gin{0%{opacity:0;clip-path:inset(40% 0 45% 0);transform:translateX(-2vmin)}15%{opacity:1;clip-path:inset(10% 0 70% 0);transform:translateX(1.5vmin)}30%{clip-path:inset(60% 0 5% 0);transform:translateX(-1vmin)}45%{clip-path:inset(0 0 0 0);transform:none;filter:drop-shadow(.6vmin 0 #ef4444) drop-shadow(-.6vmin 0 #22d3ee)}60%{filter:none}100%{opacity:1;clip-path:none;transform:none}}
+@keyframes gl{0%,93%,100%{transform:none;filter:none}94%{transform:translateX(.8vmin) skewX(-6deg);filter:drop-shadow(.5vmin 0 #ef4444) drop-shadow(-.5vmin 0 #22d3ee)}96%{transform:translateX(-.6vmin);filter:none}97%{transform:translateX(.3vmin) skewX(3deg)}}
+/* Basic gets some style too: glow + slow light sweep across the title */
+:root:is([data-style=tactical],[data-style=ranked],[data-style=zone]) .big{position:relative;filter:drop-shadow(0 .6vmin 2vmin #0009)}
+html:not(.pro):is([data-style=tactical],[data-style=ranked],[data-style=zone]) .big{background-size:250% 100%;background-image:linear-gradient(100deg,var(--b1,#f6f0d8) 40%,#fff 48%,var(--b1,#f6f0d8) 56%),none;animation:shine 5s linear infinite}
+:root[data-style=ranked]{--b1:#f5c542}:root[data-style=zone]{--b1:#a5f3fc}
+@keyframes shine{from{background-position:120% 0}to{background-position:-120% 0}}
+html:not(.pro):is([data-style=tactical],[data-style=ranked],[data-style=zone]) .scene::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,#ffffff06 0 1.2vmin,transparent 1.2vmin 2.4vmin);pointer-events:none}
 /* hq: aurora ribbons */
 .rib{position:absolute;left:-20%;right:-20%;height:24vmin;top:58%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc2) 55%,transparent),color-mix(in srgb,var(--acc) 55%,transparent),transparent);filter:blur(2.5vmin);transform:rotate(-8deg);animation:ribbon 12s ease-in-out infinite alternate;opacity:.6}
 .rib.b{top:22%;transform:rotate(10deg);animation-delay:-6s;opacity:.4}
@@ -196,6 +223,12 @@ else if(style==='ranked'){add('<div class="rays"></div><svg class="emb" viewBox=
 else if(style==='zone'){add('<div class="layer map"></div><div class="gas"></div><div class="ring"></div><div class="path"><span class="plane">✈</span></div>');[['DROP ZONE <b>ALPHA</b>',6,20],['PLAYERS <b>150</b>',6,26],['ZONE CLOSING',78,20]].forEach(([t,x,y])=>add(`<span class="coord" style="left:${x}%;top:${y}%">${t.replace(/<b>/g,'<b style="color:#fff">')}</span>`))}
 else if(style==='minimal')add('<div class="layer lines"></div>');
 else if(style==='dark')for(let i=0;i<40;i++)add(`<i class="part" style="left:${Math.random()*100}%;animation-duration:${14+Math.random()*20}s;animation-delay:-${Math.random()*30}s;opacity:${.15+Math.random()*.5}"></i>`);
+
+if(['tactical','ranked','zone'].includes(style)){let f='<div class="fl-fx"><div class="beam l"></div><div class="beam r"></div><div class="flash" style="--fx:'+(style==='zone'?'30%':'72%')+'"></div>';
+ [[18,0],[55,-9],[78,-17]].forEach(([y,d])=>f+=`<div class="smk" style="top:${y}%;animation-delay:${d}s"></div>`);
+ [[22,-4,0],[64,3,-1.8],[38,-2,-3.6]].forEach(([y,a,d])=>f+=`<div class="trc" style="top:${y}%;--a:${a}deg;animation-delay:${d}s"></div>`);
+ for(let i=0;i<22;i++)f+=`<i class="spk" style="left:${Math.random()*100}%;--dx:${(Math.random()*16-8).toFixed(1)}vmin;animation-duration:${(6+Math.random()*7).toFixed(1)}s;animation-delay:-${(Math.random()*12).toFixed(1)}s"></i>`;
+ add(f+'</div>')}
 else add('<div class="rib"></div><div class="rib b"></div>');
 });
 HQ.ready.then(()=>{if(HQ.glyph)for(let i=0;i<22;i++)add(`<span class="fall" style="left:${Math.random()*100}vw;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s;font-size:${2+Math.random()*3}vmin">${HQ.glyph}</span>`)});
