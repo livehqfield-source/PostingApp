@@ -24,19 +24,39 @@
     valentines: { a: '#ff4d6d', b: '#ff99ac', glyph: '♥' }, easter: { a: '#b8a1ff', b: '#8ce99a', glyph: '✿' },
     halloween: { a: '#ff7b00', b: '#8f2bff', glyph: '✶' }, heritage: { a: '#007a4d', b: '#ffb612', glyph: '★' },
   };
-  const style = STYLES.includes(Q.get('style')) ? Q.get('style') : 'hq';
   const root = document.documentElement;
-  root.dataset.style = style;
-  const hol = HOL[Q.get('holiday')];
-  if (hol) { root.dataset.holiday = Q.get('holiday'); root.style.setProperty('--acc', hol.a); root.style.setProperty('--acc2', hol.b); }
+  let style = STYLES.includes(Q.get('style')) ? Q.get('style') : 'hq', hol = HOL[Q.get('holiday')], holName = Q.get('holiday') || '';
+  const fonts = { retro: 'Press+Start+2P', sporty: 'Big+Shoulders+Display:wght@800;900', cartoon: 'Fredoka:wght@500;700' };
+  const loadFont = st => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800' + (fonts[st] ? '&family=' + fonts[st] : '') + '&display=swap'; document.head.append(l); };
+  const look = (st, hn) => {
+    style = st; root.dataset.style = st; hol = HOL[hn]; holName = hn || '';
+    if (hol) { root.dataset.holiday = hn; root.style.setProperty('--acc', hol.a); root.style.setProperty('--acc2', hol.b); }
+    else { delete root.dataset.holiday; root.style.removeProperty('--acc'); root.style.removeProperty('--acc2'); }
+  };
+  look(style, holName); loadFont(style);
   const col = (Q.get('color') || '').replace(/[^#0-9a-fA-F]/g, '');
-  if (/^#?[0-9a-fA-F]{6}$/.test(col)) root.style.setProperty('--acc', col[0] === '#' ? col : '#' + col);
+  // Basic (free) or Advanced. Advanced = a theme key bought for this theme (?key=&theme=), or a preview (?preview / ?demo, tagged "Preview").
+  const tag = txt => { const d = document.createElement('div'); d.className = 'hq-wm'; d.textContent = txt; document.body ? document.body.append(d) : addEventListener('DOMContentLoaded', () => document.body.append(d)); };
+  const ready = (async () => {
+    const key = Q.get('key');
+    if (key) {
+      try {
+        const j = await (await fetch('/api/overlays/key?k=' + encodeURIComponent(key) + '&theme=' + encodeURIComponent(Q.get('theme') || ''), { cache: 'no-store' })).json();
+        if (j.ok) { if (j.style !== style) loadFont(j.style); look(j.style, j.holiday); return 'key'; }
+      } catch { /* offline: fall back to Basic */ }
+    }
+    return Q.has('basic') ? '' : Q.has('preview') || Q.has('demo') ? 'preview' : '';
+  })().then(mode => {
+    if (mode) { root.classList.add('pro'); if (/^#?[0-9a-fA-F]{6}$/.test(col)) root.style.setProperty('--acc', col[0] === '#' ? col : '#' + col); }
+    if (mode !== 'key') tag(mode === 'preview' ? 'Preview' : 'HQ Live');
+    if (window.HQ) HQ.glyph = mode && hol ? hol.glyph : '';
+    document.querySelectorAll('[data-glyph]').forEach(el => { el.dataset.glyph = mode && hol ? hol.glyph : ''; });
+    return !!mode;
+  });
   if (Q.has('preview')) root.classList.add('preview');
   // Scale with the canvas: about 1x in a small window, about 1.8x on a 1080 x 1920 or 1920 x 1080 source. ?zoom=1.2 overrides.
   const zoom = () => root.style.setProperty('--z', parseFloat(Q.get('zoom')) > 0 ? Math.min(parseFloat(Q.get('zoom')), 5) : Math.max(1, Math.min(innerWidth, innerHeight) / 600));
   zoom(); addEventListener('resize', zoom);
-  const fonts = { retro: 'Press+Start+2P', sporty: 'Big+Shoulders+Display:wght@800;900', cartoon: 'Fredoka:wght@500;700' };
-  { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800' + (fonts[style] ? '&family=' + fonts[style] : '') + '&display=swap'; document.head.append(l); }
 
   const HQ_SECS = () => { const v = parseFloat(Q.get('seconds')); return v > 0 ? v : 4; };
   // Demo crowd
@@ -124,5 +144,5 @@
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const initial = u => esc((u?.name || '?').trim().slice(0, 1).toUpperCase());
   const avatar = u => u?.avatar && /^https:\/\//.test(u.avatar) ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="av">${initial(u)}</span>`;
-  window.HQ = { Q, t, esc, start, fmt, avatar, num: (k, d) => { const v = parseFloat(Q.get(k)); return isFinite(v) && v > 0 ? v : d; }, str: (k, d) => (Q.get(k) || d).slice(0, 80), glyph: hol ? hol.glyph : '' };
+  window.HQ = { Q, t, esc, start, fmt, avatar, num: (k, d) => { const v = parseFloat(Q.get(k)); return isFinite(v) && v > 0 ? v : d; }, str: (k, d) => (Q.get(k) || d).slice(0, 80), glyph: '', ready, pro: () => root.classList.contains('pro') };
 })();

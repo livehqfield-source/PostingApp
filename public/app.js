@@ -759,6 +759,7 @@ const TT_GAMES = [
 /* Creators: invite links (the 7-day pass starts on the first click), each creator's pass and their LIVE stats. */
 async function ttCreators() {
   let d = await api('GET', '/api/tiktok/creators').catch(e => ({ error: e.message }));
+  const ok = await api('GET', '/api/overlays/keys').catch(() => ({ keys: [], themes: {} }));
   if (d.error) return `<section class="panel gsec"><h2>Creators</h2><p class="note">${esc(d.error)}</p></section>`;
   const nowT = Date.now(), n = x => Number(x || 0).toLocaleString();
   const left = iso => { if (!iso) return ''; const ms = Date.parse(iso) - nowT; if (ms <= 0) return 'ended'; const h = Math.round(ms / 3600000); return h >= 48 ? Math.round(h / 24) + ' days left' : h + ' hours left'; };
@@ -782,10 +783,10 @@ async function ttCreators() {
   }).join('');
   const cr = (d.streamers || []).map(c => { const x = stat[c.username] || {};
     return `<tr><td data-l="Creator"><b>@${esc(c.username)}</b><br><span class="note">${esc(c.name)} · ${esc(c.email)}</span></td><td data-l="Plan">${esc(c.plan)}<br><span class="note">${esc(c.games ? c.games.split(',').map(gname).join(', ') : 'All games')}</span></td>
-      <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span><br><span class="note">Overlays: ${c.overlays_until && Date.parse(c.overlays_until) > nowT ? 'until ' + when(c.overlays_until) : 'no plan'}</span></td>
+      <td data-l="Pass">${Date.parse(c.expires_at) > nowT ? left(c.expires_at) : '<b>ended</b>'}<br><span class="note">until ${when(c.expires_at)}</span></td>
       <td data-l="LIVEs">${n(x.streams)}</td><td data-l="Minutes">${n(Math.round(x.minutes || 0))}</td><td data-l="Last LIVE">${when(x.last_live)}</td>
       <td data-l="Peak viewers">${n(x.peak_viewers)}</td><td data-l="Players">${n(x.players)}</td><td data-l="Likes">${n(x.likes)}</td><td data-l="Gifts">${n(x.gifts)} <span class="note">(${n(x.diamonds)} coins)</span></td>
-      <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days games</button> <button class="btn sm ghost" data-act="ttoverlays" data-u="${esc(c.username)}">+30 days overlays</button></td></tr>`; }).join('');
+      <td data-l="Games">${esc(x.games || '–')}</td><td data-l=""><button class="btn sm" data-act="ttextend" data-u="${esc(c.username)}">+30 days games</button></td></tr>`; }).join('');
   const fbs = (d.feedback || []).map(f => `<tr><td data-l="Creator">@${esc(f.username)}<br><span class="note">${when(f.created_at)}</span></td><td data-l="Game">${esc(gname(f.game))}</td><td data-l="Rating"><b>${'★'.repeat(f.rating)}</b>${'☆'.repeat(5 - f.rating)}</td>
     <td data-l="Liked">${esc(f.liked || '–')}</td><td data-l="Improve">${esc(f.improve || '–')}</td><td data-l="Would pay">${esc(f.would_pay || '–')}</td></tr>`).join('');
   const avg = (d.feedback || []).length ? ((d.feedback.reduce((a, f) => a + f.rating, 0) / d.feedback.length).toFixed(1) + '★ from ' + d.feedback.length) : '';
@@ -798,6 +799,10 @@ async function ttCreators() {
   <table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Status</th><th>Opened</th><th>TikTok</th><th>Clicks</th><th></th></tr></thead><tbody>${inv || '<tr><td colspan="7" class="note">No invite links yet.</td></tr>'}</tbody></table>
   <h2 style="font-size:16px;margin-top:18px">Creators using the games</h2>
   <table class="stack"><thead><tr><th>Creator</th><th>Plan</th><th>Pass</th><th>LIVEs</th><th>Minutes</th><th>Last LIVE</th><th>Peak viewers</th><th>Players</th><th>Likes</th><th>Gifts</th><th>Games</th><th></th></tr></thead><tbody>${cr || '<tr><td colspan="12" class="note">Nobody yet. When a creator enters their username on the games page, they show up here.</td></tr>'}</tbody></table>
+  <h2 style="font-size:16px;margin-top:18px">Theme keys <span class="note">(Advanced overlay themes, R149 each, pay once)</span></h2>
+  <p class="note">When someone pays for a theme, make a key here and send it to them. They paste it into the link builder on the Overlays tab.</p>
+  <div class="row" style="margin:6px 0 10px"><select id="okt" aria-label="Theme">${Object.entries(ok.themes || {}).map(([id, t]) => `<option value="${esc(id)}">${esc(t.name)}</option>`).join('')}</select><input type="text" id="okb" placeholder="Buyer: name or @username" maxlength="120" style="flex:1;min-width:200px"><button class="btn pri" data-act="okmake">Make key</button></div>
+  <table class="stack"><thead><tr><th>Key</th><th>Theme</th><th>Buyer</th><th>Made</th><th></th></tr></thead><tbody>${(ok.keys || []).map(k => `<tr><td data-l="Key"><b>${esc(k.code)}</b>${k.revoked ? ' <span class="note">(cancelled)</span>' : ''}</td><td data-l="Theme">${esc((ok.themes[k.theme] || {}).name || k.theme)}</td><td data-l="Buyer">${esc(k.buyer || '–')}</td><td data-l="Made">${when(k.created_at)}</td><td data-l="">${k.revoked ? '' : `<button class="btn sm" data-act="ttcopy" data-t="${esc(k.code)}">Copy</button> <button class="link" data-act="okrevoke" data-code="${esc(k.code)}">Cancel</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="note">No theme keys yet.</td></tr>'}</tbody></table>
   <h2 style="font-size:16px;margin-top:18px">Feedback ${avg ? `<span class="note">(${avg})</span>` : ''}</h2>
   <table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Rating</th><th>Liked</th><th>Improve</th><th>Would pay</th></tr></thead><tbody>${fbs || '<tr><td colspan="6" class="note">No feedback yet. Creators get a feedback form under their game link.</td></tr>'}</tbody></table>
   ${rec ? `<h2 style="font-size:16px;margin-top:18px">Recent LIVEs</h2><table class="stack"><thead><tr><th>Creator</th><th>Game</th><th>Started</th><th>Minutes</th><th>Peak viewers</th><th>Likes</th><th>Gifts</th></tr></thead><tbody>${rec}</tbody></table>` : ''}
@@ -1008,6 +1013,8 @@ const handlers = {
   ttpick(el) { ui.tt = el.dataset.id; render(); },
   async ttrename(el) { const v = prompt('Name for this invite (the creator\'s name or @username):', el.dataset.label || ''); if (v === null) return; await api('PATCH', `/api/tiktok/invites/${el.dataset.code}`, { label: v }); render(); },
   async ttdelinv(el) { if (!confirm('Remove this invite link? Nobody has opened it yet.')) return; await api('DELETE', `/api/tiktok/invites/${el.dataset.code}`); toast('Invite link removed'); render(); },
+  async okmake() { const theme = document.getElementById('okt').value, buyer = document.getElementById('okb').value.trim(); const r = await api('POST', '/api/overlays/keys', { theme, buyer }); try { await navigator.clipboard.writeText(r.code); } catch { } toast('Key ' + r.code + ' made and copied'); render(); },
+  async okrevoke(el) { if (!confirm(`Cancel key ${el.dataset.code}? Links using it go back to Basic.`)) return; await api('POST', `/api/overlays/keys/${encodeURIComponent(el.dataset.code)}/revoke`, {}); toast('Key cancelled'); render(); },
   async ttoverlays(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the Overlays plan?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/overlays`, { days: 30 }); toast('Overlays until ' + new Date(r.overlays_until).toLocaleDateString()); render(); },
   async ttextend(el) { if (!confirm(`Give @${el.dataset.u} 30 more days of the games?`)) return; const r = await api('POST', `/api/tiktok/streamers/${encodeURIComponent(el.dataset.u)}/extend`, { days: 30 }); toast('Extended until ' + new Date(r.expires).toLocaleDateString()); render(); },
   async ttcopy(el) { try { await navigator.clipboard.writeText(el.dataset.t); toast('Link copied'); } catch { toast('Copy blocked by the browser. Select the link and copy it.'); } },

@@ -23,3 +23,4 @@ html.preview body{background:radial-gradient(80% 60% at 70% 20%,#5b3aa0,transpar
 .hq-status{position:fixed;left:0.545rem;top:0.545rem;font:600 0.682rem Inter,sans-serif;color:#fff;background:#000a;border-radius:4.5rem;padding:0.273rem 0.545rem}
 .hq-status[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.hq-wm{position:fixed;right:.6rem;bottom:.6rem;z-index:99;font:800 .55rem/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#0008;border:1px solid #ffffff30;border-radius:99px;padding:.35em .8em;pointer-events:none}

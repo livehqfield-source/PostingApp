@@ -26,6 +26,7 @@
 .cf{position:absolute;left:50%;top:50%;width:.45rem;height:.7rem;border-radius:.1rem;opacity:0}
 .card.on .cf{animation:cf 1.1s ease-out forwards}
 @keyframes cf{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+html:not(.pro) .cf,html:not(.pro) .tm{display:none}html:not(.pro) .card::before{display:none}html:not(.pro) .card.on .ic{animation:none}
 :root[data-style=cartoon] .ic{border:.2rem solid #1d1d1f;box-shadow:.25rem .25rem 0 #1d1d1f}
 :root[data-style=retro] .ic{border-radius:0}
 :root[data-style=minimal] .ic{background:#ffffff1a;box-shadow:none}
@@ -36,7 +37,7 @@
 {const {Q,t,esc,fmt,num,start,avatar,glyph}=HQ;
 const types=(Q.get('types')||'follow,gift,share,sub,raid').split(','),min=num('min',1),secs=num('seconds',4),q=[];let busy=false;
 const c=document.getElementById('c');c.dataset.glyph=glyph;c.style.setProperty('--secs',secs+'s');
-let ac;const chime=()=>{if(Q.get('sound')!=='1')return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type='triangle';o.frequency.setValueAtTime(660,ac.currentTime);o.frequency.setValueAtTime(990,ac.currentTime+.12);g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.5);o.start();o.stop(ac.currentTime+.5)}catch{}};
+let ac;const chime=()=>{if(Q.get('sound')!=='1'||!HQ.pro())return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type='triangle';o.frequency.setValueAtTime(660,ac.currentTime);o.frequency.setValueAtTime(990,ac.currentTime+.12);g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.5);o.start();o.stop(ac.currentTime+.5)}catch{}};
 const ICON={follow:'❤️',gift:'🎁',share:'🔁',sub:'⭐',raid:'🚀'},KIND={follow:'New follower',gift:'Gift',share:'Share',sub:'Subscriber',raid:'Raid'};
 const text=e=>e.type==='follow'?t('followed'):e.type==='share'?t('shared'):e.type==='gift'?`${t('sent')} <b>${e.count>1?e.count+'× ':''}${esc(e.gift)}</b>`:e.type==='sub'?t('subbed')+(e.months>1?` · <b>${e.months}</b> months`:''):`${t('raided')} <b>${fmt(e.count)}</b> ${t('viewers')}`;
 const COLS=['var(--acc)','var(--acc2)','#ffd23f','#ffffff'];

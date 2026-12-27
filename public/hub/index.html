@@ -97,6 +97,12 @@ input[type=text]{width:100%;max-width:360px;font:inherit;font-size:16px;padding:
 @media(max-width:860px){.ghero{grid-template-columns:minmax(0,1fr)}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.phones{height:300px}.facts{gap:14px;flex-wrap:nowrap}.facts>div{flex:1}.facts b{font-size:30px}.facts span{font-size:13px;display:block;line-height:1.3}}
 #ovprices,#prices,#trial,#ovcards{scroll-margin-top:84px}
+.plans2{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:700px){.plans2{grid-template-columns:minmax(0,1fr)}}
+.vtog{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:6px 0 12px}
+.vtog button{background:none;border:0;color:var(--mute);font:inherit;font-weight:700;padding:0 14px;min-height:40px;border-radius:9px;cursor:pointer}
+.vtog button[aria-pressed=true]{background:var(--grad);background-color:var(--red);color:#fff}
+.buy{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.buy>div{display:flex;flex-direction:column;flex:1 1 160px}.buy b{font-size:18px}.buy span{color:var(--mute);font-size:14px}
 .ovsec{margin-bottom:34px}.ovsec .sh{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}.ovsec .sh h2{margin:0}
 a.ovc{text-decoration:none;color:inherit}a.ovc:hover,.wcard:hover{border-color:var(--gold)}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
@@ -367,9 +373,11 @@ function themeView(id,tab){
     alerts:`<p class="note" style="margin-bottom:14px">One link shows all five alerts. Each preview plays one type so you can see them all.</p><div class="ovgrid">${ALERT_TYPES.map(([k,n,w])=>card(n+' alert',w,src('alerts',['test='+k]),'data-ov="alerts"','','z')).join('')}</div>`,
     widgets:`<div class="ovgrid">${['goal','top-gifters','chat','countdown'].map(w=>{const o=OV.find(x=>x.id===w);return card(o.title,'Widget · '+o.where,src(w,o.q?[o.q]:[]),`data-ov="${w}"`,'',w==='countdown'?'':'z')}).join('')}</div>`};
   return `<a class="back" href="#overlays">← All overlays</a>
-  <div class="thero"><div>${prev(src('scene',['minutes=5'].concat(THEMEUSER.user?['handle='+encodeURIComponent(THEMEUSER.user)]:[])),t.name,'big')}</div>
+  <div class="thero"><div id="herop">${prev(src('scene',['minutes=5'].concat(THEMEUSER.user?['handle='+encodeURIComponent(THEMEUSER.user)]:[])),t.name,'big')}</div>
    <div class="tinfo"><span class="pill">Theme</span><h1>${t.name}</h1><p class="lead">${t.blurb}</p>
     <ul class="tlist"><li><b>3</b> scenes</li><li><b>1</b> webcam frame</li><li><b>5</b> alerts</li><li><b>4</b> widgets</li></ul>
+    <div class="vtog" role="group" aria-label="Preview version"><button type="button" data-ver="pro" aria-pressed="true">Advanced</button><button type="button" data-ver="basic" aria-pressed="false">Basic (free)</button></div>
+    <div class="buy"><div><b>Advanced: R149</b><span>Pay once, keep it. Basic is free.</span></div><a class="btn" href="https://paypal.me/xxraichuxxza/7.86EUR" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn ghost" href="https://wa.me/27674072899?text=${encodeURIComponent("Hi HQ Live, I paid R149 for the "+t.name+" theme (Advanced). Please send my theme key.")}" target="_blank" rel="noopener">I've paid: get my key</a></div>
     <form class="tuser" id="tuser"><label class="fl">Your username, so every link is ready to paste<div class="lrow">${sel('t-pf','',[['tiktok','TikTok'],['twitch','Twitch']],THEMEUSER.pf||(first('Platform')==='Twitch'?'twitch':'tiktok')).replace(/<label class="fl">|<\/label>/g,'')}<input id="t-un" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></div></label></form>
    </div></div>
   <div class="ttabs" role="tablist">${[['scenes','Scenes'],['alerts','Alerts'],['widgets','Widgets']].map(([k,n])=>`<button type="button" role="tab" aria-selected="${themeTab===k}" data-ttab="${k}">${n}</button>`).join('')}</div>
@@ -398,6 +406,9 @@ function builder(id,preset={}){
    <h2 id="bh">${o.title}: your link</h2>
    <div class="bgrid"><form id="bform" class="bform">
     ${['countdown','scene','frame'].includes(id)?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></label>`}
+    ${sel('b-ver','Version',[['basic','Basic (free)'],['pro','Advanced (theme key)']],preset.theme?'pro':'basic')}
+    ${sel('b-theme','Theme',THEMES.map(t=>[t.id,t.name]),preset.theme||(THEMES.find(t=>t.style===st&&(t.holiday||'')===ho)||THEMES[0]).id)}
+    <label class="fl" id="b-keyl">Theme key<input id="b-key" maxlength="24" placeholder="HQ-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
     ${sel('b-style','Style',Object.entries(SVAL).map(([t,v])=>[v,t]),st)}
     ${sel('b-hol','Holiday theme',[['','None']].concat(Object.entries(HVAL).map(([t,v])=>[v,t])),ho)}
     ${sel('b-lang','Language',Object.entries(LVAL).map(([t,v])=>[v,t]),la)}
@@ -412,8 +423,11 @@ function builder(id,preset={}){
   const v=i=>{const e=document.getElementById(i);return e?e.value.trim():''};
   let tm;const upd=()=>{const q=[];const pfv=v('b-pf'),u=v('b-user').replace(/^@/,'').replace(/[^\w.]/g,'');
     if(pfv&&u)q.push(pfv+'='+encodeURIComponent(u));
-    if(v('b-style')!=='hq')q.push('style='+v('b-style'));if(v('b-hol'))q.push('holiday='+v('b-hol'));if(v('b-lang')!=='en')q.push('lang='+v('b-lang'));
-    if(document.getElementById('b-usecolor').checked)q.push('color='+v('b-color').slice(1));
+    const pro=v('b-ver')==='pro',th=T(v('b-theme'));
+    document.getElementById('b-keyl').hidden=!pro;document.getElementById('b-theme').closest('.fl').hidden=!pro;['b-style','b-hol'].forEach(i=>{document.getElementById(i).closest('.fl').hidden=pro});document.getElementById('b-color').closest('.fl').hidden=!pro;
+    if(pro){if(th.style!=='hq')q.push('style='+th.style);if(th.holiday)q.push('holiday='+th.holiday);q.push('theme='+th.id);const k=v('b-key').toUpperCase().replace(/[^A-Z0-9-]/g,'');if(k)q.push('key='+k)}
+    else{if(v('b-style')!=='hq')q.push('style='+v('b-style'));if(v('b-hol'))q.push('holiday='+v('b-hol'))}if(v('b-lang')!=='en')q.push('lang='+v('b-lang'));
+    if(pro&&document.getElementById('b-usecolor').checked)q.push('color='+v('b-color').slice(1));
     if(id==='goal'){if(v('b-metric')!=='likes')q.push('metric='+v('b-metric'));q.push('goal='+(parseInt(v('b-goal'))||1000));if(v('b-label'))q.push('label='+encodeURIComponent(v('b-label')))}
     if(id==='top-gifters'&&v('b-count')!=='5')q.push('count='+v('b-count'));
     if(id==='alerts'){if(v('b-sound')==='1')q.push('sound=1');if((parseInt(v('b-min'))||1)>1)q.push('min='+parseInt(v('b-min')))}
@@ -423,8 +437,8 @@ function builder(id,preset={}){
     if(id==='countdown'){if(v('b-to'))q.push('to='+v('b-to'));else q.push('minutes='+(parseInt(v('b-min2'))||5));if(v('b-title'))q.push('title='+encodeURIComponent(v('b-title')))}
     const url=location.origin+'/overlays/'+id+'/'+(q.length?'?'+q.join('&'):'');document.getElementById('b-url').value=url;
     const ul=document.getElementById('b-userl');if(ul)ul.firstChild.textContent=pfv==='twitch'?'Twitch channel':'TikTok username';
-    const need=['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away and free: it reads your public chat, bits, subs and raids.':u?`TikTok links work during your free 7-day trial, then with the Overlays plan (R99 a month). <a href="#games" data-after="trial" data-bclose>Start the free trial</a> with the same username, or <a href="#ovprices" data-bclose data-goov>see prices</a>.`:'Type your username to make your link. Without one the link plays the demo.';const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
-    clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'},250)};
+    const k0=v('b-key');const need=(v('b-ver')==='pro'?(k0?'Advanced unlocks when your theme key matches this theme. ':`Advanced needs a theme key: <a href="#ovprices" data-bclose data-goov>buy this theme for R149</a>, then paste the key you get. Without a key the link shows Basic. `):'Basic is free. ')+(['countdown','scene','frame'].includes(id)?'This one needs no account and works on any platform.':pfv==='twitch'?'Twitch works straight away: it reads your public chat, bits, subs and raids.':u?`TikTok needs a free HQ Live sign-up once: <a href="#games" data-after="trial" data-bclose>sign up free</a> with the same username.`:'Type your username to make your link. Without one the link plays the demo.');const nb=document.getElementById('b-need');if(nb.dataset.h!==need){nb.dataset.h=need;nb.innerHTML=need};
+    clearTimeout(tm);tm=setTimeout(()=>{const f=document.getElementById('bif');if(f)f.src=url.replace(/(pf|tiktok|twitch)=[^&]*&?/g,'').replace(/[?&]$/,'')+(url.includes('?')?'&':'?')+'preview&demo'+(v('b-ver')==='pro'?'':'&basic')},250)};
   d.addEventListener('input',upd);d.addEventListener('change',upd);upd();
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
 }
@@ -433,13 +447,12 @@ function overlaysView(){
   return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
    <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
    <div id="picks"></div></details>
-  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick one, choose your look, copy your link into TikTok LIVE Studio or OBS. Free on Twitch. On TikTok, free for 7 days, then R99 a month.</p></div>
+  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick a theme, choose your look, copy your link into TikTok LIVE Studio or OBS. Every theme is free in Basic; upgrade any theme to Advanced for R149, once.</p></div>
   <div id="ovcards"></div>
-  <section id="ovprices" style="margin-top:34px"><h2>Overlay prices</h2><p class="note">Overlays are their own plan, separate from the games. No contract, so you can stop any month.</p><div class="plans3">
-   <div><h3>Free</h3><div class="pr">R0 <small>always</small></div><ul><li>All overlays on Twitch</li><li>Countdown on any platform</li><li>Every style, holiday and language</li></ul><button class="btn ghost" type="button" data-go="ovcards">Pick an overlay</button></div>
-   <div class="hot"><h3>Overlays</h3><div class="pr">R99 <small>/ month</small></div><ul><li>All 5 overlays on TikTok LIVE</li><li>New overlays as we release them</li><li>Free for 7 days first</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/5.22EUR" target="_blank" rel="noopener">Pay R99 with PayPal</a></div>
-   <div><h3>Free 7-day trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>TikTok overlays and all 4 games</li><li>No card needed</li><li>Same sign-up as the games</li></ul><a class="btn ghost" href="#games" data-after="trial">Start free trial</a></div>
-  </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us your TikTok username on 067 407 2899 and we'll switch your Overlays plan on. Want games and overlays? Take both plans: R299 + R99.</p></section>
+  <section id="ovprices" style="margin-top:34px"><h2>Theme prices</h2><p class="note">Every theme comes in two versions. Pay once per theme and it's yours to keep. No monthly fees.</p><div class="plans3 plans2">
+   <div><h3>Basic</h3><div class="pr">Free <small>every theme</small></div><ul><li>Scenes, alerts and widgets in the theme's colours</li><li>Works on TikTok and Twitch</li><li>Small "HQ Live" tag in the corner</li></ul><button class="btn ghost" type="button" data-go="ovcards">Pick a theme</button></div>
+   <div class="hot"><h3>Advanced</h3><div class="pr">R149 <small>per theme, once</small></div><ul><li>Full animated artwork on every scene</li><li>Countdown tiles, name badge, LIVE badge and scrolling bar</li><li>Alerts with icons, confetti, shine, timer and sound</li><li>Your own colour, holiday effects, no HQ Live tag</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/7.86EUR" target="_blank" rel="noopener">Pay R149 with PayPal</a></div>
+  </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us on 067 407 2899 with the theme you chose and we'll send your theme key. Paste it into the link builder and your links switch to Advanced.</p></section>
   <div class="ghero" style="grid-template-columns:minmax(0,1fr);margin-top:28px"><div><span class="pill">Custom overlays</span><h2 style="font-size:32px">Want something made just for you?</h2><p class="lead">Your logo, your colours, your own idea. Tick what you want in the filters above and send us your picks.</p><div class="row"><a class="btn" id="pickwa" href="#" target="_blank" rel="noopener">Ask for a custom overlay on WhatsApp</a></div><p class="note" style="margin-top:18px">Looking for the interactive LIVE games? They're on the <a href="#games">Games</a> tab.</p></div></div>`;
 }
 function gamesView(){
@@ -451,8 +464,8 @@ function gamesView(){
   <section><h2>Add one to your LIVE</h2><div class="steps3"><div><b>1</b><h3>Get your link</h3><p>Start the free 7-day trial with your TikTok username. You get your own link for every game.</p></div><div><b>2</b><h3>Add it as a source</h3><p>In TikTok LIVE Studio or OBS, add the link as a browser source at 1080 × 1920.</p></div><div><b>3</b><h3>Go LIVE</h3><p>The game connects to your LIVE by itself and reacts to your viewers.</p></div></div>
   <div class="row" style="margin-top:20px"><button class="btn" type="button" data-go="trial">Start your free 7-day trial</button></div></section>
   <section id="prices"><h2>Prices</h2><p class="note">Try everything free for 7 days, then pay monthly. No contract, so you can stop any month.</p><div class="plans3">
-   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games and all overlays</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
-   <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Overlays: add for R99 / month</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
+   <div><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><button class="btn ghost" type="button" data-go="trial">Start free</button></div>
+   <div class="hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul><a class="btn" href="https://paypal.me/xxraichuxxza/15.78EUR" target="_blank" rel="noopener">Pay R299 with PayPal</a></div>
    <div><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul><a class="btn ghost" href="https://paypal.me/xxraichuxxza/100.26EUR" target="_blank" rel="noopener">Pay R1,900 with PayPal</a></div>
   </div><p class="note" style="margin-top:12px">PayPal charges the same amount in euros at today's rate. After paying, WhatsApp us your TikTok username on 067 407 2899 and we'll switch your plan on.</p></section>
   <section id="trial" class="trialbox"><div><h2 id="trialH">Start your free 7-day trial</h2><p class="note" id="trialP">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
@@ -495,7 +508,8 @@ function addGame(id){if(!acct.lib[id]){acct.lib[id]={plays:0,best:0,last:0,added
 document.addEventListener('click',e=>{
   const gv=e.target.closest('[data-goov]');if(gv){e.preventDefault();closeBuilder();document.getElementById('ovprices')?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const tt=e.target.closest('[data-ttab]');if(tt){themeTab=tt.dataset.ttab;const id=location.hash.slice(7).replace(/-(alerts|widgets|scenes)$/,'');history.replaceState(null,'','#theme-'+id+(themeTab==='scenes'?'':'-'+themeTab));render();return}
-  const ob=e.target.closest('[data-ov]');if(ob){const th=location.hash.startsWith('#theme-')?T(location.hash.slice(7).replace(/-(alerts|widgets|scenes)$/,'')):null;builder(ob.dataset.ov,th?{style:th.style,holiday:th.holiday||'',scene:ob.dataset.scene}:{scene:ob.dataset.scene});return}
+  const vb=e.target.closest('[data-ver]');if(vb){document.querySelectorAll('[data-ver]').forEach(b=>b.setAttribute('aria-pressed',b===vb));const f=document.querySelector('#herop iframe');if(f){const u=f.getAttribute('src').replace(/&basic/g,'');f.src=vb.dataset.ver==='basic'?u+'&basic':u}return}
+  const ob=e.target.closest('[data-ov]');if(ob){const th=location.hash.startsWith('#theme-')?T(location.hash.slice(7).replace(/-(alerts|widgets|scenes)$/,'')):null;builder(ob.dataset.ov,th?{style:th.style,holiday:th.holiday||'',scene:ob.dataset.scene,theme:th.id}:{scene:ob.dataset.scene});return}
   if(e.target.closest('[data-bclose]')||e.target.classList.contains('bmodal')){closeBuilder();if(!e.target.closest('a'))return}
   if(e.target.closest('[data-bcopy]')){const u=document.getElementById('b-url');navigator.clipboard?.writeText(u.value).then(()=>toast('Link copied'),()=>{u.select();document.execCommand('copy');toast('Link copied')});return}
   const un=e.target.closest('[data-unpick]');if(un){const[g,v]=un.dataset.unpick.split('|');PICK[g]?.delete(v);refreshPicks();return}

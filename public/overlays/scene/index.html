@@ -41,6 +41,11 @@
 @keyframes tick{to{transform:translateX(-100%)}}
 .fall{position:absolute;top:-10vh;color:var(--acc2);opacity:.85;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(120vh) rotate(360deg)}}
+/* ---- Basic (free): colours, title and a plain countdown; Advanced adds everything below ---- */
+html:not(.pro) .decor,html:not(.pro) .brk,html:not(.pro) .bot,html:not(.pro) .chip,html:not(.pro) .bar2,html:not(.pro) .scan,html:not(.pro) .crt{display:none!important}
+html:not(.pro) .tile{background:none!important;border:0!important;box-shadow:none!important;padding:0 .2em!important;min-width:0!important;backdrop-filter:none}
+html:not(.pro) .tile small{display:none}html:not(.pro) .big{animation:none}
+html:not(.pro) .aur i{animation:none}
 /* ---- per theme artwork ---- */
 /* neon: synthwave sun, grid, mountains */
 :root[data-style=neon] .scene{background:linear-gradient(#07021a 0 55%,#1a0433)}
@@ -106,7 +111,7 @@
 <div class="bot" id="bot"><div class="tk" id="tk"></div></div></div>
 <script>
 {
-const {Q,t,str,num,esc,glyph}=HQ;
+const {Q,t,str,num,esc}=HQ;
 const kind=['starting','brb','ending'].includes(Q.get('scene'))?Q.get('scene'):'starting';
 const style=document.documentElement.dataset.style;const $=id=>document.getElementById(id);
 $('big').textContent=str('title',kind==='brb'?t('brb'):kind==='ending'?t('ending'):t('soon'));
@@ -129,6 +134,7 @@ $('tk').innerHTML=[...tk,...tk].map(x=>`<span><i>✦</i>${esc(x)}</span>`).join(
 if(Q.get('ticker')==='0')$('bot').remove();
 // artwork
 const D=$('decor'),add=h=>D.insertAdjacentHTML('beforeend',h);
+HQ.ready.then(()=>{const style=document.documentElement.dataset.style;
 if(style==='neon')add('<div class="sun"></div><div class="mtn"></div><div class="grid"></div>');
 else if(style==='sporty')add('<div class="crowd"></div><div class="flood l"></div><div class="flood r"></div><div class="pitch"></div>');
 else if(style==='retro'){add('<div class="layer stars"></div><div class="coin">INSERT COIN</div>');$('s').insertAdjacentHTML('beforeend','<div class="layer scan"></div><div class="layer crt"></div>')}
@@ -136,7 +142,8 @@ else if(style==='cartoon'){add('<div class="layer dots"></div><div class="wave">
 else if(style==='minimal')add('<div class="layer lines"></div>');
 else if(style==='dark')for(let i=0;i<40;i++)add(`<i class="part" style="left:${Math.random()*100}%;animation-duration:${14+Math.random()*20}s;animation-delay:-${Math.random()*30}s;opacity:${.15+Math.random()*.5}"></i>`);
 else add('<div class="rib"></div><div class="rib b"></div>');
-if(glyph)for(let i=0;i<22;i++)add(`<span class="fall" style="left:${Math.random()*100}vw;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s;font-size:${2+Math.random()*3}vmin">${glyph}</span>`);
+});
+HQ.ready.then(()=>{if(HQ.glyph)for(let i=0;i<22;i++)add(`<span class="fall" style="left:${Math.random()*100}vw;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s;font-size:${2+Math.random()*3}vmin">${HQ.glyph}</span>`)});
 }
 </script>
 </body></html>

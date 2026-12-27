@@ -149,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1022,8 +1022,7 @@ app.get("/api/tiktok/token", async (c) => {
     const s = await get<{ expires_at: string; games: string | null; plan: string; overlays_until: string | null }>("SELECT expires_at, games, plan, overlays_until FROM tiktok_streamers WHERE username=?", user);
     const game = c.req.query("game") ?? "";
     if (s && game.startsWith("overlay-")) {
-      const onTrial = (s.plan === "trial" || s.plan === "invite") && s.expires_at >= now();
-      if (!onTrial && !(s.overlays_until && s.overlays_until >= now())) return c.json({ error: "overlays need the Overlays plan: WhatsApp +27 67 407 2899" }, 402);
+      // Overlays: the Basic version is free for any creator who signed up once; Advanced themes are unlocked by a theme key.
     } else if (s) {
       if (s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
       if (s.games && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
@@ -1232,6 +1231,39 @@ app.post("/api/tiktok/streamers/:user/overlays", async (c) => {
   else await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at, overlays_until) VALUES (?,?,?,?,?,?,?)", user, "", "", "overlays", now(), now(), until);
   await logActivity(ws(c), `TikTok overlays: @${user} extended by ${b.days} days`);
   return c.json({ overlays_until: until });
+});
+
+// Advanced overlay themes: one key per purchase (pay once, keep it). The overlay sends ?key= and gets the theme's look back.
+const OVERLAY_THEMES: Record<string, { name: string; style: string; holiday?: string }> = {
+  hq: { name: "HQ Live", style: "hq" }, neon: { name: "Neon Night", style: "neon" }, "match-day": { name: "Match Day", style: "sporty" },
+  arcade: { name: "Arcade", style: "retro" }, "candy-pop": { name: "Candy Pop", style: "cartoon" }, clean: { name: "Clean", style: "minimal" },
+  midnight: { name: "Midnight", style: "dark" }, daylight: { name: "Daylight", style: "light" },
+  christmas: { name: "Christmas Cheer", style: "hq", holiday: "christmas" }, heritage: { name: "Heritage Day", style: "sporty", holiday: "heritage" },
+  halloween: { name: "Halloween", style: "dark", holiday: "halloween" },
+};
+app.get("/api/overlays/key", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const code = (c.req.query("k") ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+  const theme = (c.req.query("theme") ?? "").trim();
+  if (!code || !tokenAllowed("key:" + code.slice(0, 6))) return c.json({ ok: false }, 400);
+  const r = await get<{ theme: string; revoked: number }>("SELECT theme, revoked FROM overlay_keys WHERE code=?", code);
+  if (!r || r.revoked || (theme && r.theme !== theme)) return c.json({ ok: false });
+  const t = OVERLAY_THEMES[r.theme];
+  return c.json({ ok: true, theme: r.theme, name: t?.name ?? r.theme, style: t?.style ?? "hq", holiday: t?.holiday ?? "" });
+});
+app.get("/api/overlays/keys", async (c) => c.json({ keys: await all("SELECT code, theme, buyer, created_at, revoked FROM overlay_keys ORDER BY created_at DESC LIMIT 500"), themes: OVERLAY_THEMES }));
+app.post("/api/overlays/keys", async (c) => {
+  const b = z.object({ theme: z.string(), buyer: z.string().max(120).default("") }).parse(await c.req.json());
+  if (!OVERLAY_THEMES[b.theme]) throw new HttpError(400, "Unknown theme.");
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(8));
+  const code = "HQ-" + Array.from(rnd, (x) => abc[x % abc.length]).join("").replace(/(.{4})/, "$1-");
+  await run("INSERT INTO overlay_keys (code, theme, buyer, created_at) VALUES (?,?,?,?)", code, b.theme, b.buyer.trim(), now());
+  await logActivity(ws(c), `Overlay theme key for ${OVERLAY_THEMES[b.theme].name}${b.buyer ? " (" + b.buyer.trim() + ")" : ""}`);
+  return c.json({ code, theme: b.theme });
+});
+app.post("/api/overlays/keys/:code/revoke", async (c) => {
+  await run("UPDATE overlay_keys SET revoked=1 WHERE code=?", c.req.param("code"));
+  return c.json({ ok: true });
 });
 
 app.get("/api/games", async (c) => {
