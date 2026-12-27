@@ -23,7 +23,7 @@ const CFG = {
   shrinkAfter: 75,          // seconds into a fight before the safe zone starts closing
   winSecs: 7,
   sim: Q.has('sim'),
-  teams: Q.get('mode') === 'teams',          // ?mode=teams: red vs blue
+  teams: false,          // everyone for themselves (team battles were removed)
   bossCoins: Math.max(1, +Q.get('boss') || 300),   // a gift worth this many coins spawns the streamer boss
   bossSecs: 45,
 };
@@ -508,8 +508,6 @@ const SIM = {
   rose: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Rose', count: 1, diamonds: 1 }); },
   mid: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Donut', count: 1, diamonds: 30 }); },
   boss: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Universe', count: 1, diamonds: CFG.bossCoins }); },
-  red: () => simSend({ type: 'comment', user: randUser(), text: '1' }),
-  blue: () => simSend({ type: 'comment', user: randUser(), text: '2' }),
   big: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Lion', count: 1, diamonds: 299 }); },
 };
 let storm = null;
