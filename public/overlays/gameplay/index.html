@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gameplay · HQ Live overlay</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/overlay.css?v=1">
+<script src="/tiktok/shared/tiktok-cloud.js"></script>
+<script src="../shared/live.js?v=1"></script>
+<style>
+html.preview body{background:linear-gradient(135deg,#1b2a3a,#0d1520)}
+html.preview .game{position:fixed;inset:0;background:radial-gradient(60% 50% at 60% 45%,#3b5b7a55,transparent),repeating-linear-gradient(45deg,#ffffff05 0 2rem,transparent 2rem 4rem);display:grid;place-items:center;color:#ffffff30;font:800 2.2rem Inter,sans-serif;letter-spacing:.3em}
+.gbar{position:fixed;left:1rem;right:1rem;bottom:1rem;display:flex;align-items:center;gap:1.2rem;padding:.55rem .9rem;min-height:3.4rem}
+.me{display:flex;align-items:center;gap:.55rem;flex:none}.me .dot{width:2.1rem;height:2.1rem;border-radius:30%;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc2),var(--acc));font-weight:900;color:#fff}
+.lv{font-size:.62em;font-weight:800;letter-spacing:.1em;background:#ff2d55;color:#fff;border-radius:.3em;padding:.15em .5em}
+.stat{display:flex;flex-direction:column;min-width:0;flex:1 1 0;padding-left:1.1rem;border-left:1px solid var(--line)}
+.stat small{font-size:.58em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)}
+.stat b{font-size:.95em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b.flash{animation:flash 1s}
+@keyframes flash{30%{color:var(--acc);transform:scale(1.06)}}
+.mini{flex:1.2 1 0;padding-left:1.1rem;border-left:1px solid var(--line);min-width:0}
+.mini .tr{height:.55rem;border-radius:99px;background:color-mix(in srgb,var(--fg) 14%,transparent);overflow:hidden;margin-top:.3rem}
+.mini .fl{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .5s}
+.mini small{display:flex;justify-content:space-between;font-size:.58em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)}.mini small span{color:var(--fg);letter-spacing:0}
+.cam{position:fixed;left:1rem;bottom:5.6rem;width:min(30vw,22rem);aspect-ratio:16/9;border-radius:var(--rad)}
+.cam.right{left:auto;right:1rem}
+.cam::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:.3rem;background:linear-gradient(135deg,var(--acc2),var(--acc));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+html.preview .cam{background:radial-gradient(circle at 50% 40%,#d9b38c 0 13%,transparent 13.5%),radial-gradient(ellipse at 50% 100%,#3b4a6b 0 34%,transparent 34.5%),#2a2640}
+.cam span{position:absolute;left:.6rem;top:-.75rem;font-size:.6em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.25em .7em;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));color:#fff}
+/* portrait (TikTok vertical): bar at the top, camera top right */
+@media(max-aspect-ratio:1/1){.gbar{top:1rem;bottom:auto;flex-wrap:wrap;gap:.6rem}.stat,.mini{flex:1 1 40%;border-left:0;padding-left:0}.cam{top:auto;bottom:1rem;left:auto;right:1rem;width:42vw}.cam.right{right:1rem}}
+/* Advanced extras */
+.acc-l,.acc-r{position:fixed;top:1rem;width:2.6rem;height:2.6rem;border:.22rem solid var(--acc2)}
+.acc-l{left:1rem;border-right:0;border-bottom:0}.acc-r{right:1rem;border-left:0;border-bottom:0}
+.tagline{position:fixed;top:1.1rem;left:50%;transform:translateX(-50%);font:700 .7em var(--head);letter-spacing:.2em;text-transform:uppercase;padding:.35em 1.1em;border-radius:99px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.gbar::after{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--acc2),var(--acc),transparent);animation:sweep 4s linear infinite;background-size:200% 100%}
+@keyframes sweep{to{background-position:-200% 0}}
+html:not(.pro) .acc-l,html:not(.pro) .acc-r,html:not(.pro) .tagline,html:not(.pro) .gbar::after{display:none}
+html:not(.pro) .stat b.flash{animation:none}
+.hq-wm{bottom:auto;top:.6rem}
+@media(max-aspect-ratio:1/1){.acc-l,.acc-r,.tagline{display:none}}
+</style></head>
+<body>
+<div class="game">YOUR GAME</div>
+<i class="acc-l"></i><i class="acc-r"></i><div class="tagline head" id="tl"></div>
+<div class="cam" id="cam"><span id="camn"></span></div>
+<div class="gbar panel" id="g">
+ <div class="me"><span class="dot" id="dot">?</span><b id="hn" class="head"></b><span class="lv">LIVE</span></div>
+ <div class="stat"><small id="l1"></small><b id="lf"></b></div>
+ <div class="stat"><small id="l2"></small><b id="tg"></b></div>
+ <div class="stat"><small id="l3"></small><b id="lg"></b></div>
+ <div class="mini"><small><em id="gl"></em><span id="gn">0 / 0</span></small><div class="tr"><div class="fl" id="gf"></div></div></div>
+</div>
+<script>
+{
+const {Q,t,esc,fmt,num,str,start}=HQ;const $=id=>document.getElementById(id);
+const h=(Q.get('handle')||Q.get('tiktok')||Q.get('twitch')||'').replace(/[^\w.@ -]/g,'').slice(0,40);const hn=h?(h[0]==='@'?h:'@'+h):'';
+$('hn').textContent=hn||'LIVE';$('dot').textContent=(hn[1]||'L').toUpperCase();$('g').dataset.glyph='';
+$('l1').textContent=t('latestf');$('l2').textContent=t('topg');$('l3').textContent=t('lastgift');
+['lf','tg','lg'].forEach(i=>$(i).textContent=t('nobody'));
+$('tl').textContent=str('tagline',hn?`${t('follow')} ${hn}`:t('support'));
+const cam=Q.get('cam');if(cam==='0')$('cam').remove();else{if(cam==='right')$('cam').classList.add('right');const cn=str('camname','');if(cn)$('camn').textContent=cn;else $('camn').remove()}
+if(!Q.has('preview'))document.querySelector('.game').remove();
+const metric=['likes','follows','diamonds'].includes(Q.get('metric'))?Q.get('metric'):'likes';let goal=num('goal',{likes:5000,follows:50,diamonds:1000}[metric]),n=0;
+$('gl').textContent=t(metric);
+const draw=()=>{$('gn').textContent=fmt(n)+' / '+fmt(goal);$('gf').style.width=Math.min(100,n/goal*100)+'%'};draw();
+const set=(id,v)=>{const b=$(id);b.textContent=v;b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')};
+const board=new Map();
+start(e=>{
+ if(e.type==='follow'){set('lf',e.user.name);if(metric==='follows')n++}
+ else if(e.type==='gift'){set('lg',`${e.user.name} · ${e.count>1?e.count+'× ':''}${e.gift}`);const v=(board.get(e.user.id)?.v||0)+(e.diamonds||0);board.set(e.user.id,{u:e.user,v});const top=[...board.values()].sort((a,b)=>b.v-a.v)[0];if(top)$('tg').textContent=`${top.u.name} · ${fmt(top.v)}`;if(metric==='diamonds')n+=e.diamonds||0}
+ else if(e.type==='like'&&metric==='likes')n+=e.count||1;
+ else return;
+ if(n>=goal&&Q.get('repeat')!=='0')while(goal<=n)goal+=num('goal',goal);draw()});
+}
+</script>
+</body></html>
