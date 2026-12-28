@@ -22,7 +22,13 @@ const GOOD = "AAAAAAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD", BUNDLE = "11111111-22222222-
 const realFetch = globalThis.fetch;
 let calls = 0;
 globalThis.fetch = (async (url: any, init?: any) => {
-  if (String(url) !== "https://api.gumroad.com/v2/licenses/verify") return realFetch(url, init);
+  const u = String(url instanceof Request ? url.url : url);
+  if (u.startsWith("https://api.eulerstream.com/")) {   // Euler Stream, faked
+    if (u.endsWith("/accounts/me")) return Response.json({ code: 200, account: { id: 4242, name: "hq" } });
+    if (u.endsWith("/jwt/create")) return Response.json({ code: 200, token: "jwt-for-test" });
+    return Response.json({ code: 404 }, { status: 404 });
+  }
+  if (u !== "https://api.gumroad.com/v2/licenses/verify") return realFetch(url, init);
   calls++;
   const f = new URLSearchParams(init.body), pid = f.get("product_id"), key = f.get("license_key");
   assert.equal(f.get("increment_uses_count"), "false");
@@ -56,6 +62,13 @@ test("Gumroad license keys unlock Advanced themes, bundles unlock any theme, ref
 
   assert.equal((await k(REFUNDED, "neon")).json.ok, false, "refunded purchases don't unlock");
   assert.equal((await k("12345678-12345678-12345678-12345678", "neon")).json.ok, false);
+
+  // a paid key switches on live events for a username that never signed up
+  assert.equal((await owner("PUT", "/api/tiktok/settings", { username: "hqowner", eulerKey: "good-key" })).status, 200);
+  assert.equal((await viewer("GET", "/api/tiktok/token?user=newbuyer&game=overlay-scene")).status, 404);
+  assert.equal((await viewer("GET", `/api/tiktok/token?user=newbuyer&game=overlay-scene&key=${GOOD}`)).status, 200);
+  assert.equal((await viewer("GET", `/api/tiktok/token?user=newbuyer&game=last-stand&key=${GOOD}`)).status, 404, "theme keys don't unlock the games");
+  assert.equal((await viewer("GET", `/api/tiktok/token?user=newbuyer&game=overlay-scene&key=${REFUNDED}`)).status, 404);
 
   // HQ keys made by hand still work
   const made = await owner("POST", "/api/overlays/keys", { theme: "midnight", buyer: "Thabo" });

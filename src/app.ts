@@ -1027,7 +1027,10 @@ app.get("/api/tiktok/token", async (c) => {
       if (s.expires_at < now()) return c.json({ error: "your access has ended: WhatsApp +27 67 407 2899 to keep playing" }, 402);
       if (s.games && !s.games.split(",").includes(game)) return c.json({ error: "your pass doesn't include this game: WhatsApp +27 67 407 2899" }, 403);
     }
-    if (s) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
+    // A paid Advanced theme key (from us or Gumroad) also switches on live events, signup or not.
+    const key = (c.req.query("key") ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+    const paid = !s && game.startsWith("overlay-") && key ? await get<{ revoked: number }>("SELECT revoked FROM overlay_keys WHERE code=? AND revoked=0", key) : undefined;
+    if (s || paid) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
   }
   if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
   if (!r.euler_key_enc || !r.euler_account) return c.json({ error: "no Euler Stream key in HQ" }, 409);
