@@ -119,6 +119,8 @@ async function migrate() {
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN invite TEXT"); } catch { /* already there */ }
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN overlays_until TEXT"); } catch { /* already there */ }
   await db.execute("CREATE TABLE IF NOT EXISTS overlay_keys (code TEXT PRIMARY KEY, theme TEXT NOT NULL, buyer TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)");
+  // Gumroad products that sell an Advanced theme (theme "*" = every theme). Buyers get a Gumroad license key that works as a theme key.
+  await db.execute("CREATE TABLE IF NOT EXISTS gumroad_products (product_id TEXT PRIMARY KEY, theme TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
 }
 const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;

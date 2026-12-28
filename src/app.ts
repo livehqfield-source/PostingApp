@@ -149,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1242,16 +1242,65 @@ const OVERLAY_THEMES: Record<string, { name: string; style: string; holiday?: st
   halloween: { name: "Halloween", style: "dark", holiday: "halloween" },
   "frontline-mp": { name: "Frontline: Multiplayer", style: "tactical" }, "frontline-ranked": { name: "Frontline: Ranked", style: "ranked" }, "frontline-dropzone": { name: "Frontline: Drop Zone", style: "zone" },
 };
+// A Gumroad license key looks like 8 hex groups of 8: XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX.
+const GUMROAD_KEY = /^[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}$/;
+const GUMROAD_RECHECK_MS = 7 * 24 * 3600 * 1000;   // look again weekly, so refunds and chargebacks switch the theme off
+async function gumroadVerify(productId: string, key: string): Promise<{ ok: boolean; email?: string }> {
+  const r = await fetch("https://api.gumroad.com/v2/licenses/verify", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ product_id: productId, license_key: key, increment_uses_count: "false" }).toString(),
+  });
+  const j = await r.json().catch(() => ({})) as { success?: boolean; purchase?: { email?: string; refunded?: boolean; disputed?: boolean; chargebacked?: boolean } };
+  const p = j.purchase;
+  return { ok: !!j.success && !!p && !p.refunded && !p.disputed && !p.chargebacked, email: p?.email };
+}
+// Checks a Gumroad key against our Gumroad products for this theme (or every theme) and remembers the answer.
+async function gumroadKey(code: string, theme: string): Promise<{ theme: string; revoked: number } | undefined> {
+  const prods = await all<{ product_id: string; theme: string }>("SELECT product_id, theme FROM gumroad_products" + (theme ? " WHERE theme=? OR theme='*'" : "") + " ORDER BY theme='*' LIMIT 20", ...(theme ? [theme] : []));
+  for (const p of prods) {
+    let v; try { v = await gumroadVerify(p.product_id, code); } catch { continue; }
+    if (!v.ok) continue;
+    const t = p.theme === "*" ? (theme || "*") : p.theme;
+    await run("INSERT INTO overlay_keys (code, theme, buyer, created_at) VALUES (?,?,?,?) ON CONFLICT(code) DO UPDATE SET theme=excluded.theme, revoked=0, created_at=excluded.created_at", code, p.theme === "*" ? "*" : t, "gumroad:" + p.product_id + (v.email ? " " + v.email : ""), now());
+    return { theme: p.theme === "*" ? "*" : t, revoked: 0 };
+  }
+  return undefined;
+}
 app.get("/api/overlays/key", async (c) => {
   c.header("Cache-Control", "no-store");
-  const code = (c.req.query("k") ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+  const code = (c.req.query("k") ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   const theme = (c.req.query("theme") ?? "").trim();
   if (!code || !tokenAllowed("key:" + code.slice(0, 6))) return c.json({ ok: false }, 400);
-  const r = await get<{ theme: string; revoked: number }>("SELECT theme, revoked FROM overlay_keys WHERE code=?", code);
-  if (!r || r.revoked || (theme && r.theme !== theme)) return c.json({ ok: false });
-  const t = OVERLAY_THEMES[r.theme];
-  return c.json({ ok: true, theme: r.theme, name: t?.name ?? r.theme, style: t?.style ?? "hq", holiday: t?.holiday ?? "" });
+  let r = await get<{ theme: string; revoked: number; buyer: string; created_at: string }>("SELECT theme, revoked, buyer, created_at FROM overlay_keys WHERE code=?", code);
+  if (GUMROAD_KEY.test(code) && (!r || (r.buyer.startsWith("gumroad:") && Date.now() - Date.parse(r.created_at) > GUMROAD_RECHECK_MS))) {
+    const g = await gumroadKey(code, theme);
+    if (g) r = { ...g, buyer: "gumroad:", created_at: now() };
+    else if (r) { await run("UPDATE overlay_keys SET revoked=1 WHERE code=?", code); r.revoked = 1; }
+  }
+  if (!r || r.revoked) return c.json({ ok: false });
+  // "*" = a bundle key: unlocks whichever theme the overlay asks for
+  const unlocked = r.theme === "*" ? (OVERLAY_THEMES[theme] ? theme : "") : r.theme;
+  if (!unlocked || (theme && unlocked !== theme)) return c.json({ ok: false });
+  const t = OVERLAY_THEMES[unlocked];
+  return c.json({ ok: true, theme: unlocked, name: t?.name ?? unlocked, style: t?.style ?? "hq", holiday: t?.holiday ?? "" });
 });
+// Public: where each theme can be bought by card (Gumroad). The hub shows a "Pay by card" button when there is one.
+app.get("/api/overlays/store", async (c) => {
+  c.header("Cache-Control", "public, max-age=300");
+  const rows = await all<{ theme: string; url: string }>("SELECT theme, url FROM gumroad_products WHERE url<>''");
+  return c.json({ card: Object.fromEntries(rows.map((r) => [r.theme, r.url])) });
+});
+// Signed-in: link a Gumroad product to a theme ("*" for an all-themes bundle).
+app.get("/api/overlays/gumroad", async (c) => c.json({ products: await all("SELECT product_id, theme, url, created_at FROM gumroad_products ORDER BY created_at"), themes: Object.keys(OVERLAY_THEMES) }));
+app.post("/api/overlays/gumroad", async (c) => {
+  const b = z.object({ product_id: z.string().trim().min(4).max(80), theme: z.string().trim(), url: z.string().trim().max(300).default("") }).parse(await c.req.json());
+  if (b.theme !== "*" && !OVERLAY_THEMES[b.theme]) throw new HttpError(400, "Unknown theme.");
+  if (b.url && !/^https:\/\/[a-z0-9.-]*gumroad\.com\//i.test(b.url)) throw new HttpError(400, "Use the product's gumroad.com link.");
+  await run("INSERT INTO gumroad_products (product_id, theme, url, created_at) VALUES (?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET theme=excluded.theme, url=excluded.url", b.product_id, b.theme, b.url, now());
+  await logActivity(ws(c), `Gumroad product linked to ${b.theme === "*" ? "all themes" : OVERLAY_THEMES[b.theme].name}`);
+  return c.json({ ok: true });
+});
+app.delete("/api/overlays/gumroad/:id", async (c) => { await run("DELETE FROM gumroad_products WHERE product_id=?", c.req.param("id")); return c.json({ ok: true }); });
 app.get("/api/overlays/keys", async (c) => c.json({ keys: await all("SELECT code, theme, buyer, created_at, revoked FROM overlay_keys ORDER BY created_at DESC LIMIT 500"), themes: OVERLAY_THEMES }));
 app.post("/api/overlays/keys", async (c) => {
   const b = z.object({ theme: z.string(), buyer: z.string().max(120).default("") }).parse(await c.req.json());

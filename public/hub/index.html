@@ -344,7 +344,7 @@ const THEMES=[
  {id:'halloween',name:'Halloween',style:'dark',holiday:'halloween',blurb:'Orange and purple on black, for spooky streams.'}
 ];
 const T=id=>THEMES.find(t=>t.id===id);
-const PRICE=t=>t.price||149,PAYEUR={149:'7.86',199:'10.50'};const payUrl=t=>'https://paypal.me/xxraichuxxza/'+(PAYEUR[PRICE(t)]||(PRICE(t)/18.95).toFixed(2))+'EUR';
+const PRICE=t=>t.price||149,PAYEUR={149:'7.86',199:'10.50'};let CARD={};fetch('/api/overlays/store').then(r=>r.json()).then(j=>{CARD=j.card||{};if(Object.keys(CARD).length&&location.hash.startsWith('#theme-'))dispatchEvent(new HashChangeEvent('hashchange'))}).catch(()=>{});const cardUrl=t=>CARD[t.id]||CARD['*']||'';const payUrl=t=>'https://paypal.me/xxraichuxxza/'+(PAYEUR[PRICE(t)]||(PRICE(t)/18.95).toFixed(2))+'EUR';
 const tq=t=>[t.style!=='hq'?'style='+t.style:'',t.holiday?'holiday='+t.holiday:''].filter(Boolean);
 const ALERT_TYPES=[['follow','Follow','TikTok and Twitch'],['gift','Gift','Coins on TikTok, bits on Twitch'],['share','Share','TikTok'],['sub','Subscriber','Twitch'],['raid','Raid','Twitch']];
 let THEMEUSER={pf:'',user:''},themeTab='scenes';
@@ -384,7 +384,7 @@ function themeView(id,tab){
    <div class="tinfo"><span class="pill">Theme</span><h1>${t.name}</h1><p class="lead">${t.blurb}</p>
     <ul class="tlist"><li><b>4</b> scenes</li><li><b>1</b> webcam frame</li><li><b>5</b> alerts</li><li><b>4</b> widgets</li></ul>
     <div class="vtog" role="group" aria-label="Preview version"><button type="button" data-ver="pro" aria-pressed="true">Advanced</button><button type="button" data-ver="basic" aria-pressed="false">Basic (free)</button></div>
-    <div class="buy"><div><b>Advanced: R${PRICE(t)}</b><span>Pay once, keep it. Basic is free.</span></div><a class="btn" href="${payUrl(t)}" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn ghost" href="https://wa.me/27674072899?text=${encodeURIComponent("Hi HQ Live, I paid R"+PRICE(t)+" for the "+t.name+" theme (Advanced). Please send my theme key.")}" target="_blank" rel="noopener">I've paid: get my key</a></div>
+    <div class="buy"><div><b>Advanced: R${PRICE(t)}</b><span>Pay once, keep it. Basic is free.</span></div>${cardUrl(t)?`<a class="btn" href="${cardUrl(t)}" target="_blank" rel="noopener">Pay by card</a>`:''}<a class="btn${cardUrl(t)?' ghost':''}" href="${payUrl(t)}" target="_blank" rel="noopener">Pay with PayPal</a><a class="btn ghost" href="https://wa.me/27674072899?text=${encodeURIComponent("Hi HQ Live, I paid R"+PRICE(t)+" for the "+t.name+" theme (Advanced). Please send my theme key.")}" target="_blank" rel="noopener">I've paid: get my key</a></div>
     <form class="tuser" id="tuser"><label class="fl">Your username, so every link is ready to paste<div class="lrow">${sel('t-pf','',[['tiktok','TikTok'],['twitch','Twitch']],THEMEUSER.pf||(first('Platform')==='Twitch'?'twitch':'tiktok')).replace(/<label class="fl">|<\/label>/g,'')}<input id="t-un" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></div></label></form>
    </div></div>
   <div class="ttabs" role="tablist">${[['scenes','Scenes'],['alerts','Alerts'],['widgets','Widgets']].map(([k,n])=>`<button type="button" role="tab" aria-selected="${themeTab===k}" data-ttab="${k}">${n}</button>`).join('')}</div>
@@ -416,7 +416,7 @@ function builder(id,preset={}){
     ${['countdown','scene','frame'].includes(id)?'':`${sel('b-pf','Platform',[['tiktok','TikTok'],['twitch','Twitch']],pf)}<label class="fl" id="b-userl">Username<input id="b-user" maxlength="40" placeholder="yourname" value="${esc(THEMEUSER.user)}" autocomplete="off" spellcheck="false"></label>`}
     ${sel('b-ver','Version',[['basic','Basic (free)'],['pro','Advanced (theme key)']],preset.theme?'pro':'basic')}
     ${sel('b-theme','Theme',THEMES.map(t=>[t.id,t.name]),preset.theme||(THEMES.find(t=>t.style===st&&(t.holiday||'')===ho)||THEMES[0]).id)}
-    <label class="fl" id="b-keyl">Theme key<input id="b-key" maxlength="24" placeholder="HQ-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
+    <label class="fl" id="b-keyl">Theme key<input id="b-key" maxlength="40" placeholder="HQ-XXXX-XXXX or your Gumroad key" autocomplete="off" spellcheck="false"></label>
     ${sel('b-style','Style',Object.entries(SVAL).map(([t,v])=>[v,t]),st)}
     ${sel('b-hol','Holiday theme',[['','None']].concat(Object.entries(HVAL).map(([t,v])=>[v,t])),ho)}
     ${sel('b-lang','Language',Object.entries(LVAL).map(([t,v])=>[v,t]),la)}
