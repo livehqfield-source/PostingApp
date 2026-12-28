@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="promo.css">
+<style>
+#game{position:absolute;inset:0;background:url(bg-game.png) center/cover;filter:saturate(.9)}
+#plain{position:absolute;left:50%;top:880px;transform:translateX(-50%);font-size:44px;font-weight:800;color:#ffffffaa;background:#0008;padding:14px 30px;border-radius:16px;transition:opacity .3s}
+#wall{position:absolute;left:-60px;right:-60px;top:330px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;transform:rotate(-6deg);opacity:0;transition:opacity .4s}
+#wall.on{opacity:1}
+#wall img{width:100%;border-radius:18px;box-shadow:0 10px 30px #000a;animation:up 6s linear infinite}
+@keyframes up{to{transform:translateY(-260px)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+</style></head><body>
+<div id="game" class="full on"></div><div id="plain">no overlay 😴</div>
+<iframe id="gp" class="full" src="/overlays/gameplay/?style=tactical&theme=frontline-mp&preview&handle=yourname&metric=likes&goal=500"></iframe>
+<iframe id="al" class="full" src="/overlays/alerts/?style=tactical&theme=frontline-mp&preview&test=gift&seconds=2.2"></iframe>
+<iframe id="frontline-mp" class="full" src="/overlays/scene/?style=tactical&theme=frontline-mp&preview&minutes=5&handle=yourname"></iframe><iframe id="neon" class="full" src="/overlays/scene/?style=neon&theme=neon&preview&minutes=5&handle=yourname"></iframe><iframe id="match-day" class="full" src="/overlays/scene/?style=sporty&theme=match-day&preview&minutes=5&handle=yourname"></iframe><iframe id="arcade" class="full" src="/overlays/scene/?style=retro&theme=arcade&preview&minutes=5&handle=yourname"></iframe><iframe id="candy-pop" class="full" src="/overlays/scene/?style=cartoon&theme=candy-pop&preview&minutes=5&handle=yourname"></iframe>
+<div id="dim"></div>
+<div class="hook" id="hook"><div>LOOK LIKE A</div><div class="g">PRO STREAMER</div></div>
+<div class="tag" id="tg"></div>
+<div class="head" id="inc">Everything matches</div>
+<div class="cards" id="incc" style="top:1000px">
+<div class="card"><div class="e">🎬</div><div><b>Scenes</b><span>starting soon, BRB, ending, gameplay</span></div></div>
+<div class="card"><div class="e">🔔</div><div><b>Live alerts &amp; widgets</b><span>follows, gifts, goal bar, top gifters, chat</span></div></div>
+<div class="card"><div class="e">📷</div><div><b>Cam frame</b><span>your name and a LIVE badge</span></div></div></div>
+<div id="wall"><img src="t-frontline-mp.jpg"><img src="t-neon.jpg"><img src="t-match-day.jpg"><img src="t-arcade.jpg"><img src="t-candy-pop.jpg"><img src="t-midnight.jpg"><img src="t-daylight.jpg"><img src="t-christmas.jpg"><img src="t-heritage.jpg"><img src="t-halloween.jpg"><img src="t-frontline-ranked.jpg"><img src="t-frontline-dropzone.jpg"><img src="t-hq.jpg"><img src="t-clean.jpg"><img src="t-frontline-mp.jpg"><img src="t-neon.jpg"><img src="t-match-day.jpg"><img src="t-arcade.jpg"><img src="t-candy-pop.jpg"><img src="t-midnight.jpg"><img src="t-daylight.jpg"><img src="t-christmas.jpg"><img src="t-heritage.jpg"><img src="t-halloween.jpg"><img src="t-frontline-ranked.jpg"><img src="t-frontline-dropzone.jpg"><img src="t-hq.jpg"><img src="t-clean.jpg"></div>
+<div class="head" id="wh" style="top:150px;z-index:2">14 THEMES<br><span style="font-size:48px;color:#cbd5e1">shooter · football · neon · holidays</span></div>
+<div class="flash" id="fl"></div>
+<div class="cta" id="cta" style="--bg:#5b1d4e;--a:#f472b6"><img src="logo.png"><div class="b">HQ LIVE</div><div class="k">Stream themes for TikTok LIVE &amp; OBS</div><h1>BASIC IS<br><span>FREE</span></h1><div class="p">Advanced from R149 · pay once, keep it</div><div class="bio">Link in bio</div>
+<div class="gv">🎁 10 free theme keys for testers<br>Comment THEMES below</div></div>
+<script>
+if(location.search.includes('gv'))document.body.classList.add('gv');
+const $=id=>document.getElementById(id),on=(id,v=true)=>$(id).classList.toggle('on',v),T=[],at=(s,f)=>T.push([s,f]);
+const cards=id=>[...$(id).children].forEach((d,i)=>setTimeout(()=>d.classList.add('on'),200+i*420));
+const G=[['frontline-mp', 'FRONTLINE', '#e0b84a', 'for shooter streams'], ['neon', 'NEON NIGHT', '#f472b6', 'late-night gaming'], ['match-day', 'MATCH DAY', '#a3e635', 'football and sports'], ['arcade', 'ARCADE', '#facc15', 'retro and pixel vibes'], ['candy-pop', 'CANDY POP', '#fb7185', 'bright and playful']];
+at(0,()=>on('dim'));
+[0.25,0.75].forEach((s,i)=>at(s,()=>$('hook').children[i].classList.add('on')));
+at(2.4,()=>{$('fl').style.opacity=.8;setTimeout(()=>$('fl').style.opacity=0,120);$('hook').style.opacity=0;$('plain').style.opacity=0;on('dim',false);on('gp');on('al')});
+at(3.4,()=>{$('tg').style.setProperty('--c','#e0b84a');$('tg').innerHTML='YOUR GAME, LEVELLED UP<small>name, alerts and goal bar on top</small>';on('tg')});
+G.forEach(([id,n,c,s],i)=>at(6.0+i*1.6,()=>{on('gp',false);on('al',false);G.forEach(([x])=>on(x,x===id));$('tg').style.setProperty('--c',c);$('tg').innerHTML=n+'<small>'+s+'</small>';on('tg',false);setTimeout(()=>on('tg'),60)}));
+at(14.0,()=>{on('tg',false);G.forEach(([x])=>on(x,false));on('gp');on('al');on('dim');on('inc');cards('incc')});
+at(19.0,()=>{on('inc',false);[...$('incc').children].forEach(d=>d.classList.remove('on'));on('gp',false);on('al',false);$('game').style.opacity=0;on('wall');on('wh')});
+at(23.0,()=>{on('cta');on('wh',false)});
+at(29.0,()=>{document.title='END'});
+const ids=['gp','al',...G.map(g=>g[0])];
+const wait=setInterval(()=>{try{if(!ids.every(i=>$(i).contentDocument.readyState==='complete'))return}catch(e){return}clearInterval(wait);['gp','al'].forEach(i=>{const st=$(i).contentDocument.createElement('style');st.textContent='html,body{background:transparent!important}.hq-wm{display:none!important}';$(i).contentDocument.head.append(st)});
+ setTimeout(()=>{document.title='GO';T.forEach(([s,f])=>setTimeout(f,s*1000))},3000)},200);
+</script></body></html>

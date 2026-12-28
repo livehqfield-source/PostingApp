@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="promo.css"></head><body>
+<video id="ls" class="full" src="clip-last-stand.webm" muted loop playsinline preload="auto"></video>
+<video id="zp" class="full" src="clip-zombie-party.webm" muted loop playsinline preload="auto"></video>
+<video id="gr" class="full" src="clip-goal-rush.webm" muted loop playsinline preload="auto"></video>
+<video id="br" class="full" src="clip-bomb-run.webm" muted loop playsinline preload="auto"></video>
+<video id="sd" class="full" src="clip-snow-day.webm" muted loop playsinline preload="auto"></video>
+<div id="dim"></div>
+<div class="hook" id="hook"><div>TURN YOUR</div><div class="g">TIKTOK LIVE</div><div>INTO A GAME</div></div>
+<div class="tag" id="tg"></div>
+<div class="head" id="why">Why streamers<br>want it</div>
+<div class="cards" id="whyc">
+<div class="card"><div class="e">💬</div><div><b>Gets chat talking</b><span>viewers join in, not just watch</span></div></div>
+<div class="card"><div class="e">⏱️</div><div><b>Built to keep them watching</b><span>rounds, rivals and a winner every game</span></div></div>
+<div class="card"><div class="e">🏆</div><div><b>Every LIVE is an event</b><span>leaderboards and big moments on screen</span></div></div></div>
+<div class="head" id="easy">Ready in minutes</div>
+<div class="cards" id="easyc">
+<div class="card"><div class="e">🔗</div><div><b>Just add one link</b><span>no download, nothing to install</span></div></div>
+<div class="card"><div class="e">🎥</div><div><b>TikTok LIVE Studio &amp; OBS</b><span>works with the apps you already use</span></div></div>
+<div class="card"><div class="e">🇿🇦</div><div><b>Made in South Africa</b><span>by HQ Live</span></div></div></div>
+<div class="cta" id="cta"><img src="logo.png"><div class="b">HQ LIVE</div><div class="k">TikTok LIVE Games</div><h1>TRY IT <span>FREE</span><br>FOR 7 DAYS</h1><div class="p">5 games · then R299 a month</div><div class="bio">Link in bio</div>
+<div class="gv">🎁 10 free keys for testers<br>Comment GAMES below</div></div>
+<script>
+if(location.search.includes('gv'))document.body.classList.add('gv');
+const $=id=>document.getElementById(id);let on=(id,v=true)=>$(id).classList.toggle('on',v);const W=id=>$(id).contentWindow,T=[],at=(s,f)=>T.push([s,f]);
+const cards=id=>[...$(id).children].forEach((d,i)=>setTimeout(()=>d.classList.add('on'),200+i*420));
+at(0,()=>{on('ls');on('dim')});
+[0.25,0.7,1.15].forEach((s,i)=>at(s,()=>$('hook').children[i].classList.add('on')));
+const G=[['ls','LAST STAND ARENA','#fb7185','viewers battle it out'],['zp','ZOMBIE BLOCK PARTY','#a3e635','survive the night together'],['gr','GOAL RUSH','#38bdf8','4 teams race to score'],['br','BOMB RUN','#f97316','help the run or sabotage it'],['sd','SNOW DAY STADIUM','#7dd3fc','clear the pitch before kick-off']];
+at(3.0,()=>{$('hook').style.opacity=0;on('dim',false)});
+G.forEach(([id,n,c,s],i)=>at(3.0+i*1.7,()=>{G.forEach(([x])=>on(x,x===id));$('tg').style.setProperty('--c',c);$('tg').innerHTML=n+'<small>'+s+'</small>';on('tg',false);setTimeout(()=>on('tg'),60)}));
+at(11.5,()=>{on('tg',false);on('dim');on('why');cards('whyc')});
+at(17.0,()=>{on('why',false);[...$('whyc').children].forEach(d=>d.classList.remove('on'));G.forEach(([x])=>on(x,x==='gr'));on('easy');cards('easyc')});
+at(22.0,()=>on('cta'));
+at(28.0,()=>{document.title='END'});
+const V=['ls','zp','gr','br','sd'];
+// play only the clip on screen
+const _on=on;on=(id,v=true)=>{_on(id,v);if(V.includes(id)){const el=$(id);if(v)el.play();else el.pause()}};
+const wait=setInterval(()=>{if(!V.every(i=>$(i).readyState>=3))return;clearInterval(wait);
+ setTimeout(()=>{document.title='GO';T.forEach(([s,f])=>setTimeout(f,s*1000))},800)},200);
+</script></body></html>
