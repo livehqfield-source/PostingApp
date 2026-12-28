@@ -23,12 +23,7 @@ const CFG = {
   shrinkAfter: 75,          // seconds into a fight before the safe zone starts closing
   winSecs: 7,
   sim: Q.has('sim'),
-  teams: false,          // everyone for themselves (team battles were removed)
-  bossCoins: Math.max(1, +Q.get('boss') || 300),   // a gift worth this many coins spawns the streamer boss
-  bossSecs: 45,
 };
-const TEAM = [{ name: 'RED', col: '#ef4444', dark: '#7f1d1d' }, { name: 'BLUE', col: '#3b82f6', dark: '#1e3a8a' }];
-const teamWins = [0, 0];
 const TIERS = [
   { name: 'Fists', dmg: 4, reach: 34, cd: 0.55, col: '#cbd5e1', len: 10 },
   { name: 'Dagger', dmg: 6, reach: 40, cd: 0.5, col: '#e2e8f0', len: 20 },
@@ -48,7 +43,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- state ----------------
-const S = { boss: null, bossQueued: null, shake: 0, phase: 'join', t: CFG.joinSecs, fightT: 0, zone: AR.r, round: 1, connected: false, mode: 'live', note: '', username: '', viewers: 0, lastWinner: null, totalLikes: 0 };
+const S = { shake: 0, phase: 'join', t: CFG.joinSecs, fightT: 0, zone: AR.r, round: 1, connected: false, mode: 'live', note: '', username: '', viewers: 0, lastWinner: null, totalLikes: 0 };
 const players = new Map();     // every viewer we've seen: wins, kills, etc.
 let fighters = [];             // fighters in this round
 const feed = [], parts = [], floats = [], banners = [];
@@ -66,9 +61,7 @@ function spawn(p) {
   if (p.f && p.f.alive) return p.f;
   if (fighters.filter(f => f.alive).length >= CFG.maxFighters) return null;
   const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * (AR.r - 60);
-  const team = !CFG.teams ? -1 : p.team != null ? p.team : (fighters.filter(x => x.alive && x.team === 0).length <= fighters.filter(x => x.alive && x.team === 1).length ? 0 : 1);
-  if (CFG.teams) p.team = team;
-  const f = { team, p, x: AR.x + Math.cos(a) * d, y: AR.y + Math.sin(a) * d, vx: 0, vy: 0, hp: 100, max: 100, tier: 0, alive: true, cool: rnd(0, .5), swing: 0, face: rnd(0, TAU), shield: 0, speed: 0, mega: 0, hit: 0, wob: rnd(0, TAU), kills: 0, spawnT: 0.6 };
+  const f = { p, x: AR.x + Math.cos(a) * d, y: AR.y + Math.sin(a) * d, vx: 0, vy: 0, hp: 100, max: 100, tier: 0, alive: true, cool: rnd(0, .5), swing: 0, face: rnd(0, TAU), shield: 0, speed: 0, mega: 0, hit: 0, wob: rnd(0, TAU), kills: 0, spawnT: 0.6 };
   if (p.f && !p.f.alive) fighters = fighters.filter(x => x !== p.f);
   fighters.push(f); p.f = f;
   burst(f.x, f.y, p.col, 14);
@@ -86,28 +79,21 @@ addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.
 
 // ---------------- rounds ----------------
 function startFight() {
-  if (fighters.filter(f => f.alive).length < 2 || (CFG.teams && new Set(fighters.filter(f => f.alive).map(f => f.team)).size < 2)) { S.t = 10; return; }   // wait for more fighters
-  if (S.bossQueued) { const q = S.bossQueued; S.bossQueued = null; setTimeout(() => spawnBoss(q), 3000); }
+  if (fighters.filter(f => f.alive).length < 2) { S.t = 10; return; }   // wait for more fighters
   S.phase = 'fight'; S.fightT = 0; S.zone = AR.r;
   banner('FIGHT!', `${fighters.length} fighters`, '#f43f5e'); beep(220, .4, 'sawtooth', .06);
 }
-function endTeamRound(t) {
-  S.phase = 'win'; S.t = CFG.winSecs; S.boss = null;
-  if (t >= 0) { teamWins[t]++; fighters.filter(f => f.team === t).forEach(f => f.p.wins++); S.lastWinner = { name: TEAM[t].name + ' TEAM', kills: 0, col: TEAM[t].col }; banner(`${TEAM[t].name} TEAM WINS`, `round ${S.round} · ${TEAM[0].name} ${teamWins[0]} - ${teamWins[1]} ${TEAM[1].name}`, TEAM[t].col); window.HYPE && HYPE.celebrate(); }
-  else banner('DRAW', 'nobody survived', '#94a3b8');
-  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .05), i * 120));
-}
 function endRound(w) {
-  S.phase = 'win'; S.t = CFG.winSecs; S.boss = null;
+  S.phase = 'win'; S.t = CFG.winSecs;
   if (w) { w.p.wins++; S.lastWinner = { name: w.p.name, kills: w.kills, col: w.p.col }; banner('🏆 ' + w.p.name, `wins round ${S.round} with ${w.kills} KOs`, '#facc15'); window.HYPE && HYPE.celebrate(); }
   else banner('DRAW', 'nobody survived', '#94a3b8');
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .05), i * 120));
 }
 function newRound() {
-  S.round++; S.phase = 'join'; S.t = CFG.joinSecs; S.zone = AR.r; loot = []; lootT = 8; S.boss = null;
+  S.round++; S.phase = 'join'; S.t = CFG.joinSecs; S.zone = AR.r; loot = []; lootT = 8;
   const back = fighters.map(f => f.p); fighters = [];
   back.forEach(p => { p.f = null; spawn(p); });     // last round's fighters are back in automatically
-  banner('ROUND ' + S.round, CFG.teams ? 'comment 1 for RED or 2 for BLUE' : 'comment to join the arena', '#38bdf8');
+  banner('ROUND ' + S.round, 'comment to join the arena', '#38bdf8');
 }
 
 // ---------------- events ----------------
@@ -121,10 +107,6 @@ function handle(ev) {
   const p = player(ev.user), f = p.f && p.f.alive ? p.f : null;
   switch (ev.type) {
     case 'join': case 'comment':
-      if (CFG.teams && ev.type === 'comment' && S.phase === 'join') {
-        const t = String(ev.text || '').trim().toLowerCase(), pickT = /^(1|red|r)\b/.test(t) ? 0 : /^(2|blue|b)\b/.test(t) ? 1 : null;
-        if (pickT != null && p.team !== pickT) { p.team = pickT; if (f) { f.team = pickT; addFeed(`${p.name} switched to ${TEAM[pickT].name}`, TEAM[pickT].col); } }
-      }
       if (!f && S.phase === 'join') { if (spawn(p)) { addFeed(`${p.name} entered the arena`, '#94a3b8'); beep(660, .08); } }
       return;
     case 'like': {
@@ -146,7 +128,6 @@ function handle(ev) {
     }
     case 'gift': {
       const coins = ev.diamonds || 1;
-      if (coins >= CFG.bossCoins && !S.boss && S.phase !== 'win') { if (S.phase === 'fight') spawnBoss(p); else { S.bossQueued = p; addFeed(`${p.name} called the BOSS for the fight!`, '#f43f5e'); } }
       let g = f;
       if (!g && S.phase !== 'win') { g = spawn(p); if (g && S.phase === 'fight') { addFeed(`${p.name} came back with a gift!`, '#facc15'); banner('REVIVED', p.name, '#facc15'); } }
       if (!g) return;
@@ -155,40 +136,6 @@ function handle(ev) {
       burst(g.x, g.y, '#facc15', 18);
       return;
     }
-  }
-}
-
-// ---------------- the streamer boss ----------------
-function spawnBoss(by) {
-  const n = fighters.filter(f => f.alive).length;
-  const name = S.username ? '@' + S.username : 'THE STREAMER';
-  S.boss = { name, x: AR.x, y: AR.y - AR.r - 80, tx: AR.x, ty: AR.y, hp: 300 + n * 30, max: 300 + n * 30, cool: 1.5, slam: 0, t: CFG.bossSecs, hit: 0, by: by.name, dmg: new Map(), drop: 1 };
-  banner('⚠ BOSS: ' + name, `${by.name} unleashed the streamer! Everyone attack!`, '#f43f5e');
-  addFeed(`${by.name} spawned the BOSS 👑`, '#f43f5e'); beep(70, 1, 'sawtooth', .08); S.shake = 14;
-}
-function bossStep(dt, alive) {
-  const B = S.boss; if (!B) return;
-  if (B.drop > 0) { B.drop = Math.max(0, B.drop - dt * 1.4); B.y = AR.y - (AR.r + 80) * B.drop; if (B.drop === 0) { S.shake = 16; burst(B.x, B.y, '#f43f5e', 40); alive.forEach(f => { const d = Math.hypot(f.x - B.x, f.y - B.y); if (d < 160) { f.vx += (f.x - B.x) / d * 500; f.vy += (f.y - B.y) / d * 500; } }); } return; }
-  B.t -= dt; B.cool -= dt; B.slam = Math.max(0, B.slam - dt * 2.5); B.hit = Math.max(0, B.hit - dt * 5);
-  if (B.t <= 0) { S.boss = null; banner('THE BOSS ESCAPED', 'gift again to bring them back', '#94a3b8'); addFeed('The boss got away…', '#94a3b8'); return; }
-  if (alive.length) { let cx2 = 0, cy2 = 0; alive.forEach(f => { cx2 += f.x; cy2 += f.y; }); cx2 /= alive.length; cy2 /= alive.length; const dx = cx2 - B.x, dy = cy2 - B.y, d = Math.hypot(dx, dy) || 1; if (d > 40) { B.x += dx / d * 55 * dt; B.y += dy / d * 55 * dt; } }
-  const dd = Math.hypot(B.x - AR.x, B.y - AR.y), lim = AR.r - 70; if (dd > lim) { B.x = AR.x + (B.x - AR.x) / dd * lim; B.y = AR.y + (B.y - AR.y) / dd * lim; }
-  if (B.cool <= 0) { // ground slam: hits everyone close by
-    B.cool = 1.6; B.slam = 1; S.shake = Math.max(S.shake, 8); beep(60, .35, 'sawtooth', .07);
-    alive.forEach(f => { const d = Math.hypot(f.x - B.x, f.y - B.y); if (d < 150) { damage(f, 20, null, false, true); f.vx += (f.x - B.x) / (d || 1) * 420; f.vy += (f.y - B.y) / (d || 1) * 420; } });
-  }
-}
-function hitBoss(f) {
-  const B = S.boss, T = TIERS[f.tier]; f.cool = T.cd; f.swing = 1;
-  const dmg = T.dmg * (f.mega > 0 ? 1.4 : 1) * rnd(.85, 1.15); B.hp -= dmg; B.hit = 1; B.dmg.set(f.p, (B.dmg.get(f.p) || 0) + dmg);
-  if (Math.random() < .3) burst(B.x + rnd(-30, 30), B.y + rnd(-40, 10), '#fff', 3);
-  if (B.hp <= 0) {
-    const top = [...B.dmg.entries()].sort((a, b) => b[1] - a[1])[0];
-    S.boss = null; S.shake = 18; burst(B.x, B.y, '#facc15', 60);
-    f.tier = MAXT; f.hp = f.max; f.p.kills += 3; f.kills += 3;
-    banner('👑 BOSS DEFEATED', `final hit: ${f.p.name}` + (top && top[0] !== f.p ? ` · most damage: ${top[0].name}` : ''), '#facc15');
-    addFeed(`${f.p.name} took down the boss! Plasma Blade 💥`, '#facc15'); window.HYPE && HYPE.confetti && HYPE.confetti(B.x, B.y, 120);
-    [392, 523, 659, 784].forEach((q, i) => setTimeout(() => beep(q, .3, 'triangle', .06), i * 110));
   }
 }
 
@@ -202,11 +149,9 @@ function step(dt) {
     lootT -= dt;
     if (lootT <= 0 && loot.length < 4) { lootT = rnd(6, 10); const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * Math.min(S.zone - 40, AR.r - 70); loot.push({ x: AR.x + Math.cos(a) * d, y: AR.y + Math.sin(a) * d, kind: Math.random() < .55 ? 'hp' : 'crate', z: 420, t: 0 }); beep(500, .15, 'triangle', .03); }
     const alive = fighters.filter(f => f.alive);
-    if (CFG.teams) { const ts = new Set(alive.map(f => f.team)); if (ts.size <= 1) endTeamRound(alive.length ? alive[0].team : -1); }
-    else if (alive.length <= 1) endRound(alive[0]);
+    if (alive.length <= 1) endRound(alive[0]);
   }
   const alive = fighters.filter(f => f.alive);
-  if (S.phase === 'fight') bossStep(dt, alive); else S.boss = null;
   for (const f of alive) {
     f.spawnT = Math.max(0, f.spawnT - dt); f.cool -= dt; f.swing = Math.max(0, f.swing - dt * 4); f.hit = Math.max(0, f.hit - dt * 5);
     f.shield = Math.max(0, f.shield - dt); f.speed = Math.max(0, f.speed - dt); f.mega = Math.max(0, f.mega - dt);
@@ -215,14 +160,10 @@ function step(dt) {
     let tx = AR.x, ty = AR.y;
     if (S.phase === 'fight') {
       let best = null, bd = 1e9;
-      for (const o of alive) if (o !== f && (!CFG.teams || o.team !== f.team)) { const d = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (d < bd) { bd = d; best = o; } }
+      for (const o of alive) if (o !== f) { const d = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (d < bd) { bd = d; best = o; } }
       const want = loot.filter(l => l.z <= 0 && (l.kind === 'crate' ? f.tier < MAXT : f.hp < f.max * .55));
       let lt = null, ld = 1e9; for (const l of want) { const d = (l.x - f.x) ** 2 + (l.y - f.y) ** 2; if (d < ld) { ld = d; lt = l; } }
       if (lt && (!best || ld < bd * .8)) { tx = lt.x; ty = lt.y; f.face = Math.atan2(ty - f.y, tx - f.x); best = null; }
-      if (S.boss && S.boss.drop === 0 && !lt) { // everyone gangs up on the boss
-        const B = S.boss, d = Math.hypot(B.x - f.x, B.y - f.y); best = null; tx = B.x; ty = B.y; f.face = Math.atan2(B.y - f.y, B.x - f.x);
-        if (d < TIERS[f.tier].reach + 95) { tx = f.x; ty = f.y; if (f.cool <= 0) hitBoss(f); }
-      }
       if (best) {
         tx = best.x; ty = best.y; const d = Math.sqrt(bd); f.face = Math.atan2(best.y - f.y, best.x - f.x);
         const reach = T.reach + (f.mega > 0 ? 12 : 0) + 20;
@@ -265,7 +206,7 @@ function attack(f, o) {
   const a = Math.atan2(o.y - f.y, o.x - f.x); o.vx += Math.cos(a) * 160; o.vy += Math.sin(a) * 160;
   if (Math.random() < .25) beep(180 + f.tier * 60, .05, 'square', .02);
 }
-function damage(o, dmg, by, zone, boss) {
+function damage(o, dmg, by, zone) {
   if (!o.alive || o.spawnT > 0) return;
   if (o.shield > 0 && !zone) { if (Math.random() < .5) float(o.x, o.y - 50, 'BLOCK', '#a78bfa'); return; }
   o.hp -= dmg; o.hit = 1; if (dmg >= 14) S.shake = Math.max(S.shake, 6);
@@ -273,7 +214,7 @@ function damage(o, dmg, by, zone, boss) {
   if (o.hp <= 0) {
     o.alive = false; o.hp = 0; burst(o.x, o.y, o.p.col, 26); S.shake = Math.max(S.shake, 9); floats.push({ x: o.x, y: o.y - 30, text: '💀', col: '#fff', t: 1.2 });
     if (by) { by.kills++; by.p.kills++; addFeed(`${by.p.name} ⚔ ${o.p.name}`, by.p.col); if (by.kills === 3 || by.kills === 5 || by.kills === 10) banner(`${by.kills} KO STREAK`, by.p.name, '#f97316'); }
-    else addFeed(boss ? `${o.p.name} was crushed by the boss` : `${o.p.name} fell to the zone`, '#ef4444');
+    else addFeed(`${o.p.name} fell to the zone`, '#ef4444');
     beep(90, .25, 'sawtooth', .05);
   }
 }
@@ -310,7 +251,6 @@ function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
 function text(t, x, y, size, col, align = 'center', weight = 900) { cx.font = `${weight} ${size}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; cx.textAlign = align; cx.fillStyle = col; cx.fillText(t, x, y); }
 
 function drawFighter(f, time) {
-  const tc = f.team >= 0 ? TEAM[f.team].col : f.p.col;
   const r = rad(f), T = TIERS[f.tier], sc = r / 22;
   const moving = Math.hypot(f.vx, f.vy) > 25, step = moving ? Math.sin(time * 14 + f.wob) : 0;
   cx.save(); cx.translate(f.x, f.y);
@@ -324,15 +264,15 @@ function drawFighter(f, time) {
   cx.beginPath(); cx.moveTo(-6, 8); cx.lineTo(-7 - step * 5, 19); cx.moveTo(6, 8); cx.lineTo(7 + step * 5, 19); cx.stroke();
   // body (tunic in the player's colour, a belt and a shoulder plate)
   const hitc = f.hit > .7;
-  cx.fillStyle = hitc ? '#fff' : tc; cx.beginPath(); cx.roundRect(-12, -10, 24, 22, 8); cx.fill();
-  cx.fillStyle = hitc ? '#fff' : shade(tc); cx.fillRect(-12, 3, 24, 4);
+  cx.fillStyle = hitc ? '#fff' : f.p.col; cx.beginPath(); cx.roundRect(-12, -10, 24, 22, 8); cx.fill();
+  cx.fillStyle = hitc ? '#fff' : shade(f.p.col); cx.fillRect(-12, 3, 24, 4);
   cx.fillStyle = '#cbd5e1'; cx.beginPath(); cx.ellipse(-11 * dir, -7, 6, 4, 0, 0, TAU); cx.fill();
   // back arm
-  cx.strokeStyle = shade(tc); cx.lineWidth = 6; cx.beginPath(); cx.moveTo(-9 * dir, -5); cx.lineTo(-14 * dir, 4 + step * 2); cx.stroke();
+  cx.strokeStyle = shade(f.p.col); cx.lineWidth = 6; cx.beginPath(); cx.moveTo(-9 * dir, -5); cx.lineTo(-14 * dir, 4 + step * 2); cx.stroke();
   // weapon arm: swings toward the target when attacking
   const sw = f.swing > 0 ? Math.sin((1 - f.swing) * Math.PI) * 1.9 - 1 : -.6;
   cx.save(); cx.translate(9 * dir, -4); cx.rotate(f.face + sw * dir);
-  cx.strokeStyle = tc; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(10, 0); cx.stroke();
+  cx.strokeStyle = f.p.col; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(10, 0); cx.stroke();
   cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(11, 0, 3.5, 0, TAU); cx.fill();
   cx.translate(11, 0);
   if (f.tier === 0) { cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(2, 0, 5, 0, TAU); cx.fill(); }
@@ -361,7 +301,7 @@ function drawFighter(f, time) {
   const top = -r * 1.95 - 30;
   const tw = Math.max(70, Math.min(180, f.p.name.length * 13 + 26 + (f.kills ? 36 : 0)));
   cx.fillStyle = '#0b1020d9'; rr(-tw / 2, top, tw, 26, 7); cx.fill();
-  cx.fillStyle = tc; rr(-tw / 2, top, 6, 26, 3); cx.fill();
+  cx.fillStyle = f.p.col; rr(-tw / 2, top, 6, 26, 3); cx.fill();
   text(f.p.name, (f.kills ? -14 : 3), top + 19, 17, '#fff', 'center', 800);
   if (f.kills) text('💀' + f.kills, tw / 2 - 20, top + 19, 15, '#fca5a5', 'center', 800);
   cx.fillStyle = '#0009'; rr(-tw / 2, top + 30, tw, 8, 4); cx.fill();
@@ -369,34 +309,6 @@ function drawFighter(f, time) {
   cx.fillStyle = hpc; rr(-tw / 2, top + 30, tw * clamp(f.hp / f.max, 0, 1), 8, 4); cx.fill();
   if (f.tier > 0) { cx.fillStyle = T.col; cx.beginPath(); cx.arc(tw / 2 + 4, top + 34, 9, 0, TAU); cx.fill(); text(String(f.tier), tw / 2 + 4, top + 39, 13, '#111'); }
   cx.restore(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.translate(shakeX, shakeY);
-}
-function drawBoss(time) {
-  const B = S.boss; if (!B) return;
-  const y = B.y, R = 70;
-  cx.save(); cx.translate(B.x, y);
-  if (B.drop === 0) { cx.fillStyle = '#0008'; cx.beginPath(); cx.ellipse(0, 62, 80, 26, 0, 0, TAU); cx.fill(); }
-  if (B.slam > 0) { cx.strokeStyle = `rgba(244,63,94,${B.slam})`; cx.lineWidth = 8; cx.beginPath(); cx.ellipse(0, 50, 150 * (1.2 - B.slam * .2), 60 * (1.2 - B.slam * .2), 0, 0, TAU); cx.stroke(); }
-  const pulse = 1 + Math.sin(time * 4) * .03; cx.scale(pulse, pulse);
-  cx.fillStyle = '#f43f5e33'; cx.beginPath(); cx.arc(0, 0, R + 26, 0, TAU); cx.fill();
-  // armoured body
-  cx.fillStyle = B.hit > .6 ? '#fff' : '#1f2937'; cx.beginPath(); cx.roundRect(-46, -20, 92, 74, 22); cx.fill();
-  cx.fillStyle = '#f43f5e'; cx.fillRect(-46, 18, 92, 8);
-  cx.fillStyle = '#9ca3af'; cx.beginPath(); cx.ellipse(-50, -10, 22, 16, 0, 0, TAU); cx.ellipse(50, -10, 22, 16, 0, 0, TAU); cx.fill();
-  // fists
-  cx.fillStyle = '#374151'; const sl = B.slam > 0 ? B.slam * 18 : Math.sin(time * 3) * 4; cx.beginPath(); cx.arc(-62, 30 + sl, 17, 0, TAU); cx.arc(62, 30 + sl, 17, 0, TAU); cx.fill();
-  // head with a crown
-  cx.fillStyle = '#f1c27d'; cx.beginPath(); cx.arc(0, -46, 30, 0, TAU); cx.fill();
-  cx.fillStyle = '#111'; cx.beginPath(); cx.arc(-10, -48, 4, 0, TAU); cx.arc(10, -48, 4, 0, TAU); cx.fill();
-  cx.strokeStyle = '#111'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(-17, -58); cx.lineTo(-4, -53); cx.moveTo(17, -58); cx.lineTo(4, -53); cx.stroke();
-  cx.fillStyle = '#facc15'; cx.beginPath(); cx.moveTo(-26, -70); cx.lineTo(-26, -96); cx.lineTo(-13, -82); cx.lineTo(0, -102); cx.lineTo(13, -82); cx.lineTo(26, -96); cx.lineTo(26, -70); cx.closePath(); cx.fill();
-  cx.restore();
-  // name + big health bar
-  const w = 300, ty = y - 150;
-  cx.fillStyle = '#0b1020e6'; rr(B.x - w / 2, ty, w, 52, 12); cx.fill(); cx.strokeStyle = '#f43f5e'; cx.lineWidth = 3; cx.stroke();
-  text('👑 ' + B.name, B.x, ty + 24, 22, '#fff', 'center', 900);
-  cx.fillStyle = '#0009'; rr(B.x - w / 2 + 10, ty + 32, w - 20, 12, 6); cx.fill();
-  cx.fillStyle = '#f43f5e'; rr(B.x - w / 2 + 10, ty + 32, (w - 20) * clamp(B.hp / B.max, 0, 1), 12, 6); cx.fill();
-  if (B.drop === 0) text(`${Math.ceil(B.t)}s`, B.x + w / 2 - 6, ty - 8, 20, '#fca5a5', 'right', 800);
 }
 function drawLoot(l, time) {
   const y = l.y - l.z, bob = l.z > 0 ? 0 : Math.sin(time * 4 + l.x) * 3;
@@ -417,10 +329,8 @@ function drawHUD(time) {
   // phase bar
   const alive = fighters.filter(f => f.alive).length;
   let msg, sub, col;
-  const tn = t => fighters.filter(f => f.alive && f.team === t).length;
-  if (S.phase === 'join') { msg = `JOIN NOW · ${Math.ceil(S.t)}s`; sub = CFG.teams ? `💬 Comment 1 for 🔴 RED (${tn(0)}) or 2 for 🔵 BLUE (${tn(1)})` : `💬 Comment anything to spawn in  ·  ${alive} ready`; col = '#38bdf8'; }
-  else if (S.phase === 'fight' && CFG.teams) { msg = `🔴 ${tn(0)}  vs  ${tn(1)} 🔵`; sub = S.boss ? '👑 BOSS FIGHT: everyone attack!' : S.zone < AR.r ? '⚠ The zone is closing!' : `Round ${S.round}  ·  ${TEAM[0].name} ${teamWins[0]} - ${teamWins[1]} ${TEAM[1].name}`; col = '#f43f5e'; }
-  else if (S.phase === 'fight') { msg = `⚔ ${alive} LEFT STANDING`; sub = S.boss ? '👑 BOSS FIGHT: everyone attack!' : S.zone < AR.r ? '⚠ The zone is closing!' : `Round ${S.round}  ·  ❤️ like to heal  ·  🎁 gift to upgrade`; col = '#f43f5e'; }
+  if (S.phase === 'join') { msg = `JOIN NOW · ${Math.ceil(S.t)}s`; sub = `💬 Comment anything to spawn in  ·  ${alive} ready`; col = '#38bdf8'; }
+  else if (S.phase === 'fight') { msg = `⚔ ${alive} LEFT STANDING`; sub = S.zone < AR.r ? '⚠ The zone is closing!' : `Round ${S.round}  ·  ❤️ like to heal  ·  🎁 gift to upgrade`; col = '#f43f5e'; }
   else { msg = 'ROUND OVER'; sub = `Next round in ${Math.ceil(S.t)}s`; col = '#facc15'; }
   cx.fillStyle = '#0b1020cc'; rr(90, 214, 900, 112, 24); cx.fill(); cx.strokeStyle = col; cx.lineWidth = 4; cx.stroke();
   text(msg, W / 2, 268, 46, col); text(sub, W / 2, 308, 26, '#e2e8f0', 'center', 700);
@@ -440,7 +350,7 @@ function drawHUD(time) {
   // how to play
   const hy = 1520;
   cx.fillStyle = '#0b1020e6'; rr(40, hy, 1000, 196, 28); cx.fill(); cx.strokeStyle = '#ffffff22'; cx.lineWidth = 2; cx.stroke();
-  const tips = [['💬', 'Comment', 'spawn in'], ['❤️', 'Like', 'heal'], ['🎁', 'Gift', CFG.bossCoins + '+ = BOSS'], ['➕', 'Follow', 'shield'], ['↗️', 'Share', 'speed']];
+  const tips = [['💬', 'Comment', 'spawn in'], ['❤️', 'Like', 'heal'], ['🎁', 'Gift', 'better weapon'], ['➕', 'Follow', 'shield'], ['↗️', 'Share', 'speed']];
   tips.forEach(([e, a, b], i) => { const x = 140 + i * 200; text(e, x, hy + 74, 56, '#fff'); text(a, x, hy + 126, 30, '#fff'); text(b, x, hy + 162, 24, '#94a3b8', 'center', 700); });
   // leaderboard
   const ly = 1740, top = [...players.values()].filter(p => p.wins > 0).sort((a, b) => b.wins - a.wins || b.kills - a.kills).slice(0, 3);
@@ -472,7 +382,6 @@ function frame(now) {
   for (const q of parts) { cx.globalAlpha = Math.min(1, q.t * 2); cx.fillStyle = q.col; cx.beginPath(); cx.arc(q.x, q.y, q.r, 0, TAU); cx.fill(); } cx.globalAlpha = 1;
   const alive = fighters.filter(f => f.alive).sort((a, b) => a.y - b.y);
   for (const f of alive) drawFighter(f, time);
-  drawBoss(time);
   cx.setTransform(1, 0, 0, 1, 0, 0);
   drawHUD(time);
   requestAnimationFrame(frame);
@@ -507,7 +416,6 @@ const SIM = {
   share: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'share', user: al.length ? { id: pick(al).p.id, name: '' } : randUser() }); },
   rose: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Rose', count: 1, diamonds: 1 }); },
   mid: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Donut', count: 1, diamonds: 30 }); },
-  boss: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Universe', count: 1, diamonds: CFG.bossCoins }); },
   big: () => { const al = fighters.filter(f => f.alive); simSend({ type: 'gift', user: al.length ? { id: pick(al).p.id, name: '' } : randUser(), gift: 'Lion', count: 1, diamonds: 299 }); },
 };
 let storm = null;
