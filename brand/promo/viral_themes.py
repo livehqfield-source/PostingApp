@@ -22,12 +22,12 @@ for t, n, a in names: caption(c+f'n_{t}.png', [f'*{n}*'], y=1280, size=104, hl=a
 caption(c+'wall.png.cap.png', ['*14 themes*', 'your name already in'], y=760, size=124, hl='#f472b6')
 endcard(c+'end.png', 'HQ LIVE · Stream Themes', ['TESTERS', 'WANTED'], 'Free key · use it on your LIVE · tell us what to fix', 'Comment THEMES', ['10 FREE THEME KEYS', 'Your feedback shapes the themes'], '#f472b6')
 segs = [
- dict(src=c+'plain.png', dur=3*B, cap=c+'1.png', zoom=0.06),
- dict(src=stage, start=0.7, dur=3*B, cap=c+'2.png', shake=22, boom=1, zoom=0.28),
- dict(src=stage, start=3.55, dur=3*B, cap=c+'3.png', zoom=0.2),
- dict(src=th('frontline-mp'), start=0.9, dur=2*B, cap=c+'4.png', shake=10, boom=1),
+ dict(src=c+'plain.png', say='We need ten streamers to test our stream themes.', dur=3*B, cap=c+'1.png', zoom=0.06),
+ dict(src=stage, start=0.7, say='Your stream goes from basic, to this!', dur=3*B, cap=c+'2.png', shake=22, boom=1, zoom=0.28),
+ dict(src=stage, start=3.55, say='Live alerts for every gift.', dur=3*B, cap=c+'3.png', zoom=0.2),
+ dict(src=th('frontline-mp'), say='Starting soon screens.', start=0.9, dur=2*B, cap=c+'4.png', shake=10, boom=1),
 ] + [dict(src=th(t), start=1.2, dur=B * (1.5 if i < 2 else 1), cap=c+f'n_{t}.png', zoom=0.12) for i, (t, _, _) in enumerate(names)] + [
- dict(src=c+'wall.png', dur=3*B, cap=c+'wall.png.cap.png', zoom=0.12, boom=1),
- dict(src=c+'end.png', dur=7*B, cap=None, zoom=0.08, boom=1),
+ dict(src=c+'wall.png', say='Fourteen themes, with your name already in.', dur=3*B, cap=c+'wall.png.cap.png', zoom=0.12, boom=1),
+ dict(src=c+'end.png', dur=7*B, say="Testers wanted! Comment THEMES for a free key, and tell us what you'd change.", cap=None, zoom=0.08, boom=1),
 ]
 print(build('hq-viral-themes', segs))

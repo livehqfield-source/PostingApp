@@ -93,7 +93,23 @@ def sfx(path, total, cuts, booms):
     with wave.open(path, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes(st.tobytes())
 
+VOICE = '/tmp/claude-0/s/572807985062/scratchpad/voices/en_US-ryan-high.onnx'
+def say(text, out):
+    subprocess.run(['python3', '-m', 'piper', '-m', VOICE, '--length-scale', '0.88', '-f', out], input=text.encode(), check=True, capture_output=True)
+    with wave.open(out) as w: return w.getnframes() / w.getframerate()
+
 def build(name, segs, music_start=0.0):
+    # voice lines: stretch the group of shots under each line so the line fits
+    lines = []
+    idx = [i for i, s in enumerate(segs) if s.get('say')]
+    for k, i in enumerate(idx):
+        f = f'{O}/{name}_v{i:02d}.wav'; d = say(segs[i]['say'], f) + 0.25 + (1.0 if k == len(idx) - 1 else 0)
+        j = idx[k + 1] if k + 1 < len(idx) else len(segs)
+        have = sum(s['dur'] for s in segs[i:j])
+        if have < d:
+            q = BEAT / 2; extra = -(-(d - have) // q) * q
+            segs[j - 1]['dur'] += extra
+        lines.append((i, f))
     parts, cuts, booms, t = [], [], [], 0.0
     for i, s in enumerate(segs):
         src, start, dur, cap = s['src'], s.get('start', 0), s['dur'], s.get('cap')
@@ -103,11 +119,21 @@ def build(name, segs, music_start=0.0):
         if s.get('boom'): booms.append(t)
         t += dur
     lst = f'{O}/{name}.txt'; open(lst, 'w').write(''.join(f"file '{p}'\n" for p in parts))
+    starts = [sum(s['dur'] for s in segs[:i]) for i in range(len(segs))]
+    sr = 44100; vo = np.zeros(int(sr * (t + 1)))
+    for i, f in lines:
+        x = f + '.44.wav'
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f, '-ar', str(sr), '-ac', '1', x], check=True)
+        with wave.open(x) as w: a = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768
+        p0 = int(sr * (starts[i] + 0.08)); vo[p0:p0 + len(a)] += a[:len(vo) - p0]
+    vo = np.clip(vo * 1.6, -1, 1)
+    with wave.open(f'{O}/{name}_vo.wav', 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((vo * 32767).astype(np.int16).tobytes())
     subprocess.run(['node', '/home/user/postingapp/brand/music.mjs', f'{O}/{name}_m.wav', str(t + 1)], check=True, stdout=subprocess.DEVNULL)
     sfx(f'{O}/{name}_s.wav', t + 1, cuts[1:], booms)
     out = f'/home/user/postingapp/brand/tiktok/{name}.mp4'
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-i', f'{O}/{name}_m.wav', '-i', f'{O}/{name}_s.wav',
-                    '-filter_complex', '[1:a]volume=1.0[m];[2:a]volume=0.9[s];[m][s]amix=inputs=2:normalize=0,afade=t=out:st=%.2f:d=0.6[a]' % (t - 0.6),
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-i', f'{O}/{name}_m.wav', '-i', f'{O}/{name}_s.wav', '-i', f'{O}/{name}_vo.wav',
+                    '-filter_complex', '[1:a]volume=0.32[m];[2:a]volume=0.6[s];[3:a]aformat=channel_layouts=stereo,volume=1.0[v];[m][s][v]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false,afade=t=out:st=%.2f:d=0.6[a]' % (t - 0.6),
                     '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-maxrate', '3M', '-bufsize', '6M', '-pix_fmt', 'yuv420p',
                     '-c:a', 'aac', '-b:a', '160k', '-t', '%.2f' % t, '-movflags', '+faststart', out], check=True)
     return out, t
