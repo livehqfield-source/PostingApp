@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0}html,body{width:1080px;height:1920px;overflow:hidden;background:url(bg-game.png) center/cover}iframe{position:absolute;inset:0;width:1080px;height:1920px;border:0}</style></head><body>
+<iframe id="gp" src="/overlays/gameplay/?style=tactical&theme=frontline-mp&preview&handle=yourname&metric=likes&goal=500"></iframe>
+<iframe id="al" style="transform:translateY(520px) scale(1.7);transform-origin:50% 0" src="/overlays/alerts/?style=tactical&theme=frontline-mp&preview&test=gift&seconds=2"></iframe>
+<script>const w=setInterval(()=>{try{if(!['gp','al'].every(i=>document.getElementById(i).contentDocument.readyState==='complete'))return}catch(e){return}clearInterval(w);
+['gp','al'].forEach(i=>{const d=document.getElementById(i).contentDocument,s=d.createElement('style');s.textContent='html,body{background:transparent!important}.hq-wm{display:none!important}';d.head.append(s)});document.title='GO'},200)</script></body></html>
