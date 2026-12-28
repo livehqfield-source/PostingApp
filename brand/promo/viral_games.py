@@ -3,18 +3,18 @@ from viral import *
 v = lambda g: glob.glob(f'{S}/{g}/*.webm')[0]
 c = f'{O}/vg_'
 B = BEAT
-caption(c+'1.png', ['POV: your', '*TikTok viewers*'], y=720)
-caption(c+'2.png', ['can *FIGHT*', 'on your LIVE'], y=720)
+caption(c+'1.png', ['We need', '*10 streamers*'], y=720)
+caption(c+'2.png', ['to *TEST* this', 'on their LIVE'], y=720)
 caption(c+'3.png', ['*Comment*', '= you spawn in'], y=720)
 caption(c+'4.png', ['*Likes* heal you'], y=760)
 caption(c+'5.png', ['*Gifts* =', 'bigger weapons'], y=720)
-caption(c+'6.png', ['Last one', '*standing* wins'], y=720)
+caption(c+'6.png', ['Last one *standing*', 'wins the round'], y=720)
 caption(c+'7.png', ['and there are', '*4 more games*'], y=720)
 caption(c+'8.png', ['*Bomb Run*'], y=820, hl='#f97316')
 caption(c+'9.png', ['*Zombie Party*'], y=1050, hl='#a3e635')
 caption(c+'10.png', ['*Goal Rush*'], y=800, hl='#38bdf8')
 caption(c+'11.png', ['*Snow Day*'], y=820, hl='#7dd3fc')
-endcard(c+'end.png', 'HQ LIVE · TikTok LIVE Games', ['TRY IT FREE', 'FOR 7 DAYS'], '5 games · no download · just add a link', 'Link in bio', ['10 FREE KEYS FOR TESTERS', 'Comment GAMES below'], '#4ade80')
+endcard(c+'end.png', 'HQ LIVE · TikTok LIVE Games', ['TESTERS', 'WANTED'], 'Free key · play it on your LIVE · tell us what to fix', 'Comment GAMES', ['10 FREE KEYS', 'Your feedback shapes the game'], '#4ade80')
 segs = [
  dict(src=v('ls2'), start=12.9, dur=2*B, cap=c+'1.png', shake=22, boom=1, zoom=0.25),
  dict(src=v('ls2'), start=13.9, dur=2*B, cap=c+'2.png', shake=14, boom=1),

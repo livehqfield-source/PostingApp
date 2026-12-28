@@ -53,7 +53,9 @@ def endcard(path, top, big, sub, cta, gv, acc):
     d.rounded_rectangle([90, y + 330, W - 90, y + 520], 34, outline='#facc15', width=6)
     gy = y + 355
     for g in gv:
-        ctext(gy, g, BLK(56), '#fde68a'); gy += 74
+        fg = BLK(56)
+        while fg.getlength(g) > 840: fg = BLK(fg.size - 2)
+        ctext(gy, g, fg, '#fde68a'); gy += 74
     im.save(path)
 
 def seg(src, start, dur, cap, out, zoom=0.16, shake=0, flash=True):

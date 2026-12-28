@@ -13,14 +13,14 @@ wall = Image.new('RGB', (1500, 2600), '#07050f')
 for i in range(24):
     im = ims[i % len(ims)]; wall.paste(im, ((i % 2) * 600 + (300 if (i // 2) % 2 else 0) - 150, (i // 2) * 340 - 100))
 wall = wall.rotate(-8, resample=Image.BICUBIC).crop((210, 340, 1290, 2260)); wall.save(c+'wall.png')
-caption(c+'1.png', ['POV: your stream', 'looks *basic*'], y=760)
+caption(c+'1.png', ['We need *10 streamers*', 'to test our themes'], y=760)
 caption(c+'2.png', ['until you add', '*THIS*'], y=640, size=130, hl='#e0b84a')
 caption(c+'3.png', ['*live alerts*', 'for every gift'], y=1200)
 caption(c+'4.png', ['*Starting soon*', 'screens'], y=1250, hl='#e0b84a')
 names = [('neon','Neon Night','#f472b6'),('match-day','Match Day','#a3e635'),('arcade','Arcade','#facc15'),('candy-pop','Candy Pop','#fb7185'),('frontline-ranked','Frontline Ranked','#f5c542'),('frontline-dropzone','Drop Zone','#22d3ee')]
 for t, n, a in names: caption(c+f'n_{t}.png', [f'*{n}*'], y=1280, size=104, hl=a)
 caption(c+'wall.png.cap.png', ['*14 themes*', 'your name already in'], y=760, size=124, hl='#f472b6')
-endcard(c+'end.png', 'HQ LIVE · Stream Themes', ['BASIC IS', 'FREE'], 'Advanced from R149 · pay once, keep it', 'Link in bio', ['10 FREE THEME KEYS', 'Comment THEMES below'], '#f472b6')
+endcard(c+'end.png', 'HQ LIVE · Stream Themes', ['TESTERS', 'WANTED'], 'Free key · use it on your LIVE · tell us what to fix', 'Comment THEMES', ['10 FREE THEME KEYS', 'Your feedback shapes the themes'], '#f472b6')
 segs = [
  dict(src=c+'plain.png', dur=3*B, cap=c+'1.png', zoom=0.06),
  dict(src=stage, start=0.7, dur=3*B, cap=c+'2.png', shake=22, boom=1, zoom=0.28),
