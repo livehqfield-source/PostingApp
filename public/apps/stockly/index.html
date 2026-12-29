@@ -383,7 +383,7 @@ function editItem(item,pre={}){
   </form>
   ${hist.length?`<h3 style="margin-top:18px">History</h3>${actList(hist)}`:''}`);
   const f=bg.querySelector('#itf');let image=v.image;
-  const val=()=>{const o=Object.fromEntries(new FormData(f));return{name:o.name.trim(),brand:o.brand.trim(),variant:o.variant.trim(),size:o.size.trim(),unit:o.unit,category:o.category,location:o.location,qty:+o.qty||0,pack_size:Math.max(1,parseInt(o.pack_size)||1),min_qty:+o.min_qty||0,exp:o.exp,barcode:o.barcode.replace(/\D/g,''),notes:o.notes.trim(),image}};
+  const val=()=>{const o=Object.fromEntries(new FormData(f));return{name:o.name.trim(),brand:o.brand.trim(),variant:o.variant.trim(),size:o.size.trim(),unit:o.unit,category:o.category,location:o.location,qty:+o.qty||0,pack_size:Math.max(1,parseInt(o.pack_size)||1),min_qty:+o.min_qty||0,exp:o.exp,barcode:productCode(o.barcode),notes:o.notes.trim(),image}};
   const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?`<img src="${esc(image)}" alt="">`:emoji(x)};
   f.addEventListener('input',e=>{upd();if(['name','brand'].includes(e.target.name)&&!image){clearTimeout(f.pt);f.pt=setTimeout(()=>findPhotos(bg,val(),img=>{image=img;upd()}),900)}});
   if(isNew&&!image&&v.name.length>=3)findPhotos(bg,v,img=>{image=img;upd()});
@@ -438,7 +438,7 @@ function vScan(){
   <div class="card"><h3>Search for a product</h3><input id="sq" placeholder="e.g. Clover long life milk" autocomplete="off"><ul class="sugg" id="sugg" hidden></ul></div>
   <div id="scanres"></div>`;
   $('#cam').onclick=()=>{if($('#scanbox').hidden)openCamera();else{stopCamera();$('#scanbox').hidden=true;$('#cam').textContent='📷 Scan a barcode'}};
-  $('#codef').onsubmit=e=>{e.preventDefault();const c=$('#code').value.replace(/\D/g,'');if(c.length<6)return toast('Type all the numbers under the barcode.');lookup(c)};
+  $('#codef').onsubmit=e=>{e.preventDefault();const c=productCode($('#code').value);if(!c)return toast('Type all the numbers under the barcode (6 to 14 digits).');lookup(c)};
   $('#mic').onclick=voice;
   let t;$('#sq').oninput=e=>{clearTimeout(t);const q=e.target.value.trim();t=setTimeout(()=>search(q),300)};
 }
@@ -474,22 +474,53 @@ async function lookup(code){
   try{const r=await call('GET','/barcode/'+code,undefined,'/api/stockly');$('#scanres').innerHTML='';fromCatalogue(r.product)}
   catch(e){$('#scanres').innerHTML='';if(e.status===404){toast("New barcode: type its name once and everyone after you gets it.");editItem(null,{name:'',barcode:code})}else toast(e.message)}
 }
+// Barcodes come in many shapes: shop barcodes (EAN-13/8, UPC), long ones on cartons and multipacks (ITF-14, Code 128 / GS1-128),
+// and they can be printed top to bottom. Turn whatever was read into the product number shops and Open Food Facts use.
+function productCode(raw){
+  let d=String(raw).replace(/\D/g,'');
+  const gs1=String(raw).match(/\(01\)\s*(\d{14})/);if(gs1)d=gs1[1];
+  else if(d.length>14&&d.startsWith('01'))d=d.slice(2,16);   // GS1-128: (01) + 14-digit product number + extras
+  if(d.length===14&&d.startsWith('0'))d=d.slice(1);           // GTIN-14 with a 0 in front is the normal 13-digit one
+  else if(d.length===14&&/^[1-8]/.test(d)){                    // a carton/multipack code (ITF-14): the single product's number is inside it
+    const b=d.slice(1,13);let sum=0;for(let i=0;i<12;i++)sum+=(+b[i])*(i%2?3:1);d=b+((10-sum%10)%10);
+  }
+  return d.length>=6&&d.length<=14?d:'';
+}
 async function openCamera(){
-  stopCamera();$('#scanbox').hidden=false;$('#cam').textContent='Stop camera';const msg=$('#scanmsg');msg.hidden=false;msg.className='msg';msg.textContent='Point at the barcode, with the light on it.';
-  const video=$('#video');video.srcObject=null;let done=false;
-  const got=code=>{code=String(code).replace(/\D/g,'');if(done||code.length<6)return;done=true;stopCamera();$('#scanbox').hidden=true;msg.hidden=true;$('#cam').textContent='📷 Scan another';if(navigator.vibrate)navigator.vibrate(60);lookup(code)};
+  stopCamera();$('#scanbox').hidden=false;$('#cam').textContent='Stop camera';const msg=$('#scanmsg');msg.hidden=false;msg.className='msg';msg.textContent='Point at the barcode, with the light on it. Any direction is fine.';
+  const video=$('#video');video.srcObject=null;let done=false,alive=true,stream=null;
+  const got=raw=>{const code=productCode(raw);if(done||!code)return;done=true;stopCamera();$('#scanbox').hidden=true;msg.hidden=true;$('#cam').textContent='📷 Scan another';if(navigator.vibrate)navigator.vibrate(60);lookup(code)};
+  camStop=()=>{alive=false;if(stream)stream.getTracks().forEach(t=>t.stop());video.srcObject=null};
   try{
-    if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('ean_13')){
-      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});video.srcObject=stream;await video.play();
-      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});let alive=true;
-      camStop=()=>{alive=false;stream.getTracks().forEach(t=>t.stop());video.srcObject=null};
-      (async()=>{while(alive){try{const r=await det.detect(video);if(r[0]){got(r[0].rawValue);return}}catch{}await new Promise(r=>setTimeout(r,200))}})();
-    }else{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    if(!alive){stream.getTracks().forEach(t=>t.stop());return}
+    video.srcObject=stream;await video.play();
+    const want=['ean_13','ean_8','upc_a','upc_e','itf','code_128','code_39','code_93','codabar'];
+    let det=null;
+    if('BarcodeDetector' in window){try{const ok=(await BarcodeDetector.getSupportedFormats()).filter(f=>want.includes(f));if(ok.includes('ean_13'))det=new BarcodeDetector({formats:ok})}catch{}}
+    let zx=null,cv=null,rc=null;
+    if(!det){
       if(!window.ZXing)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='/vendor/zxing/zxing.min.js';s.onload=ok;s.onerror=()=>no(new Error("Couldn't load the barcode reader."));document.head.append(s)});
-      const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
-      const zx=new ZXing.BrowserMultiFormatReader(hints);
-      camStop=()=>{try{zx.reset()}catch{}if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}};
-      await zx.decodeFromConstraints({video:{facingMode:'environment'}},video,res=>{if(res)got(res.getText())});
+      const Z=ZXing,F=Z.BarcodeFormat,hints=new Map();
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.ITF,F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR]);hints.set(Z.DecodeHintType.TRY_HARDER,true);
+      zx=new Z.MultiFormatReader();zx.setHints(hints);cv=document.createElement('canvas');rc=document.createElement('canvas');
+    }
+    const zxRead=c=>{try{return zx.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch{return null}};
+    let turn=0;
+    while(alive){
+      if(video.readyState>=2){
+        if(det){try{const r=await det.detect(video);if(r[0]){got(r[0].rawValue);return}}catch{}}
+        else{
+          // Read the middle of the picture, across and (every other try) turned a quarter, for barcodes printed top to bottom
+          const w=video.videoWidth,h=video.videoHeight,k=Math.min(1,960/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+          cv.getContext('2d').drawImage(video,0,0,cv.width,cv.height);
+          let text=null;
+          if(turn++%2===0)text=zxRead(cv);
+          else{rc.width=cv.height;rc.height=cv.width;const g=rc.getContext('2d');g.save();g.translate(rc.width/2,rc.height/2);g.rotate(Math.PI/2);g.drawImage(cv,-cv.width/2,-cv.height/2);g.restore();text=zxRead(rc)}
+          if(text){got(text);return}
+        }
+      }
+      await new Promise(r=>setTimeout(r,det?150:60));
     }
   }catch(e){stopCamera();$('#scanbox').hidden=true;$('#cam').textContent='📷 Scan a barcode';msg.className='msg err';msg.textContent=/denied|NotAllowed/i.test(e.name+e.message)?'Allow the camera for this site to scan barcodes (in your browser settings).':"Couldn't start the camera. Type the numbers instead."}
 }
