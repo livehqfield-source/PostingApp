@@ -81,6 +81,7 @@ ul.list li.out{opacity:.55}
 .modal video{width:100%;max-width:480px;border-radius:16px;background:#000;aspect-ratio:3/4;object-fit:cover}
 .modal .frame{position:relative;width:100%;max-width:480px}
 .modal .frame:after{content:"";position:absolute;left:12%;right:12%;top:40%;height:20%;border:3px solid #38bdf8;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+.pics{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.pics button{flex:none;padding:3px;background:#fff;border:2px solid #e2e8f0;border-radius:12px;width:84px;text-align:center;font-size:11px;line-height:1.2;color:#475569}.pics button.on{border-color:#0ea5e9}.pics img{width:74px;height:74px;object-fit:contain;display:block;margin-bottom:3px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90vw}
 footer{text-align:center;color:#64748b;font-size:12px;line-height:1.6}
 footer a{color:inherit}
@@ -103,6 +104,7 @@ footer a{color:inherit}
     <ul class="sugg" id="sugg" hidden></ul>
     <form id="add" hidden>
       <div class="chosen" id="chosen"></div>
+      <div id="photos" hidden style="margin-top:10px"><small style="color:#64748b;display:block;margin:0 0 6px 4px" id="photohint">Pick a photo</small><div class="pics" id="pics"></div></div>
       <div class="grid">
         <label class="dl full"><small>Name</small><input id="f-name" maxlength="60" required></label>
         <label class="dl"><small>Brand</small><input id="f-brand" maxlength="40" placeholder="e.g. Clover"></label>
@@ -163,7 +165,7 @@ const emoji=(n,cat)=>{n=(n||'').toLowerCase();for(const k in EM)if(n.includes(k)
 const guessCat=n=>{n=(n||'').toLowerCase();const r=[[/milk|chees|yog|butter|cream|amasi|egg/,'Dairy'],[/chicken|beef|mince|meat|wors|sausage|fish|bacon|polony|tuna/,'Meat & Fish'],[/apple|banana|tomato|potato|onion|carrot|lettuce|fruit|veg|lemon|orange|grape|spinach|pepper/,'Fruit & Veg'],[/bread|roll|bun|muffin/,'Bakery'],[/juice|coke|cola|water|beer|wine|cooldrink|soda|tea|coffee/,'Drinks'],[/frozen|ice cream|peas/,'Frozen'],[/chips|chocolate|sweets|biscuit|crisps/,'Snacks'],[/sauce|jam|peanut butter|mayo|chutney|spread|honey/,'Sauces & Spreads'],[/soap|toilet|washing|bleach|detergent/,'Household'],[/rice|pasta|flour|sugar|maize|mealie|oil|beans|tin|cereal|oats/,'Pantry']];for(const[re,c]of r)if(re.test(n))return c;return 'Other'};
 const plus=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const days=d=>d?Math.round((new Date(d+'T00:00')-new Date(new Date().toDateString()))/864e5):null;
-const label=p=>[p.brand,p.name,p.size].filter(Boolean).join(' ');
+const label=p=>[p.brand&&!(p.name||'').toLowerCase().startsWith(p.brand.toLowerCase())?p.brand:'',p.name,p.size].filter(Boolean).join(' ');
 const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
 
 /* ---------- saved data (this device) ---------- */
@@ -226,9 +228,29 @@ function choose(p,count){
   $('#f-name').value=picked.name;$('#f-brand').value=picked.brand;$('#f-size').value=picked.size;$('#f-cat').value=picked.category;
   $('#f-where').value=picked.category==='Frozen'?'❄️ Freezer':['Pantry','Snacks','Household'].includes(picked.category)?'🥫 Cupboard':'🧊 Fridge';
   $('#f-count').value=count||1;$('#f-exp').value='';$('#f-low').value=1;
+  $('#photos').hidden=true;photoSeq++;if(!picked.image&&picked.name)findPhotos();
   $('#add').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('#add').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b){const i=$('#f-count');i.value=Math.max(0,(+i.value||0)+ +b.dataset.step)}});
+// No photo yet: look for one by name (our catalogue, then Open Food Facts) and let the person pick it.
+let photoTimer, photoSeq=0;
+function drawChosen(){$('#chosen').innerHTML=`${picked.image?`<img class="th" src="${esc(picked.image)}" alt="">`:`<span class="th">${emoji(picked.name,picked.category)}</span>`}<span class="nm"><b>${esc(label(picked)||'New product')}</b><small>${picked.barcode?'Barcode '+esc(picked.barcode):'Check the details below'}</small></span>`}
+async function findPhotos(){
+  const name=$('#f-name').value.trim(), q=[$('#f-brand').value.trim(),name].filter(Boolean).join(' ');
+  if(!picked||name.length<3){$('#photos').hidden=true;return}
+  const my=++photoSeq;$('#photos').hidden=false;$('#photohint').innerHTML='<span class="spin"></span>Looking for a photo…';$('#pics').innerHTML='';
+  let list=[];try{list=(await api('GET','/api/stockly/products?q='+encodeURIComponent(q)+'&online=1')).products}catch{}
+  if(my!==photoSeq||!picked)return;
+  list=list.filter(p=>p.image).slice(0,10);
+  if(!list.length){$('#photohint').textContent='No photo found for that name. Try adding the brand, e.g. "Clover".';return}
+  $('#photohint').textContent='Pick the photo that matches (optional):';
+  $('#pics').innerHTML=list.map((p,i)=>`<button type="button" data-pi="${i}" class="${picked.image===p.image?'on':''}"><img src="${esc(p.image)}" alt="" loading="lazy">${esc(label(p).slice(0,40))}</button>`).join('');
+  $('#pics').onclick=e=>{const b=e.target.closest('[data-pi]');if(!b)return;const p=list[+b.dataset.pi];
+    picked.image=picked.image===p.image?'':p.image;
+    if(picked.image){if(!$('#f-brand').value&&p.brand)$('#f-brand').value=p.brand;if(!$('#f-size').value&&p.size)$('#f-size').value=p.size;if(p.category)$('#f-cat').value=p.category}
+    $$('#pics button').forEach(x=>x.classList.toggle('on',x===b&&!!picked.image));picked.name=$('#f-name').value.trim();picked.brand=$('#f-brand').value.trim();drawChosen()};
+}
+['#f-name','#f-brand'].forEach(s=>$(s).addEventListener('input',()=>{if(!picked)return;picked[s==='#f-name'?'name':'brand']=$(s).value.trim();drawChosen();clearTimeout(photoTimer);photoTimer=setTimeout(findPhotos,800)}));
 $('#cancel').onclick=()=>{$('#add').hidden=true;picked=null;$('#q').value=''};
 function addToStock(p,count,where,exp,low){
   const o=S.food.find(x=>same(x,p)&&x.where===where);
