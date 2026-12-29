@@ -239,7 +239,7 @@ async function findPhotos(){
   const name=$('#f-name').value.trim(), q=[$('#f-brand').value.trim(),name].filter(Boolean).join(' ');
   if(!picked||name.length<3){$('#photos').hidden=true;return}
   const my=++photoSeq;$('#photos').hidden=false;$('#photohint').innerHTML='<span class="spin"></span>Looking for a photo…';$('#pics').innerHTML='';
-  let list=[];try{list=(await api('GET','/api/stockly/products?q='+encodeURIComponent(q)+'&online=1')).products}catch{}
+  let list=[];for(let t=0;t<2;t++){try{const r=await api('GET','/api/stockly/products?q='+encodeURIComponent(q)+'&online=1');list=r.products;if(!r.error||list.some(p=>p.image))break}catch{}if(my!==photoSeq)return;$('#photohint').innerHTML='<span class="spin"></span>Still looking…';await new Promise(r=>setTimeout(r,3000))}
   if(my!==photoSeq||!picked)return;
   list=list.filter(p=>p.image).slice(0,10);
   if(!list.length){$('#photohint').textContent='No photo found for that name. Try adding the brand, e.g. "Clover".';return}

@@ -93,8 +93,20 @@ export async function offSearch(q: string): Promise<Product[]> {
     if (!r.ok) throw new Error("Open Food Facts search is busy. Try again in a minute.");
     return (((await r.json()) as { products?: OffProduct[] }).products ?? []).map((o) => fromOff(o)).filter((p): p is Product => !!p);
   };
-  let out = await go(true);
-  if (out.length < 4) out = [...out, ...(await go(false))];
+  // Their search sometimes says no for a moment: try each search twice, and accept whichever half worked.
+  const tryTwice = async (sa: boolean) => { try { return await go(sa); } catch { await new Promise((r) => setTimeout(r, 1200)); return go(sa); } };
+  const key = norm(q), hit = searchCache.get(key);
+  if (hit && hit.at > Date.now() - 6 * 3600e3) return hit.list;
+  let out: Product[] = [], failed = 0;
+  try { out = await tryTwice(true); } catch { failed++; }
+  if (out.length < 4) { try { out = [...out, ...(await tryTwice(false))]; } catch { failed++; } }
+  if (!out.length && failed) throw new Error("Open Food Facts search is busy. Try again in a minute.");
   const seen = new Set<string>();
-  return out.filter((p) => { const k = p.barcode || productKey(p); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 10);
+  const list = out.filter((p) => { const k = p.barcode || productKey(p); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 10);
+  if (searchCache.size > 500) searchCache.clear();
+  searchCache.set(key, { at: Date.now(), list });
+  return list;
 }
+const searchCache = new Map<string, { at: number; list: Product[] }>();
+/** For tests. */
+export const clearSearchCache = () => searchCache.clear();
