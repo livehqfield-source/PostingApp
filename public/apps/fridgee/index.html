@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fridgee · what's in your fridge</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0ea5e9">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f0f9ff;color:#0f172a}
+header{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;padding:22px 18px 56px}
+header h1{margin:0;font-size:28px;letter-spacing:-.5px}
+header p{margin:4px 0 0;opacity:.9}
+main{max-width:640px;margin:-40px auto 40px;padding:0 14px}
+.card{background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(15,23,42,.08);padding:16px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{text-align:center;padding:10px 4px;border-radius:14px;background:#f8fafc}
+.stat b{display:block;font-size:24px}
+.stat.bad b{color:#dc2626}.stat.warn b{color:#d97706}.stat.ok b{color:#16a34a}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form input,form select{font:inherit;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;width:100%;background:#fff}
+form .full{grid-column:1/-1}
+button{font:inherit;border:0;border-radius:12px;padding:11px 14px;cursor:pointer}
+.pri{background:#0ea5e9;color:#fff;font-weight:600}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;background:#e2e8f0}
+.tabs button.on{background:#0f172a;color:#fff}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f1f5f9}
+li:last-child{border:0}
+.em{font-size:24px;width:32px;text-align:center}
+.nm{flex:1;min-width:0}
+.nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small{color:#64748b}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.t-bad{background:#fee2e2;color:#b91c1c}.t-warn{background:#fef3c7;color:#b45309}.t-ok{background:#dcfce7;color:#15803d}.t-none{background:#f1f5f9;color:#64748b}
+.ic{background:#f1f5f9;padding:8px 10px;border-radius:10px}
+.empty{text-align:center;color:#64748b;padding:24px 8px}
+.done b{text-decoration:line-through;color:#94a3b8}
+h2{font-size:17px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header><h1>🧊 Fridgee</h1><p>Know what's in your fridge, use it before it goes off.</p></header>
+<main>
+  <section class="card stats" id="stats"></section>
+  <section class="card">
+    <h2>Add food</h2>
+    <form id="add">
+      <input class="full" id="name" placeholder="What is it? e.g. Milk" maxlength="60" required autocomplete="off">
+      <select id="where" aria-label="Where"><option>🧊 Fridge</option><option>❄️ Freezer</option><option>🥫 Cupboard</option></select>
+      <input id="exp" type="date" aria-label="Use by">
+      <input id="qty" placeholder="How much? e.g. 2L" maxlength="20">
+      <button class="pri" type="submit">Add</button>
+    </form>
+  </section>
+  <section class="card">
+    <div class="tabs"><button data-t="food" class="on">In stock</button><button data-t="shop">Shopping list</button></div>
+    <ul id="list"></ul>
+    <form id="addshop" hidden style="margin-top:10px;grid-template-columns:1fr auto"><input id="sname" placeholder="Add to shopping list" maxlength="60" required autocomplete="off"><button class="pri">Add</button></form>
+  </section>
+  <p style="text-align:center;color:#64748b;font-size:13px">Saved on this device only. An HQ Live app.</p>
+</main>
+<script>
+const K='fridgee-v1', $=s=>document.querySelector(s);
+let S=JSON.parse(localStorage.getItem(K)||'{"food":[],"shop":[]}'), tab='food';
+const save=()=>{localStorage.setItem(K,JSON.stringify(S));draw()};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EM={milk:'🥛',cheese:'🧀',egg:'🥚',chicken:'🍗',meat:'🥩',beef:'🥩',fish:'🐟',butter:'🧈',bread:'🍞',apple:'🍎',banana:'🍌',tomato:'🍅',carrot:'🥕',lettuce:'🥬',salad:'🥗',yog:'🥛',juice:'🧃',beer:'🍺',wine:'🍷',pizza:'🍕',sausage:'🌭',boerewors:'🌭',ice:'🍨',lemon:'🍋',grape:'🍇',orange:'🍊',potato:'🥔',onion:'🧅',corn:'🌽',pap:'🌽'};
+const emoji=n=>{n=n.toLowerCase();for(const k in EM)if(n.includes(k))return EM[k];return '🍽️'};
+const days=d=>d?Math.round((new Date(d+'T00:00')-new Date(new Date().toDateString()))/864e5):null;
+function tag(d){if(d===null)return['t-none','no date'];if(d<0)return['t-bad',`expired ${-d}d ago`];if(d===0)return['t-bad','use today'];if(d<=2)return['t-warn',`${d}d left`];return['t-ok',`${d}d left`]}
+function draw(){
+  const f=S.food.map(x=>({...x,d:days(x.exp)}));
+  const bad=f.filter(x=>x.d!==null&&x.d<=0).length, warn=f.filter(x=>x.d!==null&&x.d>0&&x.d<=2).length;
+  $('#stats').innerHTML=`<div class="stat"><b>${f.length}</b>items</div><div class="stat warn"><b>${warn}</b>use soon</div><div class="stat ${bad?'bad':'ok'}"><b>${bad}</b>off / today</div>`;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  $('#addshop').hidden=tab!=='shop';
+  if(tab==='food'){
+    f.sort((a,b)=>(a.d??1e9)-(b.d??1e9));
+    $('#list').innerHTML=f.length?f.map(x=>{const[c,t]=tag(x.d);return`<li><span class="em">${emoji(x.name)}</span><span class="nm"><b>${esc(x.name)}</b><small>${esc(x.where)}${x.qty?' · '+esc(x.qty):''}</small></span><span class="tag ${c}">${t}</span><button class="ic" title="Used it up, add to shopping list" data-a="used" data-id="${x.id}">🛒</button><button class="ic" title="Remove" data-a="del" data-id="${x.id}">✕</button></li>`}).join(''):'<li class="empty">Your fridge is empty. Add something above.</li>';
+  }else{
+    $('#list').innerHTML=S.shop.length?S.shop.map(x=>`<li class="${x.done?'done':''}"><span class="em">${emoji(x.name)}</span><span class="nm"><b>${esc(x.name)}</b></span><button class="ic" data-a="tick" data-id="${x.id}">${x.done?'↩︎':'✓'}</button><button class="ic" data-a="sdel" data-id="${x.id}">✕</button></li>`).join(''):'<li class="empty">Nothing to buy. Tap 🛒 on an item when it runs out.</li>';
+  }
+}
+const id=()=>Math.random().toString(36).slice(2,9);
+$('#add').onsubmit=e=>{e.preventDefault();S.food.push({id:id(),name:$('#name').value.trim(),where:$('#where').value,exp:$('#exp').value,qty:$('#qty').value.trim()});e.target.reset();tab='food';save();$('#name').focus()};
+$('#addshop').onsubmit=e=>{e.preventDefault();S.shop.push({id:id(),name:$('#sname').value.trim(),done:false});e.target.reset();save()};
+document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;draw()}};
+$('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.id,a=b.dataset.a;
+  if(a==='del')S.food=S.food.filter(x=>x.id!==i);
+  if(a==='used'){const x=S.food.find(x=>x.id===i);S.food=S.food.filter(x=>x.id!==i);if(x&&!S.shop.some(s=>s.name.toLowerCase()===x.name.toLowerCase()&&!s.done))S.shop.push({id:id(),name:x.name,done:false})}
+  if(a==='tick'){const x=S.shop.find(x=>x.id===i);if(x)x.done=!x.done}
+  if(a==='sdel')S.shop=S.shop.filter(x=>x.id!==i);
+  save()};
+draw();
+</script>
+</body>
+</html>

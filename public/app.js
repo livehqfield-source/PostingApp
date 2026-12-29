@@ -712,7 +712,10 @@ const GS = { queued: ['s-draft', 'Waiting for Claude'], working: ['s-publishing'
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 /* ---------- Apps (empty for now) ---------- */
 function vApps() {
-  return `<div class="head"><div><h1>Apps</h1></div></div>`;
+  return `<div class="head"><div><h1>Apps</h1></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
+  <a href="/apps/fridgee/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">🧊</span><span><b style="display:block">Fridgee</b><span class="note" style="display:block;margin-top:2px">What's in your fridge, and when it goes off.</span></span></a>
+  </div>`;
 }
 async function vGames() {
   if (ui.game) {
