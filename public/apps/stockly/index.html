@@ -262,7 +262,7 @@ function vHome(){
   ${mealsCard()}
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h3 style="margin:0">Recent activity</h3><button class="btn ghost" id="to-act" style="padding:7px 12px">All →</button></div>${actList(D.activity.slice(0,5))}</div>
   <div class="card tint"><h3>👪 Invite your household</h3><p style="margin:0 0 10px;font-size:14px">Members: <b>${D.household.members.map(esc).join(', ')}</b>. Others join with this code (<b>Join with code</b> on the login screen):</p><div class="code">${esc(D.household.invite)}</div><button class="btn pri block" id="share" style="margin-top:10px">Share invite link</button></div>
-  <footer class="small">Product details and photos from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL / CC BY-SA) · Barcodes by ZXing (Apache 2.0)<br>An <a href="/">HQ Live</a> app</footer>`;
+  <footer class="small">Product details and photos from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> and its sister databases (ODbL / CC BY-SA) · Barcodes by ZXing (Apache 2.0)<br>An <a href="/">HQ Live</a> app</footer>`;
   $$('#view .stat').forEach(b=>b.onclick=()=>go('inventory',{status:b.dataset.f,loc:'',cat:'',q:''}));
   $$('#view .loc').forEach(b=>b.onclick=()=>go('inventory',{loc:b.dataset.loc,status:'all',cat:'',q:''}));
   $('#to-shop').onclick=()=>go('shopping');$('#to-act').onclick=()=>go('activity');

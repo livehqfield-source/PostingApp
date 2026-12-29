@@ -16,6 +16,10 @@ let offCalls = 0, lastUA = "";
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init?: any) => {
   const u = String(url instanceof URL ? url.href : url instanceof Request ? url.url : url);
+  if (/^https:\/\/world\.open(beauty|products|petfood)facts\.org\//.test(u)) {
+    if (u.includes("openbeautyfacts") && u.includes("/6001087340000.json")) return Response.json({ status: 1, product: { product_name: "Toothpaste Cavity Protection", brands: "Colgate", quantity: "100 ml", image_front_small_url: "https://images.openbeautyfacts.org/images/products/600/108/734/0000/front_en.5.200.jpg", categories_tags: [] } });
+    return Response.json({ status: 0 }, { status: 404 });
+  }
   if (!u.startsWith("https://world.openfoodfacts.org/")) return realFetch(url, init);
   offCalls++; lastUA = init?.headers?.["user-agent"] ?? "";
   if (u.includes("/api/v2/product/6001299000017.json")) return Response.json({ status: 1, product: { product_name: "Long Life Full Cream Milk", brands: "Clover,Clover SA", quantity: "1 L", image_front_small_url: "https://images.openfoodfacts.org/images/products/600/129/900/0017/front_en.3.200.jpg", categories_tags: ["en:dairies", "en:milks"] } });
@@ -61,6 +65,12 @@ test("Stockly's shared catalogue: anyone adds, everyone finds, barcodes come fro
   assert.equal((await call("GET", "/api/stockly/barcode/6001299000017")).json.product.name, "Long Life Full Cream Milk");
   assert.equal(offCalls, before, "the second time it comes from our catalogue");
   assert.equal((await call("GET", "/api/stockly/barcode/1234567890123")).status, 404);
+  // Toiletries, cleaning and household goods: Open Food Facts' sister databases.
+  const paste = await call("GET", "/api/stockly/barcode/6001087340000");
+  assert.equal(paste.status, 200);
+  assert.equal(paste.json.product.brand, "Colgate");
+  assert.equal(paste.json.product.category, "Personal Care");
+  assert.match(paste.json.product.image, /^https:\/\/images\.openbeautyfacts\.org\//);
   assert.equal((await call("GET", "/api/stockly/barcode/12ab")).status, 400);
 
   // Online search only when asked; a photo from anywhere else is dropped.

@@ -7,7 +7,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, newId, now, run, tx, type Stmt } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
-import { CATEGORIES } from "./stockly.js";
+import { CATEGORIES, OFF_IMAGE } from "./stockly.js";
 
 export const LOCATIONS = ["Fridge", "Freezer", "Pantry", "Kitchen", "Bathroom", "Laundry", "Cleaning Cupboard"] as const;
 export const UNITS = ["each", "bottle", "can", "tin", "pack", "box", "bag", "tub", "roll", "loaf", "kg", "g", "L", "ml"] as const;
@@ -155,7 +155,7 @@ const ItemIn = z.object({
   name: text(60).pipe(z.string().min(1, "Give the product a name.")), brand: text(40).default(""), variant: text(40).default(""), size: text(20).default(""),
   unit: z.enum(UNITS).default("each"), category: z.enum(CATEGORIES).default("Other"),
   barcode: z.string().regex(/^\d{6,14}$/, "A barcode is 6 to 14 digits.").or(z.literal("")).default(""),
-  image: z.string().regex(/^https:\/\/(images|static)\.openfoodfacts\.org\/images\/products\/[\w/.-]+\.(jpg|png|webp)$/, "Photos come from Open Food Facts only.").or(z.literal("")).default(""),
+  image: z.string().regex(OFF_IMAGE, "Photos come from Open Food Facts only.").or(z.literal("")).default(""),
   location: text(40).pipe(z.string().min(1)), qty: z.number().min(0).max(100000).default(1), min_qty: z.number().min(0).max(10000).default(1),
   pack_size: z.number().int().min(1).max(500).default(1), exp: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).default(""), notes: text(200).default(""),
 });

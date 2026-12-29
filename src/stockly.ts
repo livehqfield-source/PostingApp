@@ -9,7 +9,9 @@ export interface Product { id?: string; name: string; brand: string; size: strin
 
 const OFF = "https://world.openfoodfacts.org";
 const OFF_UA = "HQLive-Stockly/1.0 (https://hqlive.hq-live-639.workers.dev/apps/stockly/)";
-export const OFF_IMAGE = /^https:\/\/images\.openfoodfacts\.org\/images\/products\/[\w/.-]+\.(jpg|jpeg|png|webp)$/;
+// Open Food Facts and its sister databases (same open licence, same API): food, toiletries, cleaning and other goods, pet food.
+const SISTERS = ["https://world.openbeautyfacts.org", "https://world.openproductsfacts.org", "https://world.openpetfoodfacts.org"];
+export const OFF_IMAGE = /^https:\/\/(images|static)\.open(food|beauty|products|petfood)facts\.org\/images\/products\/[\w/.-]+\.(jpg|jpeg|png|webp)$/;
 
 /** Lower case, letters and digits only, single spaces, "1 L" = "1l": "Clover  Long-Life MILK! 1 L" -> "clover long life milk 1l". */
 export const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/(\d) (?=(ml|l|g|kg|s|pk|pack|x)\b)/g, "$1").trim();
@@ -74,13 +76,22 @@ function fromOff(o: OffProduct, code?: string): Product | null {
 }
 const FIELDS = "code,product_name,product_name_en,brands,quantity,image_front_small_url,image_front_url,categories_tags";
 
-/** Look a barcode up on Open Food Facts. null when it isn't there. */
+/** Look a barcode up on Open Food Facts, then its sister databases (toiletries, cleaning and household goods, pet food).
+ *  null when none of them has it. */
 export async function offBarcode(code: string): Promise<Product | null> {
-  const r = await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, { headers: { "user-agent": OFF_UA } });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error("Open Food Facts didn't answer. Try again in a moment.");
-  const j = (await r.json()) as { status?: number; product?: OffProduct };
-  return j.status === 1 && j.product ? fromOff(j.product, code) : null;
+  let answered = 0;
+  for (const base of [OFF, ...SISTERS]) {
+    let r: Response;
+    try { r = await fetch(`${base}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, { headers: { "user-agent": OFF_UA } }); } catch { continue; }
+    if (r.status === 404) { answered++; continue; }
+    if (!r.ok) continue;
+    answered++;
+    const j = (await r.json().catch(() => ({}))) as { status?: number; product?: OffProduct };
+    const p = j.status === 1 && j.product ? fromOff(j.product, code) : null;
+    if (p) return base === OFF || p.category !== "Pantry" ? p : { ...p, category: base.includes("beauty") ? "Personal Care" : base.includes("pet") ? "Baby & Pets" : "Household" };
+  }
+  if (!answered) throw new Error("Open Food Facts didn't answer. Try again in a moment.");
+  return null;
 }
 
 /** Search Open Food Facts by name (South African products first). Their search allows ~10 a minute, so it's only
