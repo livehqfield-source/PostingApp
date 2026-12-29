@@ -93,7 +93,7 @@ label.big{display:block;text-align:center;border-radius:12px;padding:13px;cursor
     <button class="pri" id="aimeals" style="width:100%;margin-top:10px">✨ More ideas with AI</button>
     <div id="aiout"></div>
   </section>
-  <p style="text-align:center;color:#64748b;font-size:13px">Saved on this device only. An HQ Live app.</p>
+  <p style="text-align:center;color:#64748b;font-size:13px">Free to use. Your stock is saved on this device only. Photo scans and AI ideas: 10 free a day.<br>An <a href="/" style="color:inherit">HQ Live</a> app.</p>
 </main>
 <script>
 const K='fridgee-v1', $=s=>document.querySelector(s);
@@ -140,11 +140,9 @@ function shrink(file){return new Promise((ok,no)=>{const img=new Image();img.onl
 async function ai(path,body){
   const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
-  if(r.status===401)throw new Error('LOGIN');
-  if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');
+    if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');
   return j;
 }
-const loginMsg=`The AI part of Fridgee only works for the HQ Live account. <a href="/login?next=${encodeURIComponent('/apps/fridgee/')}">Log in</a>, then try again.`;
 $('#photo').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   $('#scan').innerHTML='<div class="msg"><span class="spin"></span>Looking at your photo…</div>';
@@ -154,7 +152,7 @@ $('#photo').onchange=async e=>{
     if(!found.length){$('#scan').innerHTML='<div class="msg">No food found in that photo. Try again closer up, with the light on.</div>';return}
     $('#scan').innerHTML=`<div class="msg">Found ${found.length} item${found.length>1?'s':''}. Untick anything that's wrong, then add.</div><ul class="found">${found.map((x,i)=>`<li><input type="checkbox" checked data-i="${i}" aria-label="Add ${esc(x.name)}"><span class="em">${emoji(x.name)}</span><span class="nm"><b>${esc(x.name)}</b><small>${esc(WHERE[x.where]||x.where)}${x.qty?' · '+esc(x.qty):''} · keeps ~${x.keepsDays}d</small></span></li>`).join('')}</ul><button class="pri" id="addfound" style="width:100%">Add to my stock</button>`;
     $('#addfound').onclick=()=>{let n=0;document.querySelectorAll('.found input:checked').forEach(c=>{const x=found[c.dataset.i];upsert({name:x.name,where:WHERE[x.where]||'🧊 Fridge',exp:plus(Math.max(0,x.keepsDays)),qty:x.qty});n++});tab='food';save();$('#scan').innerHTML=`<div class="msg">✅ Added ${n} item${n===1?'':'s'}. Check the use-by dates: they're estimates.</div>`};
-  }catch(err){$('#scan').innerHTML=`<div class="msg err">${err.message==='LOGIN'?loginMsg:esc(err.message)}</div>`}
+  }catch(err){$('#scan').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}
 };
 
 /* ---- what can I make: built-in recipes, matched to your stock ---- */
@@ -196,7 +194,7 @@ $('#aimeals').onclick=async()=>{
   if(!S.food.length){$('#aiout').innerHTML='<div class="msg">Add some food first.</div>';return}
   $('#aiout').innerHTML='<div class="msg"><span class="spin"></span>Thinking of meals…</div>';
   try{const r=await ai('/api/fridgee/meals',{items:S.food.map(x=>({name:x.name,days:days(x.exp)}))});$('#aiout').innerHTML=r.meals.map(x=>mealCard(x.title,x.minutes,x.uses,x.missing,x.steps)).join('')}
-  catch(err){$('#aiout').innerHTML=`<div class="msg err">${err.message==='LOGIN'?loginMsg:esc(err.message)}</div>`}
+  catch(err){$('#aiout').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}
 };
 draw();
 </script>

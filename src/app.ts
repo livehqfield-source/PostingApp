@@ -149,7 +149,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -983,23 +983,35 @@ app.post("/api/ai/variant", async (c) => {
 });
 
 /* ---------------- Fridgee: photo to stock list, meal ideas ---------------- */
-// Both need a login (they spend Claude credits) and a Claude key on the server.
-function fridgeAi() {
-  if (!claudeConfigured()) throw new HttpError(503, "The AI isn't switched on yet: the server needs a Claude API key (ANTHROPIC_API_KEY).");
+// Both need a Claude key on the server.
+// They're open to the public, so each visitor gets a few a day and there's a cap for everyone
+// together; the HQ Live account (logged in) has no daily limit.
+const FRIDGEE_PER_VISITOR = 10, FRIDGEE_PER_DAY = 300;
+async function fridgeAi(c: Context<Env>) {
+  if (!claudeConfigured()) throw new HttpError(503, "Fridgee's AI isn't switched on yet. Check back soon; you can add food by hand in the meantime.");
+  const t = getCookie(c, "lhq");
+  const owner = t ? await get<{ id: string }>("SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
+  const ip = (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+  throttle("fridgee:" + ip);
+  if (owner) return;
+  const day = now().slice(0, 10), who = "ip:" + sha256(ip).slice(0, 24);
+  const used = async (w: string) => (await get<{ n: number }>("SELECT n FROM fridgee_usage WHERE day=? AND who=?", day, w))?.n ?? 0;
+  if (await used("*") >= FRIDGEE_PER_DAY) throw new HttpError(429, "Fridgee's AI is very busy today. Try again tomorrow; the meal ideas from the recipe list still work.");
+  if (await used(who) >= FRIDGEE_PER_VISITOR) throw new HttpError(429, `That's your ${FRIDGEE_PER_VISITOR} free AI uses for today. They reset tomorrow.`);
+  for (const w of [who, "*"]) await run("INSERT INTO fridgee_usage (day, who, n) VALUES (?,?,1) ON CONFLICT(day, who) DO UPDATE SET n=n+1", day, w);
+  await run("DELETE FROM fridgee_usage WHERE day < ?", new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10));
 }
 app.post("/api/fridgee/scan", async (c) => {
-  fridgeAi();
-  throttle("fridgee:" + ws(c));
   const b = z.object({ image: z.string().max(7_000_000) }).parse(await c.req.json());
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(b.image);
   if (!m) throw new HttpError(400, "Send a JPEG, PNG or WebP photo.");
+  await fridgeAi(c);
   try { return c.json({ items: await fridgeScan({ mediaType: m[1] as "image/jpeg", data: m[2] }) }); }
   catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Couldn't read the photo."); }
 });
 app.post("/api/fridgee/meals", async (c) => {
-  fridgeAi();
-  throttle("fridgee:" + ws(c));
   const b = z.object({ items: z.array(z.object({ name: z.string().trim().min(1).max(60), days: z.number().int().min(-999).max(9999).nullable() })).min(1).max(80) }).parse(await c.req.json());
+  await fridgeAi(c);
   try { return c.json({ meals: await fridgeMeals(b.items) }); }
   catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Couldn't get meal ideas."); }
 });
