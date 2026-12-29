@@ -710,36 +710,9 @@ function brandConn(b, live, wait) {
 // genre, core loop, mechanics, art, business model, the indie side, reception, plus a build prompt.
 const GS = { queued: ['s-draft', 'Waiting for Claude'], working: ['s-publishing', 'Claude is writing…'], done: ['s-scheduled', 'Ready'], failed: ['s-failed', 'Failed'] };
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-/* ---------- Apps: every app and tool HQ Live runs, in one place ---------- */
-const APPS = [
-  ['TikTok LIVE', [
-    ['🎮', 'Stream Hub', 'The store: games, stream themes, free trials and keys.', '/hub/'],
-    ['📺', 'TikTok LIVE Games', 'The games page streamers sign up on.', '/tiktok-games'],
-    ['⚔️', 'Last Stand Arena', 'Every viewer for themself: comment to spawn, gifts upgrade your weapon.', '/tiktok/last-stand/'],
-    ['💣', 'Bomb Run', 'Likes make the runner go faster, gifts help or sabotage.', '/tiktok/bomb-run/'],
-    ['🧟', 'Zombie Block Party', 'Every like sends a zombie; hold the barricade.', '/tiktok/zombie-party/'],
-    ['⚽', 'Goal Rush', 'Four teams race their ball to the goal.', '/tiktok/goal-rush/'],
-    ['❄️', 'Snow Day Stadium', 'Viewers shovel the pitch clear before kick-off.', '/tiktok/snow-day/'],
-  ]],
-  ['Free business tools', [
-    ['🖼️', 'Free Post Maker', 'Make a social media post in the browser.', '/free-post-maker.html'],
-    ['🔎', 'Free Page Check', 'A quick check of a business page or website.', '/free-page-check.html'],
-    ['⭐', 'Rate your business', 'An online score for a business.', '/rate.html'],
-    ['🍽️', 'QR Menu Maker', 'A QR code menu or price list.', '/qr-menu.html'],
-    ['💬', 'Review QR Card', 'A printable card that asks for Google reviews.', '/review-card.html'],
-  ]],
-  ['For clients', [
-    ['👥', 'Client portal', 'Where clients see and approve their work.', '/client-portal.html'],
-  ]],
-];
+/* ---------- Apps (empty for now) ---------- */
 function vApps() {
-  return `<div class="head"><div><h1>Apps</h1><p class="sub">Every app and tool HQ Live runs, in one place. Each opens in a new tab.</p></div></div>
-  ${APPS.map(([grp, list]) => `<section class="panel gsec"><h2>${esc(grp)}</h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px">
-  ${list.map(([ic, name, about, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit;padding:14px;margin:0">
-    <span style="font-size:26px;line-height:1" aria-hidden="true">${ic}</span>
-    <span><b style="display:block">${esc(name)}</b><span class="note" style="display:block;margin-top:2px">${esc(about)}</span><span class="note" style="display:block;margin-top:6px;opacity:.7">${esc(url)} ↗</span></span></a>`).join('')}
-  </div></section>`).join('')}`;
+  return `<div class="head"><div><h1>Apps</h1></div></div>`;
 }
 async function vGames() {
   if (ui.game) {
