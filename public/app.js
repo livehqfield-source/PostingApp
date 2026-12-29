@@ -84,8 +84,8 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', tiktok: '<path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.5 5 5"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['games', 'Game store'], ['tiktok', 'TikTok'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', tiktok: '<path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.5 5 5"/>', apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['apps', 'Apps'], ['games', 'Game store'], ['tiktok', 'TikTok'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0, leadCount = 0;
 async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
@@ -710,6 +710,37 @@ function brandConn(b, live, wait) {
 // genre, core loop, mechanics, art, business model, the indie side, reception, plus a build prompt.
 const GS = { queued: ['s-draft', 'Waiting for Claude'], working: ['s-publishing', 'Claude is writing…'], done: ['s-scheduled', 'Ready'], failed: ['s-failed', 'Failed'] };
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+/* ---------- Apps: every app and tool HQ Live runs, in one place ---------- */
+const APPS = [
+  ['TikTok LIVE', [
+    ['🎮', 'Stream Hub', 'The store: games, stream themes, free trials and keys.', '/hub/'],
+    ['📺', 'TikTok LIVE Games', 'The games page streamers sign up on.', '/tiktok-games'],
+    ['⚔️', 'Last Stand Arena', 'Every viewer for themself: comment to spawn, gifts upgrade your weapon.', '/tiktok/last-stand/'],
+    ['💣', 'Bomb Run', 'Likes make the runner go faster, gifts help or sabotage.', '/tiktok/bomb-run/'],
+    ['🧟', 'Zombie Block Party', 'Every like sends a zombie; hold the barricade.', '/tiktok/zombie-party/'],
+    ['⚽', 'Goal Rush', 'Four teams race their ball to the goal.', '/tiktok/goal-rush/'],
+    ['❄️', 'Snow Day Stadium', 'Viewers shovel the pitch clear before kick-off.', '/tiktok/snow-day/'],
+  ]],
+  ['Free business tools', [
+    ['🖼️', 'Free Post Maker', 'Make a social media post in the browser.', '/free-post-maker.html'],
+    ['🔎', 'Free Page Check', 'A quick check of a business page or website.', '/free-page-check.html'],
+    ['⭐', 'Rate your business', 'An online score for a business.', '/rate.html'],
+    ['🍽️', 'QR Menu Maker', 'A QR code menu or price list.', '/qr-menu.html'],
+    ['💬', 'Review QR Card', 'A printable card that asks for Google reviews.', '/review-card.html'],
+  ]],
+  ['For clients', [
+    ['👥', 'Client portal', 'Where clients see and approve their work.', '/client-portal.html'],
+  ]],
+];
+function vApps() {
+  return `<div class="head"><div><h1>Apps</h1><p class="sub">Every app and tool HQ Live runs, in one place. Each opens in a new tab.</p></div></div>
+  ${APPS.map(([grp, list]) => `<section class="panel gsec"><h2>${esc(grp)}</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px">
+  ${list.map(([ic, name, about, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit;padding:14px;margin:0">
+    <span style="font-size:26px;line-height:1" aria-hidden="true">${ic}</span>
+    <span><b style="display:block">${esc(name)}</b><span class="note" style="display:block;margin-top:2px">${esc(about)}</span><span class="note" style="display:block;margin-top:6px;opacity:.7">${esc(url)} ↗</span></span></a>`).join('')}
+  </div></section>`).join('')}`;
+}
 async function vGames() {
   if (ui.game) {
     const g = await api('GET', '/api/games/' + encodeURIComponent(ui.game)).catch(() => null);
@@ -885,7 +916,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, games: vGames, tiktok: vTikTok, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, apps: vApps, games: vGames, tiktok: vTikTok, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
