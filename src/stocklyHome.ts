@@ -5,7 +5,7 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
-import { all, get, newId, now, run } from "./db.js";
+import { all, get, newId, now, run, tx, type Stmt } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
 import { CATEGORIES } from "./stockly.js";
 
@@ -301,6 +301,20 @@ home.patch("/household", async (c) => {
   return c.json({ ok: true });
 });
 
+/** Statements that add many products at once (with their shopping-list entries, a log line and a version bump), for one batch. */
+function insertMany(me: Member, items: z.infer<typeof ItemIn>[], what: string): Stmt[] {
+  const t = now(), out: Stmt[] = [];
+  for (const b of items) {
+    const id = newId("si");
+    out.push([`INSERT INTO stk_items (id, household_id, name, brand, variant, size, unit, category, barcode, image, location, qty, min_qty, pack_size, exp, notes, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id, me.household_id, b.name, b.brand, b.variant, b.size, b.unit, b.category, b.barcode, b.image, b.location, b.qty, b.min_qty, b.pack_size, b.exp, b.notes, t, t, me.name]);
+    if (b.qty <= b.min_qty) out.push(["INSERT INTO stk_shop (id, household_id, item_id, name, qty, auto, added_by, created_at) VALUES (?,?,?,?,?,1,?,?)", newId("ss"), me.household_id, id, fullName(b), Math.max(1, b.pack_size), "Stockly", t]);
+  }
+  out.push(["INSERT INTO stk_activity (id, household_id, item_id, item_name, user_name, action, delta, qty_after, at) VALUES (?,?,?,?,?,?,?,?,?)", newId("sa"), me.household_id, "", "", me.name, what, 0, null, t]);
+  out.push(["UPDATE stk_households SET version=version+1 WHERE id=?", me.household_id]);
+  return out;
+}
+
 /* ---------- realistic South African sample products, to try it out ---------- */
 const d = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 export const SAMPLES: Array<Partial<z.infer<typeof ItemIn>> & { name: string; location: string; category: (typeof CATEGORIES)[number] }> = [
@@ -336,16 +350,8 @@ export const SAMPLES: Array<Partial<z.infer<typeof ItemIn>> & { name: string; lo
 home.post("/samples", async (c) => {
   const me = c.get("me");
   if ((await get<{ n: number }>("SELECT COUNT(*) AS n FROM stk_items WHERE household_id=?", me.household_id))!.n > 0) throw new StkError(409, "Sample products can only be added to an empty household.");
-  const t = now();
-  for (const s of SAMPLES) {
-    const b = ItemIn.parse(s);
-    const id = newId("si");
-    await run(`INSERT INTO stk_items (id, household_id, name, brand, variant, size, unit, category, barcode, image, location, qty, min_qty, pack_size, exp, notes, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      id, me.household_id, b.name, b.brand, b.variant, b.size, b.unit, b.category, b.barcode, b.image, b.location, b.qty, b.min_qty, b.pack_size, b.exp, b.notes, t, t, me.name);
-    await syncShop(me, { id, ...b, updated_at: t, updated_by: me.name });
-  }
-  await log(me, `added ${SAMPLES.length} sample products`, null);
-  await bump(me.household_id);
+  // One batch (one database call): on Cloudflare a request may only make 50.
+  await tx(insertMany(me, SAMPLES.map((x) => ItemIn.parse(x)), `added ${SAMPLES.length} sample products`));
   return c.json({ added: SAMPLES.length });
 });
 // Bring over what someone kept on their phone in the old (one-phone) Stockly.
@@ -354,16 +360,14 @@ home.post("/import", async (c) => {
   const b = z.object({ items: z.array(z.unknown()).max(300) }).parse(await c.req.json());
   const rows = await all<Item>(`SELECT ${ITEM_COLS} FROM stk_items WHERE household_id=?`, me.household_id);
   const keys = new Set(rows.map(keyOf));
-  let added = 0;
+  const custom = new Set((await all<{ name: string }>("SELECT name FROM stk_locations WHERE household_id=?", me.household_id)).map((l) => l.name));
+  const add: z.infer<typeof ItemIn>[] = [];
   for (const raw of b.items) {
     const r = ItemIn.safeParse(raw);
     if (!r.success || keys.has(keyOf(r.data))) continue;
-    await checkLocation(me.household_id, r.data.location).catch(() => { r.data.location = "Pantry"; });
-    const id = newId("si"), t = now(), x = r.data;
-    await run(`INSERT INTO stk_items (id, household_id, name, brand, variant, size, unit, category, barcode, image, location, qty, min_qty, pack_size, exp, notes, created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      id, me.household_id, x.name, x.brand, x.variant, x.size, x.unit, x.category, x.barcode, x.image, x.location, x.qty, x.min_qty, x.pack_size, x.exp, x.notes, t, t, me.name);
-    keys.add(keyOf(x)); added++;
+    if (!(LOCATIONS as readonly string[]).includes(r.data.location) && !custom.has(r.data.location)) r.data.location = "Pantry";
+    keys.add(keyOf(r.data)); add.push(r.data);
   }
-  if (added) { await log(me, `brought over ${added} products from their phone`, null); await bump(me.household_id); }
-  return c.json({ added });
+  if (add.length) await tx(insertMany(me, add, `brought over ${add.length} products from their phone`));
+  return c.json({ added: add.length });
 });

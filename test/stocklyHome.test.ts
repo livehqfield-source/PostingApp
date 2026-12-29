@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
 const { app } = await import("../src/server.ts");
+const { db } = await import("../src/db.ts");
+// Count database calls: on Cloudflare one request may make at most 50 (each call is one network request).
+let calls = 0;
+for (const k of ["execute", "batch", "executeMultiple"] as const) { const f = (db as any)[k].bind(db); (db as any)[k] = (...a: unknown[]) => { calls++; return f(...a); }; }
 
 // A tiny browser: keeps its own cookie.
 function phone(ip: string) {
@@ -78,12 +82,23 @@ test("a household: Sandy makes it, Johan joins, both see and change the same sto
   assert.equal((await sandy("POST", "/items", { name: "Jam", location: "Pantry", image: "https://evil.example/a.jpg" })).status, 400);
   assert.equal((await sandy("DELETE", `/items/${milk.id}`)).status, 200);
   // Samples: only into an empty household, low ones go on the list.
+  calls = 0;
   const s = await sandy("POST", "/samples", {});
+  assert.ok(calls <= 15, `loading samples made ${calls} database calls`);
   assert.equal(s.status, 200, JSON.stringify(s.json));
   st = (await sandy("GET", "/state")).json;
   assert.equal(st.items.length, s.json.added);
   assert.ok(st.shop.some((x: any) => /Peanut Butter/.test(x.name) && !x.done), "out-of-stock samples are on the list");
   assert.equal((await sandy("POST", "/samples", {})).status, 409);
+  // Bringing 300 products over from the old one-phone app: one batch, not hundreds of calls.
+  calls = 0;
+  const imp = await johan("POST", "/import", { items: Array.from({ length: 300 }, (_, i) => ({ name: "Old thing " + i, location: i % 2 ? "Fridge" : "Nowhere", qty: i % 3, min_qty: 1, category: "Other" })) });
+  assert.equal(imp.json.added, 300);
+  assert.ok(calls <= 15, `importing made ${calls} database calls`);
+  calls = 0;
+  st = (await johan("GET", "/state")).json;
+  assert.ok(calls <= 15, `state made ${calls} calls`);
+  assert.equal(st.items.find((i: any) => i.name === "Old thing 0").location, "Pantry", "unknown location → Pantry");
   // Log in and out.
   await sandy("POST", "/logout", {});
   assert.equal((await sandy("GET", "/state")).status, 401);
