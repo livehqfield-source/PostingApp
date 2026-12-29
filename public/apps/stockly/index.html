@@ -146,7 +146,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const API='/api/stockly/home';
 const LOC_EM={'Fridge':'🧊','Freezer':'❄️','Pantry':'🥫','Kitchen':'🍳','Bathroom':'🛁','Laundry':'🧺','Cleaning Cupboard':'🧽'};
 const CAT_EM={'Dairy':'🥛','Meat & Fish':'🍗','Fruit & Veg':'🥦','Bakery':'🍞','Drinks':'🧃','Frozen':'🧊','Pantry':'🥫','Snacks':'🍫','Sauces & Spreads':'🍯','Cleaning':'🧽','Personal Care':'🧴','Baby & Pets':'🍼','Household':'🧻','Other':'📦'};
-const EM={milk:'🥛',cheese:'🧀',cheddar:'🧀',egg:'🥚',chicken:'🍗',wors:'🌭',beef:'🥩',mince:'🥩',fish:'🐟',bread:'🍞',rusk:'🍪',rice:'🍚',maize:'🌽',bean:'🫘',tomato:'🍅',onion:'🧅',potato:'🥔',apple:'🍎',banana:'🍌',tea:'🫖',coffee:'☕',chips:'🍟',peas:'🫛',soap:'🧼',toilet:'🧻',tooth:'🪥',bleach:'🧴',chutney:'🫙',sauce:'🍅',peanut:'🥜',butter:'🧈',spread:'🧈',juice:'🧃',water:'💧'};
+const EM={rusk:'🍪',biscuit:'🍪',milk:'🥛',cheese:'🧀',cheddar:'🧀',egg:'🥚',chicken:'🍗',wors:'🌭',beef:'🥩',mince:'🥩',fish:'🐟',bread:'🍞',rusk:'🍪',rice:'🍚',maize:'🌽',bean:'🫘',tomato:'🍅',onion:'🧅',potato:'🥔',apple:'🍎',banana:'🍌',tea:'🫖',coffee:'☕',chips:'🍟',peas:'🫛',soap:'🧼',toilet:'🧻',tooth:'🪥',bleach:'🧴',chutney:'🫙',sauce:'🍅',peanut:'🥜',butter:'🧈',spread:'🧈',juice:'🧃',water:'💧'};
 const emoji=i=>{const n=((i.name||'')+' '+(i.variant||'')).toLowerCase();for(const k in EM)if(n.includes(k))return EM[k];return CAT_EM[i.category]||'📦'};
 const full=i=>[i.brand,i.name,i.variant,i.size].filter(Boolean).join(' ');
 const today=()=>new Date().toISOString().slice(0,10);
@@ -368,6 +368,7 @@ function editItem(item,pre={}){
    <label class="f"><span>Size</span><input name="size" maxlength="20" value="${esc(v.size)}" placeholder="e.g. 1L"></label>
    <label class="f"><span>Unit</span><select name="unit">${opt(D.units,v.unit)}</select></label>
    <div class="full" id="photos" hidden><span style="font-size:12.5px;color:var(--mute)" id="photohint"></span><div class="pics" id="pics"></div></div>
+   ${D.canAddPhotos?`<div class="full" id="contrib" ${v.image?'hidden':''}><label class="btn sage block" style="text-align:center;cursor:pointer">📸 No photo? Take one for everyone<input type="file" accept="image/*" capture="environment" hidden id="cphoto"></label><small style="display:block;color:var(--mute);font-size:12px;margin-top:4px">Photo of the front of the pack. It goes to Open Food Facts (public), so every Stockly household gets it. Needs the barcode.</small><div id="cmsg"></div></div>`:''}
    <label class="f"><span>Category</span><select name="category">${opt(D.categories,v.category)}</select></label>
    <label class="f"><span>Location</span><select name="location">${opt(D.locations,v.location)}</select></label>
    <label class="f"><span>${isNew?'How many units':'Units in stock'}</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${num(v.qty)}" required></label>
@@ -387,6 +388,15 @@ function editItem(item,pre={}){
   const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?`<img src="${esc(image)}" alt="">`:emoji(x)};
   f.addEventListener('input',e=>{upd();if(['name','brand'].includes(e.target.name)&&!image){clearTimeout(f.pt);f.pt=setTimeout(()=>findPhotos(bg,val(),img=>{image=img;upd()}),900)}});
   if(isNew&&!image&&v.name.length>=3)findPhotos(bg,v,img=>{image=img;upd()});
+  const cp=bg.querySelector('#cphoto');
+  if(cp)cp.onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const x=val(),m=bg.querySelector('#cmsg');
+    if(!x.barcode){m.innerHTML='<div class="msg err">Scan or type the barcode first: Open Food Facts files products by barcode.</div>';return}
+    if(x.name.length<2){m.innerHTML='<div class="msg err">Type the product name first.</div>';return}
+    m.innerHTML='<div class="msg"><span class="spin"></span>Sending the photo to Open Food Facts…</div>';
+    try{const photo=await shrinkPhoto(file);const r=await call('POST','/contribute',{barcode:x.barcode,name:[x.name,x.variant].filter(Boolean).join(' '),brand:x.brand,size:x.size,photo});
+      if(r.image){image=r.image;upd();bg.querySelector('#contrib').hidden=true;toast('📸 Thanks! Everyone gets this photo now.')}
+      else m.innerHTML='<div class="msg ok">📸 Sent, thanks! The photo shows up for everyone within a few minutes.</div>'}
+    catch(err){m.innerHTML=`<div class="msg err">${esc(err.message)}</div>`}};
   f.onsubmit=async e=>{e.preventDefault();const x=val(),btn=f.querySelector('button.pri');busy(btn,true);bg.querySelector('#iterr').innerHTML='';
     try{
       if(isNew){
@@ -425,6 +435,8 @@ async function findPhotos(bg,x,pick){
 }
 // The shared catalogue (Stockly's public product list): products one household adds help everyone find them.
 function shareToCatalogue(x){const cat=['Cleaning','Personal Care','Baby & Pets'].includes(x.category)?x.category:x.category;call('POST','/products',{name:[x.name,x.variant].filter(Boolean).join(' ').slice(0,60),brand:x.brand,size:x.size,category:cat,barcode:x.barcode,image:x.image},undefined,'/api/stockly').catch(()=>{})}
+
+function shrinkPhoto(file){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.86))};img.onerror=()=>no(new Error("That file isn't a photo.")); img.src=URL.createObjectURL(file)})}
 
 /* ---------- Scan: barcode, voice, search ---------- */
 let camStop=()=>{};

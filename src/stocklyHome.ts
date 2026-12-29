@@ -7,7 +7,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, newId, now, run, tx, type Stmt } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
-import { CATEGORIES, OFF_IMAGE } from "./stockly.js";
+import { CATEGORIES, OFF_IMAGE, offBarcode } from "./stockly.js";
 
 export const LOCATIONS = ["Fridge", "Freezer", "Pantry", "Kitchen", "Bathroom", "Laundry", "Cleaning Cupboard"] as const;
 export const UNITS = ["each", "bottle", "can", "tin", "pack", "box", "bag", "tub", "roll", "loaf", "kg", "g", "L", "ml"] as const;
@@ -145,7 +145,7 @@ home.get("/state", async (c) => {
   return c.json({
     version: h.version, me: { name: me.name, email: me.email },
     household: { name: h.name, invite: h.invite_code, members: members.map((m) => m.name) },
-    locations: [...LOCATIONS, ...locs.map((l) => l.name)], categories: CATEGORIES, units: UNITS,
+    locations: [...LOCATIONS, ...locs.map((l) => l.name)], categories: CATEGORIES, units: UNITS, canAddPhotos: offAccount() !== null,
     items, shop, activity,
   });
 });
@@ -314,6 +314,44 @@ function insertMany(me: Member, items: z.infer<typeof ItemIn>[], what: string): 
   out.push(["UPDATE stk_households SET version=version+1 WHERE id=?", me.household_id]);
   return out;
 }
+
+/* ---------- add a missing product (name + front photo) to Open Food Facts, for everyone ----------
+   Uses Stockly's own Open Food Facts account (OFF_USER / OFF_PASSWORD, set as secrets on the server).
+   Logged-in households only, 20 a day each, so it can't be used to flood their database. */
+const offAccount = () => (process.env.OFF_USER && process.env.OFF_PASSWORD ? { user_id: process.env.OFF_USER, password: process.env.OFF_PASSWORD } : null);
+const OFF_SITE = "https://world.openfoodfacts.org", OFF_AGENT = "HQLive-Stockly/1.0 (https://hqlive.hq-live-639.workers.dev/apps/stockly/)";
+home.post("/contribute", async (c) => {
+  const me = c.get("me"), acct = offAccount();
+  if (!acct) throw new StkError(403, "Adding photos isn't switched on yet.");
+  const b = z.object({
+    barcode: z.string().regex(/^\d{8,14}$/, "Scan the barcode first: Open Food Facts files products by barcode."),
+    name: text(60).pipe(z.string().min(2, "Type the product name first.")), brand: text(40).default(""), size: text(20).default(""),
+    photo: z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, "Send the photo as a JPEG.").max(4_000_000, "That photo is too big."),
+  }).parse(await c.req.json());
+  limit("contrib:" + me.household_id, 20, 24 * 60, "That's 20 photos today, thanks! Try again tomorrow.");
+  // 1. The product's name, brand and size (only fills in what Open Food Facts doesn't have).
+  const known = await offBarcode(b.barcode).catch(() => null);
+  const form = new URLSearchParams({ code: b.barcode, ...acct, countries: "South Africa", comment: "Added from Stockly by a household that has this product" });
+  if (!known?.name) form.set("product_name", b.name);
+  if (!known?.brand && b.brand) form.set("brands", b.brand);
+  if (!known?.size && b.size) form.set("quantity", b.size);
+  const r1 = await fetch(`${OFF_SITE}/cgi/product_jqm2.pl`, { method: "POST", headers: { "user-agent": OFF_AGENT }, body: form });
+  const j1 = (await r1.json().catch(() => ({}))) as { status?: number; status_verbose?: string };
+  if (!r1.ok || j1.status !== 1) throw new StkError(400, "Open Food Facts didn't accept the product: " + (j1.status_verbose || "try again later") + ".");
+  // 2. The front photo.
+  const bytes = Buffer.from(b.photo.split(",")[1], "base64");
+  const up = new FormData();
+  up.set("code", b.barcode); up.set("imagefield", "front_en"); up.set("user_id", acct.user_id); up.set("password", acct.password);
+  up.set("imgupload_front_en", new Blob([bytes], { type: "image/jpeg" }), "front.jpg");
+  const r2 = await fetch(`${OFF_SITE}/cgi/product_image_upload.pl`, { method: "POST", headers: { "user-agent": OFF_AGENT }, body: up });
+  const j2 = (await r2.json().catch(() => ({}))) as { status?: string; error?: string };
+  if (!r2.ok || !/ok/i.test(j2.status ?? "")) throw new StkError(400, "Open Food Facts didn't accept the photo: " + (j2.error || "try again later") + ".");
+  // 3. Their address for the photo (it can take a moment to appear).
+  const after = await offBarcode(b.barcode).catch(() => null);
+  await log(me, "added a photo to Open Food Facts for", { name: [b.brand, b.name, b.size].filter(Boolean).join(" ") });
+  await bump(me.household_id);
+  return c.json({ image: after?.image ?? "", product: after });
+});
 
 /* ---------- realistic South African sample products, to try it out ---------- */
 const d = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);

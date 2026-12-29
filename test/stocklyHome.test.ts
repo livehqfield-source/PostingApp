@@ -106,3 +106,37 @@ test("a household: Sandy makes it, Johan joins, both see and change the same sto
   assert.equal((await sandy("POST", "/login", { email: "SANDY@example.com", password: "goodpassword" })).status, 200);
   assert.equal((await sandy("GET", "/state")).status, 200);
 });
+
+test("taking a photo for everyone: name and photo go to Open Food Facts with Stockly's account", async () => {
+  const p = phone("10.9.0.9");
+  await p("POST", "/signup", { name: "Jayden", email: "jayden@example.com", password: "goodpassword" });
+  assert.equal((await p("GET", "/state")).json.canAddPhotos, false);
+  assert.equal((await p("POST", "/contribute", { barcode: "6001234567890", name: "Rusks", photo: "data:image/jpeg;base64,AAAA" })).status, 403, "off until the account is set");
+  process.env.OFF_USER = "stockly-test"; process.env.OFF_PASSWORD = "secret-pass";
+  const sent: { url: string; body: string }[] = [];
+  let photoUp = false;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init?: any) => {
+    const u = String(url);
+    if (!/open(food|beauty|products|petfood)facts\.org/.test(u)) return real(url, init);
+    if (u.includes("/cgi/product_jqm2.pl")) { sent.push({ url: u, body: String(init.body) }); return Response.json({ status: 1, status_verbose: "fields saved" }); }
+    if (u.includes("/cgi/product_image_upload.pl")) { const f = init.body as FormData; sent.push({ url: u, body: [...f.keys()].join(",") }); photoUp = f.get("imgupload_front_en") instanceof Blob; return Response.json({ status: "status ok" }); }
+    if (u.includes("openfoodfacts") && u.includes("/api/v2/product/6001234567890") && photoUp) return Response.json({ status: 1, product: { product_name: "Rusks", brands: "Ouma", image_front_small_url: "https://images.openfoodfacts.org/images/products/600/123/456/7890/front_en.3.200.jpg" } });
+    return Response.json({ status: 0 }, { status: 404 });
+  }) as typeof fetch;
+  try {
+    const st = (await p("GET", "/state")).json;
+    assert.equal(st.canAddPhotos, true);
+    assert.ok(!JSON.stringify(st).includes("secret-pass"), "the password never goes to phones");
+    assert.equal((await p("POST", "/contribute", { barcode: "", name: "Rusks", photo: "data:image/jpeg;base64,AAAA" })).status, 400, "needs a barcode");
+    const r = await p("POST", "/contribute", { barcode: "6001234567890", name: "Rusks", brand: "Ouma", size: "500g", photo: "data:image/jpeg;base64,/9j/AAAA" });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.match(r.json.image, /^https:\/\/images\.openfoodfacts\.org\//);
+    assert.match(sent[0].body, /product_name=Rusks/);
+    assert.match(sent[0].body, /brands=Ouma/);
+    assert.match(sent[0].body, /countries=South\+Africa/);
+    assert.match(sent[1].body, /imgupload_front_en/);
+    assert.ok(photoUp);
+    assert.equal((await p("GET", "/state")).json.activity[0].action, "added a photo to Open Food Facts for");
+  } finally { globalThis.fetch = real; delete process.env.OFF_USER; delete process.env.OFF_PASSWORD; }
+});
