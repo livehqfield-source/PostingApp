@@ -20,7 +20,6 @@ import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tiktokLive.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
-import { home } from "./stocklyHome.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
@@ -1042,7 +1041,6 @@ async function saveProduct(p: Product): Promise<Product & { id: string }> {
   return { ...p, id, uses: 1 };
 }
 const clean = (max: number) => z.string().trim().max(max).refine((v) => !/https?:|www\.|[<>{}]/i.test(v), "Just the product name, please (no links).");
-app.route("/api/stockly/home", home);
 app.get("/api/stockly/categories", (c) => c.json({ categories: CATEGORIES }));
 // Typed search (spelling mistakes allowed) over the shared catalogue. ?online=1 also asks Open Food Facts.
 app.get("/api/stockly/products", async (c) => {

@@ -2,7 +2,7 @@
 // everyone can pick. Product details and photos for barcodes come from Open Food Facts
 // (openfoodfacts.org, an open database; its data and images are free to reuse with credit).
 
-export const CATEGORIES = ["Dairy", "Meat & Fish", "Fruit & Veg", "Bakery", "Drinks", "Frozen", "Pantry", "Snacks", "Sauces & Spreads", "Cleaning", "Personal Care", "Baby & Pets", "Household", "Other"] as const;
+export const CATEGORIES = ["Dairy", "Meat & Fish", "Fruit & Veg", "Bakery", "Drinks", "Frozen", "Pantry", "Snacks", "Sauces & Spreads", "Household", "Other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export interface Product { id?: string; name: string; brand: string; size: string; category: Category; barcode: string; image: string; source: "user" | "off"; uses?: number }
