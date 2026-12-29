@@ -166,7 +166,7 @@ function busy(btn,on){if(!btn)return;btn.disabled=on;if(on){btn.dataset.t=btn.in
 
 /* ---------- talking to the server ---------- */
 async function call(method,path,body,base=API){
-  let r;try{r=await fetch(base+path,{method,credentials:'same-origin',headers:body!==undefined?{'content-type':'application/json'}:{},body:body!==undefined?JSON.stringify(body):undefined})}
+  let r;try{r=await fetch(base+path,{method,credentials:'same-origin',headers:method==='GET'?{}:{'content-type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body??{})})}
   catch{const e=new Error("You're offline. Check your connection and try again.");e.offline=true;throw e}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(j.error||'Something went wrong. Try again.');e.status=r.status;e.data=j;if(r.status===401&&base===API&&!path.startsWith('/login')&&!path.startsWith('/signup'))showAuth();throw e}
