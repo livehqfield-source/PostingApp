@@ -148,6 +148,7 @@ footer a{color:inherit}
   <p style="margin:0 0 12px;font-weight:600">Point the camera at the barcode</p>
   <div class="frame"><video id="video" playsinline muted></video></div>
   <p id="scanmsg" style="margin:12px 0;opacity:.85;font-size:14px">Hold steady, with the light on it.</p>
+  <form id="typecode" style="display:flex;gap:8px;width:100%;max-width:480px;margin-bottom:10px"><input id="codein" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Or type the numbers under the barcode" style="flex:1"><button class="pri">Go</button></form>
   <button id="scanclose" type="button">Close</button>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
@@ -280,14 +281,16 @@ $('#mic').onclick=()=>{
 };
 
 /* ---------- barcode ---------- */
-let stream=null, zx=null, stopScan=()=>{};
+let stream=null, zx=null, stopScan=()=>{}, foundCode=null;
 async function openScanner(){
+  stopScan();const v0=$('#video');try{v0.pause()}catch{}v0.srcObject=null;v0.removeAttribute('src');$('#codein').value='';
   $('#scanner').hidden=false;$('#scanmsg').textContent='Hold steady, with the light on it.';
   const video=$('#video');let done=false;
-  const found=async code=>{if(done)return;done=true;stopScan();$('#scanner').hidden=true;
+  const found=async code=>{code=String(code).replace(/\D/g,'');if(done||code.length<6)return;done=true;stopScan();$('#scanner').hidden=true;
     toast('Looking up '+code+'…');
     try{const r=await api('GET','/api/stockly/barcode/'+code);choose(r.product)}
-    catch(e){if(e.status===404){$('#q').value='';choose({name:'',barcode:code});$('#f-name').focus();toast("New barcode. Fill in the name once and everyone after you gets it.")}else toast(e.message)}};
+    catch(e){if(e.status===404){$('#q').value='';choose({name:'',barcode:code});$('#f-name').focus();toast(`Barcode ${code} isn't in Stockly or Open Food Facts yet. Type its name once and everyone after you gets it.`)}else toast(e.message)}};
+  foundCode=found;
   try{
     if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('ean_13')){
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
@@ -297,15 +300,16 @@ async function openScanner(){
       (async function loop(){while(alive){try{const r=await det.detect(video);if(r[0]){found(r[0].rawValue);return}}catch{}await new Promise(r=>setTimeout(r,200))}})();
     }else{
       if(!window.ZXing)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='/vendor/zxing/zxing.min.js';s.onload=ok;s.onerror=()=>no(new Error("Couldn't load the barcode reader."));document.head.append(s)});
-      const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
+      const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
       zx=new ZXing.BrowserMultiFormatReader(hints);
-      stopScan=()=>{try{zx.reset()}catch{}zx=null};
+      stopScan=()=>{try{zx&&zx.reset()}catch{}zx=null;const v=$('#video');if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}};
       await zx.decodeFromConstraints({video:{facingMode:'environment'}},video,res=>{if(res)found(res.getText())});
     }
   }catch(e){stopScan();$('#scanmsg').textContent=/denied|NotAllowed/i.test(e.name+e.message)?'Allow the camera for this site to scan barcodes.':"Couldn't start the camera. "+(e.message||'')}
 }
 $('#bc').onclick=openScanner;
 $('#scanclose').onclick=()=>{stopScan();$('#scanner').hidden=true};
+$('#typecode').onsubmit=e=>{e.preventDefault();const c=$('#codein').value.replace(/\D/g,'');if(c.length<6){toast('Type all the numbers under the barcode.');return}foundCode&&foundCode(c)};
 
 /* ---------- stock list ---------- */
 function tag(d){if(d===null)return'';if(d<0)return`<span class="tag t-bad">expired ${-d}d ago</span>`;if(d===0)return'<span class="tag t-bad">use today</span>';if(d<=2)return`<span class="tag t-warn">${d}d left</span>`;return`<span class="tag t-ok">${d}d left</span>`}
