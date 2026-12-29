@@ -48,7 +48,7 @@ img.th{padding:2px}
 .stepper input{border:0;text-align:center;padding:10px 0;border-radius:0}
 .chosen{display:flex;gap:10px;align-items:center;background:#f0f9ff;border-radius:14px;padding:8px 10px;margin-top:10px}
 .tabs{display:flex;gap:6px;margin-bottom:10px}
-.tabs button{flex:1}
+.tabs button{flex:1;padding:11px 6px}
 .tabs button.on{background:#0f172a;color:#fff}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:0 -4px 8px;padding:0 4px 4px}
 .chips button{flex:none;padding:6px 12px;font-size:13px;border-radius:99px}
@@ -119,7 +119,7 @@ footer a{color:inherit}
   </section>
 
   <section class="card">
-    <div class="tabs"><button data-t="food" class="on">In stock</button><button data-t="shop">Shopping list</button></div>
+    <div class="tabs"><button data-t="food" class="on">In stock</button><button data-t="need">Needed</button><button data-t="shop">Shopping list</button></div>
     <div class="chips" id="chips"></div>
     <ul class="list" id="list"></ul>
     <form id="addshop" hidden style="display:grid;margin-top:10px;grid-template-columns:1fr auto;gap:8px"><input id="sname" placeholder="Add to shopping list" maxlength="60" required autocomplete="off"><button class="pri">Add</button></form>
@@ -172,8 +172,13 @@ function load(){
   const v1=JSON.parse(localStorage.getItem('stockly-v1')||localStorage.getItem('fridgee-v1')||'{"food":[],"shop":[]}');
   return{food:v1.food.map(x=>{const n=parseInt(x.qty);return{id:x.id||id(),name:x.name,brand:'',size:isNaN(n)?(x.qty||''):x.qty.replace(/^\d+\s*(x\s*)?/i,''),category:guessCat(x.name),image:'',barcode:'',count:isNaN(n)?1:n,low:1,where:x.where||'🧊 Fridge',exp:x.exp||''}}),shop:v1.shop.map(x=>({id:x.id||id(),name:x.name,brand:'',size:'',image:'',done:!!x.done}))};
 }
-let S=load(), tab='food', cat='All';
-const save=()=>{localStorage.setItem(K,JSON.stringify(S));draw()};
+// Things at zero go to "Needed". Refilled: back on the shelf. Not refilled in 3 months: gone.
+const NEEDED_DAYS=90;
+function tidy(){const today=new Date().toISOString().slice(0,10),cut=plus(-NEEDED_DAYS);
+  S.food.forEach(x=>{if(x.count>0)delete x.zeroAt;else if(!x.zeroAt)x.zeroAt=today});
+  S.food=S.food.filter(x=>x.count>0||x.zeroAt>cut)}
+let S=load(), tab='food', cat='All';tidy();
+const save=()=>{tidy();localStorage.setItem(K,JSON.stringify(S));draw()};
 const same=(a,b)=>label(a).toLowerCase()===label(b).toLowerCase();
 function toShop(p,silent){if(S.shop.some(s=>!s.done&&same(s,p)))return;S.shop.push({id:id(),name:p.name,brand:p.brand||'',size:p.size||'',image:p.image||'',done:false});if(!silent)toast(`🛒 ${label(p)} added to your shopping list`)}
 
@@ -312,10 +317,14 @@ function draw(){
   $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   $('#addshop').hidden=tab!=='shop';$('#chips').hidden=tab!=='food';
   if(tab==='food'){
-    const cats=['All',...CATS.filter(c=>f.some(x=>x.category===c))];if(!cats.includes(cat))cat='All';
+    const inS=f.filter(x=>x.count>0);const cats=['All',...CATS.filter(c=>inS.some(x=>x.category===c))];if(!cats.includes(cat))cat='All';
     $('#chips').innerHTML=cats.length>2?cats.map(c=>`<button data-cat="${esc(c)}" class="${c===cat?'on':''}">${c==='All'?'All':CAT_EM[c]+' '+esc(c)}</button>`).join(''):'';
-    const show=f.filter(x=>cat==='All'||x.category===cat).sort((a,b)=>(a.count>0?0:1)-(b.count>0?0:1)||(a.d??1e9)-(b.d??1e9)||a.name.localeCompare(b.name));
+    const show=inS.filter(x=>cat==='All'||x.category===cat).sort((a,b)=>(a.d??1e9)-(b.d??1e9)||a.name.localeCompare(b.name));
     $('#list').innerHTML=show.length?show.map(x=>`<li class="${x.count>0?'':'out'}">${thumb(x)}<span class="nm"><b>${esc(label(x))}</b><small>${esc(x.where)} · ${esc(x.category)}</small>${x.count===0?'<span class="tag t-low">out</span>':x.count<=x.low?'<span class="tag t-low">running low</span>':''} ${tag(x.d)}</span><span class="qty"><button data-a="dec" data-id="${x.id}" aria-label="One less">−</button><b>${x.count}</b><button data-a="inc" data-id="${x.id}" aria-label="One more">+</button></span><button class="x" data-a="del" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></li>`).join(''):'<li class="empty">Nothing here yet. Add something above.</li>';
+  }else if(tab==='need'){
+    const need=f.filter(x=>x.count===0).sort((a,b)=>a.zeroAt<b.zeroAt?1:-1);
+    $('#list').innerHTML=(need.length?need.map(x=>{const left=NEEDED_DAYS-Math.floor((new Date()-new Date(x.zeroAt+'T00:00'))/864e5);return`<li>${thumb(x)}<span class="nm"><b>${esc(label(x))}</b><small style="white-space:normal">${esc(x.where)} · finished ${x.zeroAt===new Date().toISOString().slice(0,10)?'today':esc(x.zeroAt)} · goes in ${Math.max(0,left)}d</small></span><span class="qty"><input type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="How many" data-n="${x.id}" style="width:46px;padding:6px;text-align:center"><button class="pri" data-a="refill" data-id="${x.id}">Refill</button></span><button class="x" data-a="del" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></li>`}).join(''):'<li class="empty">Nothing needed. Things you finish show here.</li>')
+      +(need.length?'<li class="empty" style="font-size:13px;padding:10px">Fill in how many you have and tap Refill to put it back on the shelf. Anything not refilled in 3 months is removed.</li>':'');
   }else{
     $('#list').innerHTML=S.shop.length?S.shop.map(x=>`<li class="${x.done?'out':''}">${thumb(x)}<span class="nm"><b style="${x.done?'text-decoration:line-through':''}">${esc(label(x))}</b>${S.food.some(f=>same(f,x))?'<small>Tick when bought: it goes back into your stock</small>':''}</span><button data-a="tick" data-id="${x.id}" aria-label="Bought">${x.done?'↩︎':'✓'}</button><button class="x" data-a="sdel" data-id="${x.id}" aria-label="Remove">✕</button></li>`).join(''):'<li class="empty">Nothing to buy. Items go here by themselves when they run low.</li>';
   }
@@ -326,6 +335,8 @@ $('#chips').onclick=e=>{if(e.target.dataset.cat){cat=e.target.dataset.cat;draw()
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.id,a=b.dataset.a,x=S.food.find(x=>x.id===i);
   if(a==='inc'&&x){x.count++;S.shop=S.shop.filter(s=>s.done||!same(s,x)||x.count<=x.low)}
   if(a==='dec'&&x&&x.count>0){x.count--;if(x.count<=x.low)toShop(x)}
+  if(a==='refill'&&x){const n=Math.max(1,parseInt(document.querySelector(`[data-n="${i}"]`).value)||1);x.count=n;S.shop=S.shop.filter(s=>s.done||!same(s,x)||x.count<=x.low);toast(`✅ ${label(x)} back on the shelf (${n})`)}
+  if(a==='dec'&&x&&x.count===0)toast(`${label(x)} is finished: it's under Needed now`);
   if(a==='del')S.food=S.food.filter(x=>x.id!==i);
   if(a==='tick'){const s=S.shop.find(s=>s.id===i);if(s){s.done=!s.done;const st=S.food.find(f=>same(f,s));if(st){st.count+=s.done?1:-1;if(st.count<0)st.count=0}if(s.done)S.shop=S.shop.filter(x=>x.id!==i),toast(st?`✅ ${label(s)} back in stock`:`✅ Bought ${label(s)}`)}}
   if(a==='sdel')S.shop=S.shop.filter(x=>x.id!==i);
