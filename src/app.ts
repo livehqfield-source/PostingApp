@@ -20,6 +20,7 @@ import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tiktokLive.js";
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
+import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 import { clientEmail, findLinks, rateLinks, ratingHtml, ratingText } from "./leadRating.js";
@@ -149,7 +150,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1014,6 +1015,68 @@ app.post("/api/fridgee/meals", async (c) => {
   await fridgeAi(c);
   try { return c.json({ meals: await fridgeMeals(b.items) }); }
   catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Couldn't get meal ideas."); }
+});
+
+/* ---------------- Stockly: the shared product catalogue (public) ---------------- */
+const STOCKLY_COLS = "id, name, brand, size, category, barcode, image, source, uses";
+const visitorIp = (c: Context<Env>) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+// Adding to the shared catalogue: 60 a day per visitor, so nobody can flood it.
+async function catalogueQuota(c: Context<Env>) {
+  const day = now().slice(0, 10), who = "cat:" + sha256(visitorIp(c)).slice(0, 24);
+  const n = (await get<{ n: number }>("SELECT n FROM fridgee_usage WHERE day=? AND who=?", day, who))?.n ?? 0;
+  if (n >= 60) throw new HttpError(429, "That's a lot of new products for one day. Try again tomorrow.");
+  await run("INSERT INTO fridgee_usage (day, who, n) VALUES (?,?,1) ON CONFLICT(day, who) DO UPDATE SET n=n+1", day, who);
+}
+async function saveProduct(p: Product): Promise<Product & { id: string }> {
+  const key = productKey(p);
+  const old = await get<Product & { id: string }>(`SELECT ${STOCKLY_COLS} FROM stockly_products WHERE key=?` , key)
+    ?? (p.barcode ? await get<Product & { id: string }>(`SELECT ${STOCKLY_COLS} FROM stockly_products WHERE barcode=?`, p.barcode) : undefined);
+  if (old) {
+    // Fill in what the saved one is missing (a photo, a barcode); never overwrite what's there.
+    await run("UPDATE stockly_products SET uses=uses+1, image=CASE WHEN image='' THEN ? ELSE image END, barcode=CASE WHEN barcode='' THEN ? ELSE barcode END WHERE id=?", p.image, p.barcode, old.id);
+    return { ...old, image: old.image || p.image, barcode: old.barcode || p.barcode, uses: (old.uses ?? 0) + 1 };
+  }
+  const id = newId("sp");
+  await run("INSERT INTO stockly_products (id, key, name, brand, size, category, barcode, image, source, uses, created_at) VALUES (?,?,?,?,?,?,?,?,?,1,?)", id, key, p.name, p.brand, p.size, p.category, p.barcode, p.image, p.source, now());
+  return { ...p, id, uses: 1 };
+}
+const clean = (max: number) => z.string().trim().max(max).refine((v) => !/https?:|www\.|[<>{}]/i.test(v), "Just the product name, please (no links).");
+app.get("/api/stockly/categories", (c) => c.json({ categories: CATEGORIES }));
+// Typed search (spelling mistakes allowed) over the shared catalogue. ?online=1 also asks Open Food Facts.
+app.get("/api/stockly/products", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().slice(0, 60);
+  if (q.length < 2) return c.json({ products: [] });
+  const rows = await all<Product & { id: string }>(`SELECT ${STOCKLY_COLS} FROM stockly_products ORDER BY uses DESC LIMIT 3000`);
+  const local = rows.map((p) => ({ p, s: matchScore(q, p) })).filter((x) => x.s >= 0.62).sort((a, b) => b.s - a.s || (b.p.uses ?? 0) - (a.p.uses ?? 0)).slice(0, 8).map((x) => x.p);
+  let online: Product[] = [];
+  if (c.req.query("online") === "1") {
+    throttle("off:" + visitorIp(c));
+    try { online = (await offSearch(q)).filter((o) => !local.some((l) => (o.barcode && l.barcode === o.barcode) || productKey(l) === productKey(o))); }
+    catch (e) { return c.json({ products: local, error: e instanceof Error ? e.message : "Online search failed." }); }
+  }
+  return c.json({ products: [...local, ...online] });
+});
+app.get("/api/stockly/barcode/:code", async (c) => {
+  const code = c.req.param("code").replace(/\D/g, "");
+  if (code.length < 6 || code.length > 14) throw new HttpError(400, "That doesn't look like a barcode.");
+  const known = await get<Product & { id: string }>(`SELECT ${STOCKLY_COLS} FROM stockly_products WHERE barcode=?`, code);
+  if (known) return c.json({ product: known });
+  throttle("off:" + visitorIp(c));
+  let found: Product | null;
+  try { found = await offBarcode(code); } catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Lookup failed."); }
+  if (!found) throw new HttpError(404, "We don't know this barcode yet. Add the product once and everyone after you gets it.");
+  return c.json({ product: await saveProduct(found) });
+});
+// Add a product to the shared catalogue (or count another use of one that's there).
+app.post("/api/stockly/products", async (c) => {
+  const b = z.object({
+    name: clean(60).pipe(z.string().min(2, "Give the product a name.")), brand: clean(40).default(""), size: clean(20).default(""),
+    category: z.enum(CATEGORIES), barcode: z.string().regex(/^\d{6,14}$/).or(z.literal("")).default(""),
+    image: z.string().regex(OFF_IMAGE).or(z.literal("")).default(""),
+  }).parse(await c.req.json());
+  const exists = await get<{ id: string }>("SELECT id FROM stockly_products WHERE key=?", productKey(b));
+  if (!exists) await catalogueQuota(c);
+  return c.json({ product: await saveProduct({ ...b, source: "user" }) });
 });
 
 /* ---------------- Games (breakdown of a game from its link) ---------------- */

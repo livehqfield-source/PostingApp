@@ -120,6 +120,9 @@ async function migrate() {
   try { await db.execute("ALTER TABLE tiktok_streamers ADD COLUMN overlays_until TEXT"); } catch { /* already there */ }
   await db.execute("CREATE TABLE IF NOT EXISTS overlay_keys (code TEXT PRIMARY KEY, theme TEXT NOT NULL, buyer TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)");
   // Gumroad products that sell an Advanced theme (theme "*" = every theme). Buyers get a Gumroad license key that works as a theme key.
+  // Stockly's shared product catalogue (src/stockly.ts): key is "brand name size" tidied, so the same product isn't saved twice.
+  await db.execute("CREATE TABLE IF NOT EXISTS stockly_products (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, brand TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, barcode TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)");
+  await db.execute("CREATE INDEX IF NOT EXISTS stockly_products_barcode ON stockly_products (barcode)");
   await db.execute("CREATE TABLE IF NOT EXISTS fridgee_usage (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who))");
   await db.execute("CREATE TABLE IF NOT EXISTS gumroad_products (product_id TEXT PRIMARY KEY, theme TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
 }
