@@ -14,7 +14,7 @@ import { alertsOn, alertsTo, esc, gmailOn, leadEmail, sendClientMail, sendMail }
 import { DAILY_CAP, KINDS, TOWNS, blocked, checkProspects, findProspects, sentToday, textToHtml, type ProspectRow } from "./prospects.js";
 import { authUrl, finishAuth, parseSecret, sendChunk, startUpload, videoTitle, youtubeConfigured } from "./platforms/youtube.js";
 import { decrypt } from "./security.js";
-import { claudeConfigured, draftPosts, explainAnalytics, basicDraft } from "./ai.js";
+import { claudeConfigured, draftPosts, explainAnalytics, basicDraft, fridgeScan, fridgeMeals } from "./ai.js";
 import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, rootPlaceOf, starterPlace, titleOf, universeOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tiktokLive.js";
@@ -32,7 +32,7 @@ const BASE_URL = (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? (
 const SESSION_DAYS = 30;
 const COLORS = ["#b5651d", "#1d4ed8", "#0f766e", "#c2410c", "#be185d", "#4d7c0f", "#334155"];
 
-class HttpError extends Error { constructor(public status: 400 | 401 | 403 | 404 | 409 | 429, msg: string) { super(msg); } }
+class HttpError extends Error { constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503, msg: string) { super(msg); } }
 app.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
   if (err instanceof z.ZodError) return c.json({ error: err.issues.map((i) => (i.path.length ? i.path.join(".") + ": " : "") + i.message).join("; ") }, 400);
@@ -980,6 +980,28 @@ app.post("/api/ai/variant", async (c) => {
     return c.json({ text: r.drafts[0].text, engine: r.engine });
   }
   return c.json({ text: basicDraft(b.source, b.platform, b.tone, b.variant), engine: "basic" });
+});
+
+/* ---------------- Fridgee: photo to stock list, meal ideas ---------------- */
+// Both need a login (they spend Claude credits) and a Claude key on the server.
+function fridgeAi() {
+  if (!claudeConfigured()) throw new HttpError(503, "The AI isn't switched on yet: the server needs a Claude API key (ANTHROPIC_API_KEY).");
+}
+app.post("/api/fridgee/scan", async (c) => {
+  fridgeAi();
+  throttle("fridgee:" + ws(c));
+  const b = z.object({ image: z.string().max(7_000_000) }).parse(await c.req.json());
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(b.image);
+  if (!m) throw new HttpError(400, "Send a JPEG, PNG or WebP photo.");
+  try { return c.json({ items: await fridgeScan({ mediaType: m[1] as "image/jpeg", data: m[2] }) }); }
+  catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Couldn't read the photo."); }
+});
+app.post("/api/fridgee/meals", async (c) => {
+  fridgeAi();
+  throttle("fridgee:" + ws(c));
+  const b = z.object({ items: z.array(z.object({ name: z.string().trim().min(1).max(60), days: z.number().int().min(-999).max(9999).nullable() })).min(1).max(80) }).parse(await c.req.json());
+  try { return c.json({ meals: await fridgeMeals(b.items) }); }
+  catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "Couldn't get meal ideas."); }
 });
 
 /* ---------------- Games (breakdown of a game from its link) ---------------- */

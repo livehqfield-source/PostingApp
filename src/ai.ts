@@ -123,3 +123,57 @@ function basicDrafts(o: { source: string; platforms: string[]; tone: Tone }): Dr
   return o.platforms.map((p) => ({ platform: p, text: basicDraft(o.source, p, o.tone) }));
 }
 export const KNOWN_PLATFORMS = PLATFORMS.map((p) => p.id);
+
+/* ---------------- Fridgee: read a fridge photo, suggest meals ---------------- */
+const FridgeItemsSchema = z.object({
+  items: z.array(z.object({
+    name: z.string(),
+    qty: z.string(),
+    where: z.enum(["Fridge", "Freezer", "Cupboard"]),
+    keepsDays: z.number().int(),
+  })),
+});
+export type FridgeItem = z.infer<typeof FridgeItemsSchema>["items"][number];
+
+export async function fridgeScan(image: { mediaType: "image/jpeg" | "image/png" | "image/webp"; data: string }): Promise<FridgeItem[]> {
+  const res = await claude().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: betaZodOutputFormat(FridgeItemsSchema) },
+    system: "You list the food and drink you can see in a photo of a fridge, freezer or cupboard, for a stock-keeping app in South Africa. One entry per distinct item, with a short everyday name (\"Milk\", \"Cheddar cheese\", \"Boerewors\"). qty is a short amount you can see (\"2L\", \"6 eggs\", \"half a tub\"), or \"\" if unclear. where is where it is kept. keepsDays is a typical number of days it keeps from now if stored there (opened milk 4, raw chicken 2, hard cheese 21, frozen items 90, tins 365). Only list items you can actually see; don't guess at hidden ones. No people, brands or text other than the food name.",
+    messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } },
+      { type: "text", text: "List the items in this photo." },
+    ] }],
+  });
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Claude could not read this photo.");
+  return res.parsed_output.items.slice(0, 60);
+}
+
+const MealsSchema = z.object({
+  meals: z.array(z.object({
+    title: z.string(),
+    minutes: z.number().int(),
+    uses: z.array(z.string()),
+    missing: z.array(z.string()),
+    steps: z.array(z.string()),
+  })),
+});
+export type Meal = z.infer<typeof MealsSchema>["meals"][number];
+
+export async function fridgeMeals(items: { name: string; days: number | null }[]): Promise<Meal[]> {
+  const list = items.map((i) => `- ${i.name}${i.days === null ? "" : i.days <= 0 ? " (use today)" : ` (use within ${i.days} days)`}`).join("\n");
+  const res = await claude().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: betaZodOutputFormat(MealsSchema) },
+    system: "You suggest home meals from what someone already has, in South Africa. Give 4 meals. Prefer meals that use the items that must be used soonest. Each meal: a short title, total minutes, uses (items from their list it uses, named exactly as listed), missing (at most 3 extra ingredients they would need; assume salt, pepper, oil, water and basic spices are in the house), and 3 to 6 short steps. Plain everyday cooking, nothing fancy.",
+    messages: [{ role: "user", content: "What I have:\n" + list }],
+  });
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Claude could not suggest meals.");
+  return res.parsed_output.meals.slice(0, 6);
+}
