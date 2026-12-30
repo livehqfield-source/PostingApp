@@ -49,7 +49,6 @@ h3{font-size:17px;margin:0 0 10px;color:var(--ink);letter-spacing:-.1px}
 .stat.low b{color:var(--amber)}.stat.out b{color:var(--red)}
 .locs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .loc{display:flex;align-items:center;gap:10px;background:var(--beige2);border:0;border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left}
-.loc i{font-style:normal;font-size:22px}
 .loc b{display:block;font-size:14px}.loc small{color:var(--mute);font-size:12px}
 .btn{border:0;border-radius:14px;padding:12px 16px;cursor:pointer;background:var(--beige);color:var(--ink);font-weight:600}
 .btn.pri{background:var(--forest);color:#fff}
@@ -215,7 +214,7 @@ footer.small{color:var(--mute);font-size:12px;text-align:center;margin:18px 0 6p
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const API='/api/stockly/home';
-const LOC_EM={'Fridge':'🧊','Freezer':'❄️','Pantry':'🥫','Kitchen':'🍳','Bathroom':'🛁','Laundry':'🧺','Cleaning Cupboard':'🧽'};
+const BUILT_IN=['Fridge','Freezer','Pantry','Kitchen','Bathroom','Laundry','Cleaning Cupboard']; // locations every household has
 const CAT_EM={'Dairy':'🥛','Meat & Fish':'🍗','Fruit & Veg':'🥦','Bakery':'🍞','Drinks':'🧃','Frozen':'🧊','Pantry':'🥫','Snacks':'🍫','Sauces & Spreads':'🍯','Cleaning':'🧽','Personal Care':'🧴','Baby & Pets':'🍼','Household':'🧻','Other':'📦'};
 const EM={steak:'🥩',rusk:'🍪',biscuit:'🍪',milk:'🥛',cheese:'🧀',cheddar:'🧀',egg:'🥚',chicken:'🍗',wors:'🌭',beef:'🥩',mince:'🥩',fish:'🐟',bread:'🍞',rusk:'🍪',rice:'🍚',maize:'🌽',bean:'🫘',tomato:'🍅',onion:'🧅',potato:'🥔',apple:'🍎',banana:'🍌',tea:'🫖',coffee:'☕',chips:'🍟',peas:'🫛',soap:'🧼',toilet:'🧻',tooth:'🪥',bleach:'🧴',chutney:'🫙',sauce:'🍅',peanut:'🥜',butter:'🧈',spread:'🧈',juice:'🧃',water:'💧'};
 const emoji=i=>{const n=((i.name||'')+' '+(i.variant||'')).toLowerCase();for(const k in EM)if(n.includes(k))return EM[k];return CAT_EM[i.category]||'📦'};
@@ -321,7 +320,7 @@ function vHome(){
   const it=D.items,inS=it.filter(i=>status(i)==='in').length,low=it.filter(i=>status(i)==='low').length,out=it.filter(i=>status(i)==='out').length;
   const first=it.filter(useFirst).sort((a,b)=>daysTo(a.exp)-daysTo(b.exp));
   const shop=D.shop.filter(s=>!s.done);
-  const locs=D.locations.map(l=>({l,n:it.filter(i=>i.location===l).length})).filter(x=>x.n||LOC_EM[x.l]===undefined||['Fridge','Freezer','Pantry'].includes(x.l));
+  const locs=D.locations.map(l=>({l,n:it.filter(i=>i.location===l).length})).filter(x=>x.n||!BUILT_IN.includes(x.l)||['Fridge','Freezer','Pantry'].includes(x.l));
   $('#view').innerHTML=`
   ${!it.length?`<div class="card tint"><h3>Welcome to Stockly</h3><p style="margin:0 0 12px">Your household is empty. Add your first product with <b>Scan</b>, or load some typical South African products to see how it works (you can delete them after).</p><div class="row"><button class="btn pri" id="go-scan">Add a product</button><button class="btn sage" id="samples">Load sample products</button></div></div>`:''}
   <div class="grid4" style="margin-bottom:14px">
@@ -335,7 +334,7 @@ function vHome(){
   ${first.length?`<div class="card" style="border-color:#e6b8a8"><h3 style="color:var(--red)">Use first</h3><ul class="list">${first.slice(0,6).map(itemRow).join('')}</ul></div>`:''}
   </div>
   <div style="order:3">
-  <div class="card"><h3>Storage locations</h3><div class="locs">${locs.map(x=>`<button class="loc" data-loc="${esc(x.l)}"><i>${LOC_EM[x.l]||'📍'}</i><span><b>${esc(x.l)}</b><small>${x.n} product${x.n===1?'':'s'}</small></span></button>`).join('')}</div></div>
+  <div class="card"><h3>Storage locations</h3><div class="locs">${locs.map(x=>`<button class="loc" data-loc="${esc(x.l)}"><span><b>${esc(x.l)}</b><small>${x.n} product${x.n===1?'':'s'}</small></span></button>`).join('')}</div></div>
   </div>
   <div style="order:4">
   ${mealsCard()}
@@ -411,7 +410,7 @@ const F={q:'',status:'all',loc:'',cat:''};
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function fuzzy(q,i){const words=q.toLowerCase().split(/\s+/).filter(Boolean),hay=(full(i)+' '+i.category+' '+i.location+' '+i.barcode).toLowerCase(),toks=hay.split(/[^a-z0-9]+/).filter(Boolean);
   return words.every(w=>hay.includes(w)||toks.some(t=>(w.length>=4&&lev(w,t.slice(0,w.length+1))<=(w.length>6?2:1))))}
-function itemRow(i){return`<li class="it" data-id="${i.id}">${thumb(i)}<div class="nm" data-edit="${i.id}"><b>${esc(full(i))}</b><small>${LOC_EM[i.location]||'📍'} ${esc(i.location)}</small>${tags(i)}</div><div class="qty"><button data-adj="-1" aria-label="Use one ${esc(full(i))}">−</button><b>${num(i.qty)}${i.pack_size>1?`<small>${packNote(i)}</small>`:`<small>${esc(i.unit)}</small>`}</b><button data-adj="1" aria-label="Add one ${esc(full(i))}">+</button></div></li>`}
+function itemRow(i){return`<li class="it" data-id="${i.id}">${thumb(i)}<div class="nm" data-edit="${i.id}"><b>${esc(full(i))}</b><small>${esc(i.location)}</small>${tags(i)}</div><div class="qty"><button data-adj="-1" aria-label="Use one ${esc(full(i))}">−</button><b>${num(i.qty)}${i.pack_size>1?`<small>${packNote(i)}</small>`:`<small>${esc(i.unit)}</small>`}</b><button data-adj="1" aria-label="Add one ${esc(full(i))}">+</button></div></li>`}
 function wireRows(){
   $$('#view .it').forEach(li=>{const id=li.dataset.id;
     li.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>adjust(id,+b.dataset.adj));
@@ -757,7 +756,7 @@ function vActivity(){
 
 /* ---------- menu: household, locations, export, log out ---------- */
 function menu(){
-  const custom=D.locations.filter(l=>!LOC_EM[l]);
+  const custom=D.locations.filter(l=>!BUILT_IN.includes(l));
   const bg=sheet(`<h2>Household<button class="x" aria-label="Close">✕</button></h2>
   <div class="stack">
    <form id="hhf" class="row"><input name="name" value="${esc(D.household.name)}" maxlength="60" aria-label="Household name"><button class="btn sage" style="flex:none">Rename</button></form>
