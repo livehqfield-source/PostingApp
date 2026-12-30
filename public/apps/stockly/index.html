@@ -75,6 +75,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin:0 0 4px 2px
 .it{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
 .it:last-child{border-bottom:0}
 .th{width:46px;height:46px;flex:none;border-radius:12px;background:var(--beige2);display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden}
+.th:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
 .th img{width:100%;height:100%;object-fit:contain;background:#fff}
 .nm{flex:1;min-width:0;cursor:pointer}
 .nm b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:15.5px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
@@ -224,7 +225,36 @@ const daysTo=d=>d?Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/8
 const num=n=>Number.isInteger(n)?String(n):String(+n.toFixed(2));
 const status=i=>i.qty<=0?'out':i.qty<=i.min_qty?'low':'in';
 const useFirst=i=>{const d=daysTo(i.exp);return i.qty>0&&d!==null&&d<=3};
-const thumb=i=>`<span class="th">${i.image?`<img src="${esc(i.image)}" alt="" loading="lazy">`:emoji(i)}</span>`;
+/* ---------- product photos on white ----------
+   Photos come from Open Food Facts, often taken in a hand or on a shelf. photo-worker.js cuts the product out on this
+   device and the result is kept here, so each photo is done once. Until then, or when it can't be done well, the
+   original shows. Only Open Food Facts' address is stored with the product, never the changed picture. */
+const WHITE_V=1,whites=new Map(); // photo address -> address of the white version, or '' (original is better)
+const photo=u=>`<img src="${esc(whites.get(u)||u)}" data-photo="${esc(u)}" alt="" loading="lazy">`;
+const whiteDb=()=>whiteDb.p??=new Promise((ok,no)=>{const q=indexedDB.open('stockly-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('white');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const whiteStore=async(mode,f)=>{const db=await whiteDb();return new Promise((ok,no)=>{const q=f(db.transaction('white',mode).objectStore('white'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
+const cutter={w:null,n:0,wait:new Map(),off:!('OffscreenCanvas' in window&&'Worker' in window)};
+function cutOut(msg){ // one background helper; closed again when idle, because the model takes memory
+  if(cutter.off)return Promise.resolve({error:'not supported'});
+  if(!cutter.w){cutter.w=new Worker('/apps/stockly/photo-worker.js');cutter.w.onmessage=e=>{const f=cutter.wait.get(e.data.id);cutter.wait.delete(e.data.id);f&&f(e.data);clearTimeout(cutter.t);if(!cutter.wait.size)cutter.t=setTimeout(()=>{if(cutter.w&&!cutter.wait.size){cutter.w.terminate();cutter.w=null}},20000)};
+    cutter.w.onerror=()=>{cutter.off=true;for(const f of cutter.wait.values())f({error:'not supported'});cutter.wait.clear();cutter.w=null}}
+  clearTimeout(cutter.t);const id=++cutter.n;return new Promise(ok=>{cutter.wait.set(id,ok);cutter.w.postMessage({id,...msg})})}
+const whiteBusy=new Set();
+async function whiten(u){
+  if(whites.has(u)||whiteBusy.has(u))return;whiteBusy.add(u);
+  try{
+    let v=await whiteStore('readonly',s=>s.get(u)).catch(()=>null);
+    if(!v||v.v!==WHITE_V){
+      if(navigator.connection?.saveData)return; // the first time downloads about 8 MB
+      let r=await cutOut({url:u.replace(/\.200\.(jpg|jpeg|png|webp)$/,'.400.$1')});if(r.error&&!cutter.off)r=await cutOut({url:u});
+      if(r.error)return; // no signal, or this browser can't: try again next time
+      v={v:WHITE_V,blob:r.blob||null};whiteStore('readwrite',s=>s.put(v,u)).catch(()=>{})}
+    whites.set(u,v.blob?URL.createObjectURL(v.blob):'');
+    if(v.blob)$$('img[data-photo]').forEach(i=>{if(i.dataset.photo===u)i.src=whites.get(u)});
+  }finally{whiteBusy.delete(u)}}
+// Every photo that appears on the screen gets its turn, a moment after the screen itself is ready
+new MutationObserver(()=>{clearTimeout(whiten.t);whiten.t=setTimeout(()=>new Set($$('img[data-photo]').map(i=>i.dataset.photo)).forEach(whiten),150)}).observe(document.body,{childList:true,subtree:true});
+const thumb=i=>`<span class="th">${i.image?photo(i.image):emoji(i)}</span>`;
 function tags(i){
   const s=status(i),d=daysTo(i.exp);let h=s==='out'?'<span class="tag t-out">Out of stock</span>':s==='low'?'<span class="tag t-low">Low</span>':''; // in stock is the normal case: no tag
   if(i.qty>0&&d!==null){if(d<0)h+=`<span class="tag t-exp">Expired ${d===-1?'yesterday':-d+' days ago'}</span>`;else if(d<=3)h+=`<span class="tag t-first">${d===0?'Use today':d===1?'Use by tomorrow':`Use within ${d} days`}</span>`}
@@ -479,7 +509,7 @@ function editItem(item,pre={}){
   ${hist.length?`<h3 style="margin-top:18px">History</h3>${actList(hist)}`:''}`);
   const f=bg.querySelector('#itf'),was={...v};let image=v.image;
   const val=()=>{const o=Object.fromEntries(new FormData(f));return{name:o.name.trim(),brand:o.brand.trim(),variant:o.variant.trim(),size:o.size.trim(),unit:o.unit,category:o.category,location:o.location,qty:+o.qty||0,pack_size:Math.max(1,parseInt(o.pack_size)||1),min_qty:+o.min_qty||0,exp:o.exp,barcode:productCode(o.barcode),notes:o.notes.trim(),image}};
-  const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?`<img src="${esc(image)}" alt="">`:emoji(x)};
+  const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?photo(image):emoji(x)};
   f.addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true); // a problem in there must be visible
   f.addEventListener('input',e=>{upd();if(['name','brand'].includes(e.target.name)&&!image){clearTimeout(f.pt);f.pt=setTimeout(()=>findPhotos(bg,val(),img=>{image=img;upd()}),900)}});
   if(isNew&&!image&&v.name.length>=3)findPhotos(bg,v,img=>{image=img;upd()});
@@ -536,7 +566,7 @@ async function findPhotos(bg,x,pick){
   list=list.filter(p=>p.image).slice(0,10);
   if(!list.length){bg.querySelector('#photohint').textContent='No photo found online. Adding the brand can help. It works fine without one too.';return}
   bg.querySelector('#photohint').textContent='Photo (optional): tap the one that matches';
-  bg.querySelector('#pics').innerHTML=list.map((p,i)=>`<button type="button" data-pi="${i}"><img src="${esc(p.image)}" alt="" loading="lazy">${esc([p.brand,p.name,p.size].filter(Boolean).join(' ').slice(0,40))}</button>`).join('');
+  bg.querySelector('#pics').innerHTML=list.map((p,i)=>`<button type="button" data-pi="${i}">${photo(p.image)}${esc([p.brand,p.name,p.size].filter(Boolean).join(' ').slice(0,40))}</button>`).join('');
   bg.querySelector('#pics').onclick=e=>{const b=e.target.closest('[data-pi]');if(!b)return;const p=list[+b.dataset.pi],on=!b.classList.contains('on');
     bg.querySelectorAll('#pics button').forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on');
     const f=bg.querySelector('#itf');if(on){if(!f.brand.value&&p.brand)f.brand.value=p.brand;if(!f.size.value&&p.size)f.size.value=p.size;if(p.category&&[...f.category.options].some(o=>o.value===p.category))f.category.value=p.category}
@@ -551,6 +581,8 @@ function shareToCatalogue(x){const cat=['Cleaning','Personal Care','Baby & Pets'
    the product from the background (very busy backgrounds), it says so and keeps the original. */
 function loadImg(file){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=()=>no(new Error("That file isn't a photo."));img.src=URL.createObjectURL(file)})}
 async function whiteBackground(file){
+  // The cut-out helper first; the colour method below when it can't run or isn't sure
+  const cut=await cutOut({blob:file,max:900});if(cut.blob)return{ok:true,dataUrl:await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(cut.blob)})};
   const img=await loadImg(file);
   const k=Math.min(1,900/Math.max(img.width,img.height)),W=Math.round(img.width*k),H=Math.round(img.height*k);
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);URL.revokeObjectURL(img.src);
@@ -617,7 +649,7 @@ async function search(q){
   const mine=D.items.filter(i=>fuzzy(q,i)).slice(0,5);
   const draw=(cat,more)=>{box.hidden=false;box.innerHTML=
     mine.map(i=>`<li data-mine="${i.id}">${thumb(i)}<span class="nm"><b>${esc(full(i))}</b><small>In your household · ${num(i.qty)} in stock</small></span><span class="tag t-in">+1</span></li>`).join('')
-    +cat.map((p,k)=>`<li data-cat="${k}">${p.image?`<span class="th"><img src="${esc(p.image)}" alt=""></span>`:`<span class="th">${CAT_EM[p.category]||'📦'}</span>`}<span class="nm"><b>${esc([p.brand,p.name,p.size].filter(Boolean).join(' '))}</b><small>${esc(p.category)}${p.source==='off'?' · Open Food Facts':''}</small></span></li>`).join('')
+    +cat.map((p,k)=>`<li data-cat="${k}">${p.image?`<span class="th">${photo(p.image)}</span>`:`<span class="th">${CAT_EM[p.category]||'📦'}</span>`}<span class="nm"><b>${esc([p.brand,p.name,p.size].filter(Boolean).join(' '))}</b><small>${esc(p.category)}${p.source==='off'?' · Open Food Facts':''}</small></span></li>`).join('')
     +(more?'<li class="empty" style="justify-content:center"><span class="spin"></span>Searching online…</li>':'')
     +`<li data-new="1"><span class="th">➕</span><span class="nm"><b>Add "${esc(q)}" as a new product</b></span></li>`;
     box.onclick=e=>{const li=e.target.closest('li');if(!li)return;if(li.dataset.mine){adjust(li.dataset.mine,1);toast('+1 added');return}if(li.dataset.cat){const p=cat[+li.dataset.cat];fromCatalogue(p);return}if(li.dataset.new)editItem(null,{name:q.replace(/^\w/,c=>c.toUpperCase())})}};
