@@ -239,8 +239,9 @@ function busy(btn,on){if(!btn)return;btn.disabled=on;if(on){btn.dataset.t=btn.in
 async function call(method,path,body,base=API){
   let r;try{r=await fetch(base+path,{method,credentials:'same-origin',headers:method==='GET'?{}:{'content-type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body??{})})}
   catch{const e=new Error("You're offline. Check your connection and try again.");e.offline=true;throw e}
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.error||'Something went wrong. Try again.');e.status=r.status;e.data=j;if(r.status===401&&base===API&&!path.startsWith('/login')&&!path.startsWith('/signup'))showAuth();throw e}
+  const j=await r.json().catch(()=>null);
+  if(j===null&&r.ok){const e=new Error('Something went wrong. Try again.');e.status=404;throw e} // a page instead of data: no Stockly server here
+  if(!r.ok){const e=new Error(j?.error||'Something went wrong. Try again.');e.status=r.status;e.data=j||{};if(r.status===401&&base===API&&!path.startsWith('/login')&&!path.startsWith('/signup'))showAuth();throw e}
   return j;
 }
 let D=null, view=location.hash.slice(1)||'home', online=true;
@@ -253,7 +254,7 @@ async function refresh(force){
     setOnline(true);
     if(r.same||(D&&r.version<D.version))return false; // an older answer that arrived late
     D=r;render();return true;
-  }catch(e){if(e.offline)setOnline(false);else if(e.status!==401)console.warn(e);return false}
+  }catch(e){refresh.err=e;if(e.offline)setOnline(false);else if(e.status!==401)console.warn(e);return false}
 }
 function setOnline(on){online=on;const d=$('#syncdot');if(d){d.classList.toggle('off',!on);$('#synctext').textContent=on?'Live':'Offline'}}
 // Other phones' changes: check every 4 seconds while the app is open, straight away when it comes back.
@@ -289,7 +290,7 @@ function drawAuth(inv){
 }
 async function start(){
   await refresh(true);
-  if(!D){if($('#auth').hidden||!$('#authf'))showOffline();return}
+  if(!D){if($('#auth').hidden||!$('#authf'))showOffline(refresh.err);return}
   $('#auth').hidden=true;$('#auth').innerHTML='';$('#app').hidden=false;render(true);
   offerImport();
 }
@@ -797,11 +798,17 @@ function offerImport(){
 /* ---------- start ---------- */
 $('#menu').onclick=()=>D&&menu();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/apps/stockly/sw.js',{scope:'/apps/stockly/'}).catch(()=>{});
-// No signal (or the server is busy) isn't the same as logged out: say so and keep trying
-function showOffline(){$('#app').hidden=true;$('#auth').hidden=false;
-  $('#auth').innerHTML='<div class="brand"><img class="logo" src="/apps/stockly/icon.svg" alt=""><h1>Stockly</h1></div><div class="card"><h3>Can\'t reach Stockly</h3><p style="margin:0 0 12px">This doesn\'t log you out. Check your connection: it opens by itself when it\'s back.</p><button class="btn pri block" id="retry">Try again</button></div>';
+// Couldn't open the household, but that isn't the same as logged out: say what really went wrong, and keep trying
+const HOME_URL='https://hqlive.hq-live-639.workers.dev/apps/stockly/';
+function showOffline(e){$('#app').hidden=true;$('#auth').hidden=false;
+  const elsewhere=location.href.split(/[?#]/)[0]!==HOME_URL,code=e&&e.status;
+  const [title,text]=!code?['Can\'t connect','Your browser couldn\'t reach Stockly\'s server. Check your internet. If other sites work, an ad blocker, VPN or firewall may be blocking it.']
+    :code===404||code===405?['This isn\'t the live Stockly','This copy has no server behind it. Open Stockly at its own address instead.']
+    :code===429?['Stockly is very busy','It opens by itself in a moment.']
+    :['Stockly\'s server has a problem','It isn\'t your internet. It keeps trying and opens by itself when it\'s fixed.'];
+  $('#auth').innerHTML=`<div class="brand"><img class="logo" src="/apps/stockly/icon.svg" alt=""><h1>Stockly</h1></div><div class="card"><h3>${title}</h3><p style="margin:0 0 12px">${text} You haven't been logged out.</p><button class="btn pri block" id="retry">Try again</button>${elsewhere?`<a class="btn sage block" style="text-align:center;text-decoration:none;margin-top:10px" href="${HOME_URL}">Open the live Stockly</a>`:''}<small style="display:block;color:var(--mute);margin-top:12px;overflow-wrap:anywhere">Details: ${code?'error '+esc(code):'no connection'} · ${esc(location.host||'opened as a file')}</small></div>`;
   $('#retry').onclick=boot;clearTimeout(boot.t);boot.t=setTimeout(boot,5000)}
-async function boot(){clearTimeout(boot.t);if(D)return;try{await call('GET','/state');await start()}catch(e){if(e.status!==401&&!D)showOffline()}}
+async function boot(){clearTimeout(boot.t);if(D)return;try{await call('GET','/state');await start()}catch(e){if(e.status!==401&&!D)showOffline(e)}}
 boot();
 
 </script>
