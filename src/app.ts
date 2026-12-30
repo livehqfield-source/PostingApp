@@ -1035,7 +1035,7 @@ async function saveProduct(p: Product): Promise<Product & { id: string }> {
   if (old) {
     // Fill in what the saved one is missing (a photo, a barcode); never overwrite what's there.
     await run("UPDATE stockly_products SET uses=uses+1, image=CASE WHEN image='' THEN ? ELSE image END, barcode=CASE WHEN barcode='' THEN ? ELSE barcode END WHERE id=?", p.image, p.barcode, old.id);
-    return { ...old, image: old.image || p.image, barcode: old.barcode || p.barcode, uses: (old.uses ?? 0) + 1 };
+    return { ...old, image: old.image || p.image, barcode: p.barcode || old.barcode, uses: (old.uses ?? 0) + 1 };
   }
   const id = newId("sp");
   await run("INSERT INTO stockly_products (id, key, name, brand, size, category, barcode, image, source, uses, created_at) VALUES (?,?,?,?,?,?,?,?,?,1,?)", id, key, p.name, p.brand, p.size, p.category, p.barcode, p.image, p.source, now());

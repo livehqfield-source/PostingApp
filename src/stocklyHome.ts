@@ -65,11 +65,18 @@ const fullName = (i: { brand: string; name: string; variant: string; size: strin
 
 /** Low stock goes on the shopping list by itself; restocked, it comes off again (only the ones it put there). */
 async function syncShop(me: Member, item: Item) {
-  const open = await get<{ id: string }>("SELECT id FROM stk_shop WHERE household_id=? AND item_id=? AND done=0", me.household_id, item.id);
-  if (item.qty <= item.min_qty && !open)
-    await run("INSERT INTO stk_shop (id, household_id, item_id, name, qty, auto, added_by, created_at) VALUES (?,?,?,?,?,1,?,?)",
-      newId("ss"), me.household_id, item.id, fullName(item), Math.max(1, item.pack_size), "Stockly", now());
-  if (item.qty > item.min_qty) await run("DELETE FROM stk_shop WHERE household_id=? AND item_id=? AND done=0 AND auto=1", me.household_id, item.id);
+  // Decided by the database from the count as it is now, so two changes at once can't add it twice.
+  await run(`INSERT INTO stk_shop (id, household_id, item_id, name, qty, auto, added_by, created_at)
+    SELECT ?, household_id, id, ?, ?, 1, 'Stockly', ? FROM stk_items WHERE id=? AND household_id=? AND qty <= min_qty
+    AND NOT EXISTS (SELECT 1 FROM stk_shop s WHERE s.household_id=stk_items.household_id AND s.item_id=stk_items.id AND s.done=0)`,
+    newId("ss"), fullName(item), Math.max(1, item.pack_size), now(), item.id, me.household_id);
+  await clearRestocked(me, item.id);
+}
+const clearRestocked = (me: Member, itemId: string) => run(`DELETE FROM stk_shop WHERE household_id=? AND item_id=? AND done=0 AND auto=1
+  AND EXISTS (SELECT 1 FROM stk_items i WHERE i.id=stk_shop.item_id AND i.qty > i.min_qty)`, me.household_id, itemId);
+/** Change a count in one step inside the database, so quick taps and two people at once all count. Returns the new count. */
+async function addQty(me: Member, itemId: string, units: number): Promise<number | undefined> {
+  return (await get<{ qty: number }>("UPDATE stk_items SET qty=MAX(0, ROUND(qty+?, 3)), updated_at=?, updated_by=? WHERE id=? AND household_id=? RETURNING qty", units, now(), me.name, itemId, me.household_id))?.qty;
 }
 
 /* ---------- accounts ---------- */
@@ -191,11 +198,13 @@ async function mine(me: Member, id: string) {
 }
 home.patch("/items/:id", async (c) => {
   const me = c.get("me"), old = await mine(me, c.req.param("id"));
-  const b = ItemIn.partial().parse(await c.req.json());
+  const body = await c.req.json();
+  // Only what was sent: the defaults for a new product must not overwrite the rest (partial() still fills them in).
+  const b = Object.fromEntries(Object.entries(ItemIn.partial().parse(body)).filter(([k, v]) => k in body && v !== undefined)) as Partial<z.infer<typeof ItemIn>>;
+  if (!Object.keys(b).length) return c.json({ item: old });
   if (b.location) await checkLocation(me.household_id, b.location);
-  const next = { ...old, ...b };
-  await run("UPDATE stk_items SET name=?, brand=?, variant=?, size=?, unit=?, category=?, barcode=?, image=?, location=?, qty=?, min_qty=?, pack_size=?, exp=?, notes=?, updated_at=?, updated_by=? WHERE id=?",
-    next.name, next.brand, next.variant, next.size, next.unit, next.category, next.barcode, next.image, next.location, next.qty, next.min_qty, next.pack_size, next.exp, next.notes, now(), me.name, old.id);
+  // The column names come from ItemIn, never from the request.
+  await run(`UPDATE stk_items SET ${Object.keys(b).map((k) => k + "=?").join(", ")}, updated_at=?, updated_by=? WHERE id=?`, ...Object.values(b), now(), me.name, old.id);
   const item = (await get<Item>(`SELECT ${ITEM_COLS} FROM stk_items WHERE id=?`, old.id))!;
   await log(me, b.qty !== undefined && b.qty !== old.qty ? "corrected the count of" : "edited", { id: item.id, name: fullName(item) }, item.qty - old.qty, item.qty);
   await syncShop(me, item);
@@ -205,12 +214,13 @@ home.patch("/items/:id", async (c) => {
 // Stock up or down. "packs" counts whole packs: a 6-pack is 6 units, never counted twice.
 home.post("/items/:id/adjust", async (c) => {
   const me = c.get("me"), it = await mine(me, c.req.param("id"));
-  const b = z.object({ delta: z.number().int().min(-10000).max(10000).refine((d) => d !== 0), packs: z.boolean().default(false), reason: z.enum(["used", "bought", "correction", "binned"]).optional() }).parse(await c.req.json());
+  const b = z.object({ delta: z.number().min(-10000).max(10000).refine((d) => d !== 0), packs: z.boolean().default(false), reason: z.enum(["used", "bought", "correction", "binned"]).optional() }).parse(await c.req.json());
   const units = b.packs ? b.delta * it.pack_size : b.delta;
-  const qty = Math.max(0, it.qty + units);
-  await run("UPDATE stk_items SET qty=?, updated_at=?, updated_by=? WHERE id=?", qty, now(), me.name, it.id);
+  const qty = await addQty(me, it.id, units);
+  if (qty === undefined) throw new StkError(404, "That product isn't in your household any more.");
+  const changed = qty > 0 ? units : -Math.min(it.qty, -units); // using more than there was only counts what was there
   const action = b.reason === "binned" ? "threw away" : b.reason === "bought" || (units > 0 && !b.reason) ? "added stock of" : b.reason === "correction" ? "corrected the count of" : "used";
-  await log(me, action, { id: it.id, name: fullName(it) }, qty - it.qty, qty);
+  await log(me, action, { id: it.id, name: fullName(it) }, changed, qty);
   const item = { ...it, qty };
   await syncShop(me, item);
   await bump(me.household_id);
@@ -228,7 +238,7 @@ home.delete("/items/:id", async (c) => {
 /* ---------- shopping list ---------- */
 home.post("/shop", async (c) => {
   const me = c.get("me");
-  const b = z.object({ name: text(80).pipe(z.string().min(1, "What do you need?")), qty: z.number().min(1).max(999).default(1), item_id: z.string().max(40).default("") }).parse(await c.req.json());
+  const b = z.object({ name: text(200).pipe(z.string().min(1, "What do you need?")), qty: z.number().min(1).max(999).default(1), item_id: z.string().max(40).default("") }).parse(await c.req.json());
   let name = b.name;
   if (b.item_id) name = fullName(await mine(me, b.item_id));
   if ((await get<{ n: number }>("SELECT COUNT(*) AS n FROM stk_shop WHERE household_id=? AND done=0", me.household_id))!.n >= 300) throw new StkError(403, "The shopping list is full. Tick some things off first.");
@@ -246,20 +256,26 @@ home.post("/shop/:id/bought", async (c) => {
   if (s.done) return c.json({ ok: true });
   const b = z.object({ qty: z.number().min(1).max(999).optional() }).parse(await c.req.json().catch(() => ({})));
   const qty = b.qty ?? s.qty;
-  await run("UPDATE stk_shop SET done=1, qty=?, bought_by=?, bought_at=? WHERE id=?", qty, me.name, now(), s.id);
+  // Only the first tick counts, when two people tick it at the same moment.
+  if (!(await run("UPDATE stk_shop SET done=1, qty=?, bought_by=?, bought_at=? WHERE id=? AND done=0", qty, me.name, now(), s.id)).changes) return c.json({ ok: true });
   const it = s.item_id ? await get<Item>(`SELECT ${ITEM_COLS} FROM stk_items WHERE id=? AND household_id=?`, s.item_id, me.household_id) : undefined;
   if (it) {
-    const after = it.qty + qty;
-    await run("UPDATE stk_items SET qty=?, updated_at=?, updated_by=? WHERE id=?", after, now(), me.name, it.id);
-    await log(me, "bought", { id: it.id, name: fullName(it) }, qty, after);
+    const after = await addQty(me, it.id, qty);
+    await log(me, "bought", { id: it.id, name: fullName(it) }, qty, after ?? null);
+    await clearRestocked(me, it.id);
   } else await log(me, "bought", { name: s.name }, qty);
   await bump(me.household_id);
   return c.json({ ok: true });
 });
+// Not bought after all: back on the list, and what ticking it added comes out of stock again.
 home.post("/shop/:id/undo", async (c) => {
   const me = c.get("me");
-  const r = await run("UPDATE stk_shop SET done=0, bought_by='', bought_at='' WHERE id=? AND household_id=? AND done=1", c.req.param("id"), me.household_id);
-  if (r.changes) await bump(me.household_id);
+  const s = await get<{ item_id: string; name: string; qty: number }>("UPDATE stk_shop SET done=0, bought_by='', bought_at='' WHERE id=? AND household_id=? AND done=1 RETURNING item_id, name, qty", c.req.param("id"), me.household_id);
+  if (s) {
+    const after = s.item_id ? await addQty(me, s.item_id, -s.qty) : undefined;
+    await log(me, "undid buying", { id: s.item_id, name: s.name }, after === undefined ? 0 : -s.qty, after ?? null);
+    await bump(me.household_id);
+  }
   return c.json({ ok: true });
 });
 home.delete("/shop/:id", async (c) => {
@@ -280,12 +296,14 @@ home.post("/locations", async (c) => {
   const me = c.get("me");
   const b = z.object({ name: text(30).pipe(z.string().min(2, "Name the location.")) }).parse(await c.req.json());
   if ((await get<{ n: number }>("SELECT COUNT(*) AS n FROM stk_locations WHERE household_id=?", me.household_id))!.n >= 30) throw new StkError(403, "That's enough locations.");
+  const taken = [...LOCATIONS, ...(await all<{ name: string }>("SELECT name FROM stk_locations WHERE household_id=?", me.household_id)).map((l) => l.name)];
+  if (taken.some((l) => l.toLowerCase() === b.name.toLowerCase())) throw new StkError(409, `You already have a location called ${b.name}.`);
   await run("INSERT INTO stk_locations (household_id, name) VALUES (?,?) ON CONFLICT DO NOTHING", me.household_id, b.name);
   await bump(me.household_id);
   return c.json({ ok: true });
 });
 home.delete("/locations/:name", async (c) => {
-  const me = c.get("me"), name = decodeURIComponent(c.req.param("name"));
+  const me = c.get("me"), name = c.req.param("name");
   if ((await get<{ n: number }>("SELECT COUNT(*) AS n FROM stk_items WHERE household_id=? AND location=?", me.household_id, name))!.n)
     throw new StkError(409, "Move the products out of this location first.");
   await run("DELETE FROM stk_locations WHERE household_id=? AND name=?", me.household_id, name);

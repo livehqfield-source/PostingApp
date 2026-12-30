@@ -50,11 +50,15 @@ export function matchScore(query: string, p: { brand: string; name: string; size
 
 /** Map Open Food Facts category tags onto Stockly's categories. */
 export function categoryFromTags(tags: string[] = []): Category {
-  const t = tags.join(" ");
+  // Nearly every plant food carries "plant-based-foods-and-beverages": that doesn't make it a drink.
+  const t = tags.filter((x) => !/foods-and-beverages/.test(x)).join(" ");
   const has = (re: RegExp) => re.test(t);
   if (has(/frozen/)) return "Frozen";
+  if (has(/chocolate|candies|confection/) && !has(/beverage|drink|spread/)) return "Snacks";
+  if (has(/nut-butter|peanut-butter|jams|ketchup|mayonnaise|chocolate-spread/)) return "Sauces & Spreads";
   if (has(/dair|milk|chees|yog|butter|cream/)) return "Dairy";
   if (has(/meat|poultr|chicken|beef|pork|sausage|fish|seafood/)) return "Meat & Fish";
+  if (has(/juice|(^| |:)beverages/)) return "Drinks";
   if (has(/fruit|vegetable|salad/)) return "Fruit & Veg";
   if (has(/bread|bakery|biscuit|cake|pastr/)) return "Bakery";
   if (has(/beverage|drink|juice|water|soda|coffee|tea|beer|wine/)) return "Drinks";

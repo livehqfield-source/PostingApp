@@ -147,10 +147,10 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const API='/api/stockly/home';
 const LOC_EM={'Fridge':'🧊','Freezer':'❄️','Pantry':'🥫','Kitchen':'🍳','Bathroom':'🛁','Laundry':'🧺','Cleaning Cupboard':'🧽'};
 const CAT_EM={'Dairy':'🥛','Meat & Fish':'🍗','Fruit & Veg':'🥦','Bakery':'🍞','Drinks':'🧃','Frozen':'🧊','Pantry':'🥫','Snacks':'🍫','Sauces & Spreads':'🍯','Cleaning':'🧽','Personal Care':'🧴','Baby & Pets':'🍼','Household':'🧻','Other':'📦'};
-const EM={rusk:'🍪',biscuit:'🍪',milk:'🥛',cheese:'🧀',cheddar:'🧀',egg:'🥚',chicken:'🍗',wors:'🌭',beef:'🥩',mince:'🥩',fish:'🐟',bread:'🍞',rusk:'🍪',rice:'🍚',maize:'🌽',bean:'🫘',tomato:'🍅',onion:'🧅',potato:'🥔',apple:'🍎',banana:'🍌',tea:'🫖',coffee:'☕',chips:'🍟',peas:'🫛',soap:'🧼',toilet:'🧻',tooth:'🪥',bleach:'🧴',chutney:'🫙',sauce:'🍅',peanut:'🥜',butter:'🧈',spread:'🧈',juice:'🧃',water:'💧'};
+const EM={steak:'🥩',rusk:'🍪',biscuit:'🍪',milk:'🥛',cheese:'🧀',cheddar:'🧀',egg:'🥚',chicken:'🍗',wors:'🌭',beef:'🥩',mince:'🥩',fish:'🐟',bread:'🍞',rusk:'🍪',rice:'🍚',maize:'🌽',bean:'🫘',tomato:'🍅',onion:'🧅',potato:'🥔',apple:'🍎',banana:'🍌',tea:'🫖',coffee:'☕',chips:'🍟',peas:'🫛',soap:'🧼',toilet:'🧻',tooth:'🪥',bleach:'🧴',chutney:'🫙',sauce:'🍅',peanut:'🥜',butter:'🧈',spread:'🧈',juice:'🧃',water:'💧'};
 const emoji=i=>{const n=((i.name||'')+' '+(i.variant||'')).toLowerCase();for(const k in EM)if(n.includes(k))return EM[k];return CAT_EM[i.category]||'📦'};
 const full=i=>[i.brand,i.name,i.variant,i.size].filter(Boolean).join(' ');
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}; // the phone's own date, not UTC
 const daysTo=d=>d?Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5):null;
 const num=n=>Number.isInteger(n)?String(n):String(+n.toFixed(2));
 const status=i=>i.qty<=0?'out':i.qty<=i.min_qty?'low':'in';
@@ -181,7 +181,7 @@ async function refresh(force){
   try{
     const r=await call('GET','/state'+(D&&!force?'?v='+D.version:''));
     setOnline(true);
-    if(r.same)return false;
+    if(r.same||(D&&r.version<D.version))return false; // an older answer that arrived late
     D=r;render();return true;
   }catch(e){if(e.offline)setOnline(false);else if(e.status!==401)console.warn(e);return false}
 }
@@ -195,7 +195,7 @@ async function act(method,path,body,ok){const r=await call(method,path,body);awa
 /* ---------- log in / create household / join ---------- */
 let authMode='login';
 function showAuth(){
-  D=null;$('#app').hidden=true;$('#auth').hidden=false;
+  D=null;stopCamera();$('#app').hidden=true;$('#auth').hidden=false;
   const inv=new URLSearchParams(location.search).get('join');if(inv&&authMode==='login')authMode='join';
   drawAuth(inv);
 }
@@ -218,9 +218,9 @@ function drawAuth(inv){
     catch(err){$('#autherr').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}finally{busy(btn,false)}};
 }
 async function start(){
-  const ok=await refresh(true);
-  if(!D)return;
-  $('#auth').hidden=true;$('#auth').innerHTML='';$('#app').hidden=false;if(!ok)render();
+  await refresh(true);
+  if(!D){if($('#auth').hidden||!$('#authf'))showOffline();return}
+  $('#auth').hidden=true;$('#auth').innerHTML='';$('#app').hidden=false;render(true);
   offerImport();
 }
 
@@ -231,14 +231,17 @@ function nav(){
   $('#tabs').innerHTML='<div class="wrap">'+views.map(v=>`<button data-v="${v}" class="${v==='scan'?'scan ':''}${view===v?'on':''}" aria-label="${v}">${v==='scan'?`<span class="ring"><svg viewBox="0 0 24 24" style="stroke:#fff">${ICONS[v]}</svg></span>`:`<svg viewBox="0 0 24 24">${ICONS[v]}</svg>`}${v[0].toUpperCase()+v.slice(1)}${v==='shopping'&&openShop?`<span class="badge">${openShop}</span>`:''}</button>`).join('')+'</div>';
   $$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 }
-function go(v,opts){if(v!=='scan')stopCamera();view=v;Object.assign(F,opts||{});location.hash=v;render();scrollTo(0,0)}
-window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(views.includes(v)&&v!==view){view=v;if(v!=='scan')stopCamera();render()}});
-function render(){
+function go(v,opts){stopCamera();view=v;Object.assign(F,opts||{});location.hash=v;render(true);scrollTo(0,0)}
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(views.includes(v)&&v!==view){view=v;stopCamera();render(true)}});
+// force: the person moved to this screen, so draw it from scratch. Otherwise it's only new numbers coming in.
+function render(force){
   if(!D)return;
   $('#hh').innerHTML=`${esc(D.household.name)}<small>Hi ${esc(D.me.name)} · ${D.household.members.length} member${D.household.members.length===1?'':'s'}</small>`;
   nav();
+  // The scan screen holds a running camera, what was heard and what was found: only freshen the found product
+  if(view==='scan'&&!force&&$('#scanbox')){const li=$('#scanres .it'),i=li&&D.items.find(x=>x.id===li.dataset.id);if(i)showFound(i,true);else if(li)$('#scanres').innerHTML='';return}
   // Don't redraw a screen while someone is typing in it
-  const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&view!=='inventory'&&view!=='shopping'){return}
+  const a=document.activeElement;if(!force&&a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&view!=='inventory'&&view!=='shopping'){return}
   ({home:vHome,inventory:vInventory,scan:vScan,shopping:vShopping,activity:vActivity})[view]();
 }
 
@@ -305,10 +308,14 @@ const R=[
  ['Chakalaka',25,['onion','pepper','carrot','bean'],['Fry onion, pepper and grated carrot.','Add curry powder and a tin of baked beans.','Simmer 10 min.']],
  ['Cheesy potato bake',60,['potato','cheese','milk'],['Slice potatoes thinly.','Layer with cheese and pour over milk or cream.','Bake at 180°C for 50 min.']],
 ];
+// Whole words only ("toilet paper" isn't pap), with the names products really have
+const NOT_FOOD=['Cleaning','Personal Care','Baby & Pets','Household','Snacks'];
+const INGR={pap:/\bpap\b|(maize|mealie) meal/,pasta:/pasta|spaghetti|macaroni|penne|noodles/,yoghurt:/yog(h)?urt/,fish:/\bfish\b|hake|snoek/,tomato:/\btomato(es)?\b(?! (sauce|paste|flavour))/,pepper:/^(?!.*(black|white|ground) pepper).*\bpeppers?\b/};
+const isIngr=(k,n)=>(INGR[k]||(INGR[k]=new RegExp('\\b'+k+'(s|es)?\\b'))).test(n);
 function mealsCard(){
-  const have=D.items.filter(i=>i.qty>0).map(i=>({n:full(i).toLowerCase(),first:useFirst(i)}));
+  const have=D.items.filter(i=>i.qty>0&&!NOT_FOOD.includes(i.category)).map(i=>({n:full(i).toLowerCase(),first:useFirst(i)}));
   if(!have.length)return'';
-  const m=R.map(([t,min,need,steps])=>{const got=need.filter(k=>have.some(x=>x.n.includes(k)));const soon=have.filter(x=>x.first&&need.some(k=>x.n.includes(k))).length;return{t,min,need,steps,got,score:got.length/need.length+soon*.5}}).filter(r=>r.got.length/r.need.length>=.5).sort((a,b)=>b.score-a.score).slice(0,3);
+  const m=R.map(([t,min,need,steps])=>{const got=need.filter(k=>have.some(x=>isIngr(k,x.n)));const soon=have.filter(x=>x.first&&need.some(k=>isIngr(k,x.n))).length;return{t,min,need,steps,got,score:got.length/need.length+soon*.5}}).filter(r=>r.got.length/r.need.length>=.5).sort((a,b)=>b.score-a.score).slice(0,3);
   if(!m.length)return'';
   return`<div class="card"><h3>🍳 What can I make?</h3>${m.map(r=>`<details class="meal"><summary><b>${esc(r.t)}</b> <small>· ${r.min} min</small></summary>${r.got.map(x=>`<span class="pill have">✓ ${esc(x)}</span>`).join('')}${r.need.filter(x=>!r.got.includes(x)).map(x=>`<span class="pill need">+ ${esc(x)}</span>`).join('')}<ol style="margin:6px 0 0;padding-left:20px;font-size:14px">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`).join('')}</div>`;
 }
@@ -327,10 +334,10 @@ function wireRows(){
 async function adjust(id,delta,packs){
   const i=D.items.find(x=>x.id===id);if(!i)return;
   if(delta<0&&i.qty<=0){toast(`${full(i)} is already out of stock`);return}
-  const before=i.qty;i.qty=Math.max(0,i.qty+(packs?delta*i.pack_size:delta));render(); // show it straight away
+  const before=i.qty;let step;i.qty=Math.max(0,i.qty+(packs?delta*i.pack_size:delta));step=i.qty-before;render(); // show it straight away
   try{await act('POST',`/items/${id}/adjust`,{delta,packs:!!packs,reason:delta>0?'bought':'used'});
     if(delta<0&&i.qty<=i.min_qty)toast(i.qty<=0?`${full(i)} is finished: added to the shopping list`:`${full(i)} is running low: added to the shopping list`)}
-  catch(e){i.qty=before;render();toast(e.message)}
+  catch(e){i.qty=Math.max(0,i.qty-step);render();toast(e.message)}
 }
 function vInventory(){
   const keepFocus=document.activeElement&&document.activeElement.id==='invq';
@@ -384,7 +391,7 @@ function editItem(item,pre={}){
    ${item?`<div class="full row"><button type="button" class="btn sage" id="addpack" style="flex:1" ${v.pack_size>1?'':'hidden'}>+ 1 pack (${v.pack_size})</button><button type="button" class="btn sage" id="toshop" style="flex:1">🛒 Add to shopping</button></div><button type="button" class="btn red full" id="del">Delete product</button>`:''}
   </form>
   ${hist.length?`<h3 style="margin-top:18px">History</h3>${actList(hist)}`:''}`);
-  const f=bg.querySelector('#itf');let image=v.image;
+  const f=bg.querySelector('#itf'),was={...v};let image=v.image;
   const val=()=>{const o=Object.fromEntries(new FormData(f));return{name:o.name.trim(),brand:o.brand.trim(),variant:o.variant.trim(),size:o.size.trim(),unit:o.unit,category:o.category,location:o.location,qty:+o.qty||0,pack_size:Math.max(1,parseInt(o.pack_size)||1),min_qty:+o.min_qty||0,exp:o.exp,barcode:productCode(o.barcode),notes:o.notes.trim(),image}};
   const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?`<img src="${esc(image)}" alt="">`:emoji(x)};
   f.addEventListener('input',e=>{upd();if(['name','brand'].includes(e.target.name)&&!image){clearTimeout(f.pt);f.pt=setTimeout(()=>findPhotos(bg,val(),img=>{image=img;upd()}),900)}});
@@ -411,16 +418,18 @@ function editItem(item,pre={}){
     catch(err){m.innerHTML=`<div class="msg err">${esc(err.message)}</div>`}};
   f.onsubmit=async e=>{e.preventDefault();const x=val(),btn=f.querySelector('button.pri');busy(btn,true);bg.querySelector('#iterr').innerHTML='';
     try{
+      if(f.barcode.value.trim()&&!x.barcode)throw new Error('That barcode is not complete: type all the numbers under it (6 to 14 digits), or leave it empty.');
       if(isNew){
         try{await act('POST','/items',x)}
         catch(err){if(err.status!==409||!err.data.duplicate)throw err;
           const d=err.data.duplicate;
           bg.querySelector('#iterr').innerHTML=`<div class="msg err"><b>Already in your household:</b> ${esc(full(d))} (${esc(d.location)}, ${num(d.qty)} in stock).<div class="row" style="margin-top:8px"><button type="button" class="btn pri" id="dupadd">Add ${num(x.qty)} to that one</button><button type="button" class="btn ghost" id="dupnew">Keep both</button></div></div>`;
-          bg.querySelector('#dupadd').onclick=async()=>{try{if(x.qty>0)await act('POST',`/items/${d.id}/adjust`,{delta:Math.round(x.qty),reason:'bought'});bg.remove();toast(`Added to ${full(d)}`)}catch(e2){toast(e2.message)}};
+          bg.querySelector('#dupadd').onclick=async()=>{try{if(x.qty>0)await act('POST',`/items/${d.id}/adjust`,{delta:x.qty,reason:'bought'});bg.remove();toast(`Added to ${full(d)}`)}catch(e2){toast(e2.message)}};
           bg.querySelector('#dupnew').onclick=async()=>{try{await act('POST','/items',{...x,force:true});bg.remove();toast('Added')}catch(e2){toast(e2.message)}};
           return}
         bg.remove();toast(`✅ ${full(x)} added`);shareToCatalogue(x);
-      }else{await act('PATCH','/items/'+item.id,x);bg.remove();toast('Saved')}
+      }else{// Send only what was changed here, so a count someone else changed in the meantime isn't put back
+        const ch=Object.fromEntries(Object.entries(x).filter(([k,y])=>y!==was[k]));if(Object.keys(ch).length)await act('PATCH','/items/'+item.id,ch);bg.remove();toast('Saved')}
     }catch(err){bg.querySelector('#iterr').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}finally{busy(btn,false)}};
   if(item){
     bg.querySelector('#addpack').onclick=async()=>{bg.remove();await adjust(item.id,1,true)};
@@ -428,7 +437,8 @@ function editItem(item,pre={}){
     bg.querySelector('#del').onclick=async()=>{if(!confirm(`Delete ${full(item)} from the household?`))return;try{await act('DELETE','/items/'+item.id);bg.remove();toast('Deleted')}catch(e){toast(e.message)}};
   }
 }
-const guessCat=n=>{n=(n||'').toLowerCase();for(const[re,c]of[[/milk|chees|yog|butter|cream|amasi|egg/,'Dairy'],[/chicken|beef|mince|meat|wors|sausage|fish|bacon|polony|tuna/,'Meat & Fish'],[/apple|banana|tomato|potato|onion|carrot|lettuce|fruit|veg|lemon|orange|spinach/,'Fruit & Veg'],[/bread|roll|bun|rusk/,'Bakery'],[/juice|coke|cola|water|beer|wine|cooldrink|tea|coffee/,'Drinks'],[/frozen|ice cream|peas/,'Frozen'],[/chips|chocolate|sweets|biscuit/,'Snacks'],[/sauce|jam|peanut|mayo|chutney|spread|honey/,'Sauces & Spreads'],[/bleach|detergent|washing|clean|dish|handy andy|jik|omo|sunlight/,'Cleaning'],[/soap|shampoo|tooth|deo|lotion/,'Personal Care'],[/nappy|nappies|baby|dog|cat food|pet/,'Baby & Pets'],[/toilet|tissue|foil|bags|light/,'Household'],[/rice|pasta|flour|sugar|maize|mealie|oil|beans|tin|cereal|oats|salt/,'Pantry']])if(re.test(n))return c;return'Other'};
+// First match wins, so the telling words come first: "peanut butter" is a spread, "ice cream" is frozen, "steak" isn't tea.
+const guessCat=n=>{n=(n||'').toLowerCase();for(const[re,c]of[[/nappy|nappies|\bbaby|\bdog|\bcat (food|litter)|\bpet\b/,'Baby & Pets'],[/toilet|tissue|\bfoil|(bin|refuse|freezer) bags|light bulb/,'Household'],[/bleach|detergent|washing|clean|\bdish|handy andy|\bjik\b|\bomo\b|sunlight/,'Cleaning'],[/\bsoap|shampoo|tooth|\bdeo|lotion/,'Personal Care'],[/frozen|ice ?cream|\bpeas\b/,'Frozen'],[/chips|crisps|chocolate|\bsweets|biscuit/,'Snacks'],[/bread|\brolls?\b|\bbuns?\b|rusk/,'Bakery'],[/\brice\b|pasta|flour|sugar|maize|mealie|\boil\b|beans|\btin(ned|s)?\b|cereal|\boats|\bsalt\b/,'Pantry'],[/sauce|\bjam\b|peanut|mayo|chutney|spread|honey/,'Sauces & Spreads'],[/juice|\bcoke|\bcola|\bwater\b|\bbeer|\bwine|cooldrink|\btea\b|coffee/,'Drinks'],[/chicken|beef|mince|meat|steak|wors|sausage|fish|hake|bacon|polony|tuna/,'Meat & Fish'],[/milk|chees|yog|butter|cream|amasi|\beggs?\b/,'Dairy'],[/apple|banana|tomato|potato|onion|carrot|lettuce|fruit|\bveg|lemon|orange|spinach/,'Fruit & Veg']])if(re.test(n))return c;return'Other'};
 const locFor=c=>({Dairy:'Fridge','Meat & Fish':'Freezer','Fruit & Veg':'Fridge',Frozen:'Freezer',Cleaning:'Cleaning Cupboard','Personal Care':'Bathroom',Bakery:'Kitchen',Drinks:'Pantry'})[c]||'Pantry';
 // Photos only from Open Food Facts, found by name: the person picks the right one.
 async function findPhotos(bg,x,pick){
@@ -531,12 +541,12 @@ function fromCatalogue(p,qty){
   if(have){showFound(have);return}
   editItem(null,{name:p.name,brand:p.brand||'',size:p.size||'',category:D.categories.includes(p.category)?p.category:'Other',barcode:p.barcode||'',image:p.image||'',qty:qty||1});
 }
-function showFound(i){
+function showFound(i,quiet){
   $('#scanres').innerHTML=`<div class="card"><h3>Found in your household</h3><ul class="list">${itemRow(i)}</ul><div class="row" style="margin-top:8px"><button class="btn pri" id="f1" style="flex:1">+1</button>${i.pack_size>1?`<button class="btn sage" id="fp" style="flex:1">+1 pack (${i.pack_size})</button>`:''}<button class="btn ghost" id="fu" style="flex:1">Used one</button></div></div>`;
   wireRows();$('#f1').onclick=async()=>{await adjust(i.id,1);showFound(D.items.find(x=>x.id===i.id)||i)};
   if($('#fp'))$('#fp').onclick=async()=>{await adjust(i.id,1,true);showFound(D.items.find(x=>x.id===i.id)||i)};
   $('#fu').onclick=async()=>{await adjust(i.id,-1);showFound(D.items.find(x=>x.id===i.id)||i)};
-  $('#scanres').scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(!quiet)$('#scanres').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 async function lookup(code){
   const mine=D.items.find(i=>i.barcode===code);if(mine){showFound(mine);toast('Already in your household');return}
@@ -598,7 +608,7 @@ async function openCamera(){
 const NUMS={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,dozen:12,'a dozen':12,couple:2,'a couple of':2};
 function parseSpoken(t){return t.toLowerCase().replace(/[.!?]/g,' ').split(/\s*,\s*|\s+(?:and|plus|also|then)\s+/).map(s=>s.trim()).filter(Boolean).map(s=>{
   s=s.replace(/^(i have|i've got|we have|add|there'?s|there are|got|we bought|i bought|bought)\s+/,'');let count=1,m;
-  if((m=s.match(/^(\d+)\s*(x\s+)?/))){count=+m[1];s=s.slice(m[0].length)}else if((m=s.match(/^(a couple of|a dozen|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple)\s+/))){count=NUMS[m[1]];s=s.slice(m[0].length)}
+  if((m=s.match(/^(\d+)(\s*x)?\s+/))){count=Math.max(1,+m[1]);s=s.slice(m[0].length)}else if((m=s.match(/^(a couple of|a dozen|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple)\s+/))){count=NUMS[m[1]];s=s.slice(m[0].length)}
   s=s.replace(/^(packs?|packets?|bottles?|cartons?|tins?|cans?|bags?|box(es)?|tubs?|loaf|loaves|blocks?|bunch(es)?|rolls?)\s+of\s+/,'');return{count,name:s.trim()}}).filter(x=>x.name.length>1)}
 let rec=null;
 function voice(){
@@ -621,7 +631,8 @@ function voice(){
 function vShopping(){
   const open=D.shop.filter(s=>!s.done),done=D.shop.filter(s=>s.done).sort((a,b)=>b.bought_at.localeCompare(a.bought_at));
   const lowNotOn=D.items.filter(i=>status(i)!=='in'&&!open.some(s=>s.item_id===i.id));
-  const keep=document.activeElement&&document.activeElement.id==='shopq'?document.activeElement.value:null;
+  // What's being typed stays when the list changes
+  const typed=['shopq','shopn'].map(id=>{const e=$('#'+id);return e&&{id,v:e.value,on:document.activeElement===e}}).filter(Boolean);
   const byId=id=>D.items.find(i=>i.id===id);
   $('#view').innerHTML=`<h2>Shopping list</h2>
   <form id="shopf" class="row" style="margin-bottom:12px"><input id="shopq" placeholder="Add something to buy…" maxlength="80" autocomplete="off" list="shopnames"><input id="shopn" type="number" min="1" max="999" value="1" style="width:70px;flex:none" aria-label="How many"><button class="btn pri" style="flex:none">Add</button></form>
@@ -630,12 +641,13 @@ function vShopping(){
   <div class="card" style="padding:4px 12px"><ul class="list">${open.length?open.map(s=>{const i=byId(s.item_id);return`<li class="it">${i?thumb(i):'<span class="th">🛒</span>'}<div class="nm"><b>${esc(s.name)}</b><small>${num(s.qty)} × · ${s.auto?'added by Stockly (low stock)':'added by '+esc(s.added_by)}${i?` · ${num(i.qty)} at home`:''}</small></div><button class="btn pri" data-buy="${s.id}" style="padding:9px 13px;font-size:17px" aria-label="Bought" title="Bought">✓</button><button class="btn ghost" data-rm="${s.id}" style="padding:9px 11px" aria-label="Remove">✕</button></li>`}).join(''):'<li class="empty">Nothing to buy 🎉<br><small>Low-stock products are added here by themselves.</small></li>'}</ul></div>
   ${done.length?`<div class="row" style="justify-content:space-between;margin:16px 0 6px"><h3 style="margin:0">Bought</h3><button class="btn ghost" id="clear" style="padding:6px 12px">Clear</button></div><div class="card" style="padding:4px 12px"><ul class="list">${done.slice(0,40).map(s=>`<li class="it" style="opacity:.7"><span class="th">✅</span><div class="nm"><b style="text-decoration:line-through">${esc(s.name)}</b><small>${num(s.qty)} × · bought by ${esc(s.bought_by)} · ${when(s.bought_at)}</small></div><button class="btn ghost" data-undo="${s.id}" style="padding:7px 10px">Undo</button></li>`).join('')}</ul></div>`:''}
   <p style="text-align:center;color:var(--mute);font-size:13px">Tap ✓ when it's bought: it goes back into your stock. Everyone in the household sees the same list.</p>`;
-  if(keep!==null){$('#shopq').value=keep;$('#shopq').focus()}
+  for(const t of typed){const e=$('#'+t.id);e.value=t.v;if(t.on)e.focus()}
   $('#shopf').onsubmit=async e=>{e.preventDefault();const name=$('#shopq').value.trim();if(!name)return;const i=D.items.find(x=>full(x).toLowerCase()===name.toLowerCase());
-    try{$('#shopq').blur();await act('POST','/shop',{name,qty:+$('#shopn').value||1,item_id:i?i.id:''});toast('Added to the list')}catch(err){toast(err.message)}};
-  $$('[data-buy]').forEach(b=>b.onclick=async()=>{const s=D.shop.find(x=>x.id===b.dataset.buy);busy(b,true);try{await act('POST',`/shop/${s.id}/bought`,{});toast(s.item_id?`✅ ${s.name}: back in stock`:`✅ Bought ${s.name}`,()=>act('POST',`/shop/${s.id}/undo`,{}))}catch(err){toast(err.message);busy(b,false)}});
+    const qty=+$('#shopn').value||1;$('#shopq').blur();$('#shopq').value='';$('#shopn').value=1;
+    try{await act('POST','/shop',{name,qty,item_id:i?i.id:''});toast('Added to the list')}catch(err){if($('#shopq')){$('#shopq').value=name;$('#shopn').value=qty}toast(err.message)}};
+  $$('[data-buy]').forEach(b=>b.onclick=async()=>{const s=D.shop.find(x=>x.id===b.dataset.buy);busy(b,true);try{await act('POST',`/shop/${s.id}/bought`,{});toast(s.item_id?`✅ ${s.name}: back in stock`:`✅ Bought ${s.name}`,()=>act('POST',`/shop/${s.id}/undo`,{},'Moved back to the list').catch(err=>toast(err.message)))}catch(err){toast(err.message);busy(b,false)}});
   $$('[data-rm]').forEach(b=>b.onclick=async()=>{try{await act('DELETE','/shop/'+b.dataset.rm)}catch(err){toast(err.message)}});
-  $$('[data-undo]').forEach(b=>b.onclick=async()=>{try{await act('POST',`/shop/${b.dataset.undo}/undo`,{},'Moved back to the list. Stock not changed: correct it on the product if needed.')}catch(err){toast(err.message)}});
+  $$('[data-undo]').forEach(b=>b.onclick=async()=>{try{await act('POST',`/shop/${b.dataset.undo}/undo`,{},'Moved back to the list, and out of your stock')}catch(err){toast(err.message)}});
   if($('#clear'))$('#clear').onclick=async()=>{try{await act('POST','/shop/clear',{})}catch(err){toast(err.message)}};
   if($('#addlow'))$('#addlow').onclick=async e=>{busy(e.target,true);try{for(const i of lowNotOn)await call('POST','/shop',{name:full(i),item_id:i.id,qty:Math.max(1,i.pack_size)});await refresh();toast(`Added ${lowNotOn.length}`)}catch(err){toast(err.message)}};
 }
@@ -695,7 +707,12 @@ function offerImport(){
 /* ---------- start ---------- */
 $('#menu').onclick=()=>D&&menu();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/apps/stockly/sw.js',{scope:'/apps/stockly/'}).catch(()=>{});
-(async()=>{try{await call('GET','/state');await start()}catch(e){if(e.status===401||!D)showAuth()}})();
+// No signal (or the server is busy) isn't the same as logged out: say so and keep trying
+function showOffline(){$('#app').hidden=true;$('#auth').hidden=false;
+  $('#auth').innerHTML='<div class="brand"><div class="logo">📦</div><h1>Stockly</h1></div><div class="card"><h3>Can\'t reach Stockly</h3><p style="margin:0 0 12px">This doesn\'t log you out. Check your connection: it opens by itself when it\'s back.</p><button class="btn pri block" id="retry">Try again</button></div>';
+  $('#retry').onclick=boot;clearTimeout(boot.t);boot.t=setTimeout(boot,5000)}
+async function boot(){clearTimeout(boot.t);if(D)return;try{await call('GET','/state');await start()}catch(e){if(e.status!==401&&!D)showOffline()}}
+boot();
 
 </script>
 </body>
