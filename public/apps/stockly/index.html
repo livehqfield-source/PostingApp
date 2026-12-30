@@ -151,6 +151,55 @@ details.more>.form{padding-bottom:12px}
 @keyframes r{to{transform:rotate(360deg)}}
 .code{font:700 26px/1 ui-monospace,Menlo,monospace;letter-spacing:4px;color:var(--forest);background:#fff;border:1px dashed var(--sage);border-radius:12px;padding:12px;text-align:center}
 footer.small{color:var(--mute);font-size:12px;text-align:center;margin:18px 0 6px;line-height:1.6}
+.cols{display:flex;flex-direction:column}.cols>div{display:contents}
+/* ---------- computers: side menu, wider columns, more room ---------- */
+@media(min-width:900px){
+ .wrap{max-width:none}
+ header.top .wrap{padding:4px 32px}
+ header.top .mark{width:44px;height:44px;border-radius:12px;margin-right:4px}
+ header.top h1{font-size:21px}header.top h1 small{font-size:13.5px}
+ .sync{font-size:14px;margin-right:8px}
+ nav.tabs{top:0;right:auto;width:232px;border-top:0;border-right:1px solid var(--line);z-index:4;padding:104px 16px 24px}
+ nav.tabs .wrap{display:flex;flex-direction:column;gap:6px;padding:0}
+ nav.tabs button{flex-direction:row;gap:14px;font-size:16px;padding:13px 16px;border-radius:14px;color:var(--ink)}
+ nav.tabs button:hover{background:var(--beige2)}
+ nav.tabs button.on{background:var(--sage2)}
+ nav.tabs button.scan span.ring,nav.tabs button.scan.on span.ring{background:none;color:inherit;width:24px;height:24px;border-radius:0}
+ nav.tabs button.scan span.ring svg{stroke:currentColor!important}
+ nav.tabs button .badge{position:static;margin-left:auto;font-size:12.5px;line-height:22px;padding:0 8px}
+ main.wrap{margin:0 0 0 232px;padding:36px max(40px,calc((100vw - 1412px)/2)) 64px}
+ #view>h2{font-size:32px;margin-bottom:24px}
+ h3{font-size:19px;margin-bottom:16px}.headrow{margin-bottom:16px}
+ .card{padding:24px 26px;margin-bottom:24px;border-radius:22px}
+ .grid4{margin-bottom:24px!important;border-radius:22px}
+ .stat{padding:24px 12px}.stat b{font-size:36px}.stat span{font-size:15px}.stat:hover{background:var(--beige2)}
+ .it{padding:18px 4px;gap:18px}
+ .th{width:56px;height:56px;border-radius:14px;font-size:29px}
+ .nm b{font-size:16.5px}.nm small{font-size:14.5px;margin-top:4px}.tag{font-size:13px;margin-top:8px;padding:3px 11px}
+ .qty{padding:4px}.qty button{width:44px;height:44px}.qty button:hover{background:var(--sage2)}.qty b{min-width:52px;font-size:19px}.qty b small{font-size:12.5px;margin-top:2px}
+ .locs{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.loc{padding:16px 18px;gap:14px}.loc b{font-size:15.5px}.loc small{font-size:13.5px}.loc:hover{background:var(--sage2)}
+ .meal{padding:16px 18px;margin-top:12px}.act{padding:15px 2px;gap:14px;font-size:15px}.act small{font-size:13.5px;margin-top:3px}.act .av{width:36px;height:36px}
+ #view[data-v=inventory]>.row{gap:14px;margin-bottom:18px!important}
+ #view[data-v=inventory]>.row select{max-width:260px}
+ .chips{gap:10px;margin-bottom:14px}.chip{padding:10px 18px;font-size:15px}
+ #view[data-v=inventory] .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}
+ #view[data-v=inventory]>.card{padding:0!important;background:none;border:0;border-radius:0}
+ #view[data-v=inventory] .it{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+ #view[data-v=inventory] .empty{grid-column:1/-1}
+ #view[data-v=scan]{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 24px;align-items:start}
+ #view[data-v=scan]>h2,#view[data-v=scan]>#scanres{grid-column:1/-1}
+ .scanhero{min-height:240px}.scanhero.live{min-height:52px}
+ #view[data-v=shopping]>*,#view[data-v=activity]>*{max-width:960px}
+ #view[data-v=shopping]>.card,#view[data-v=activity]>.card{padding:8px 24px!important}
+ #view[data-v=shopping]>form{gap:14px;margin-bottom:24px!important}#shopn{width:96px!important}
+ .day{font-size:16px;margin-top:28px;margin-bottom:12px}
+ input,select,textarea{min-height:50px;padding:12px 16px}
+ .sheet-bg{padding:32px}.sheet{max-width:760px;max-height:100%;padding:30px 34px}.sheet h2{font-size:25px;margin-bottom:22px}
+ .form{gap:18px 20px}label.f>span{font-size:14px;margin-bottom:6px}.savebar{bottom:-30px;padding:14px 0 18px}
+ .toast{bottom:32px;left:calc(50% + 116px);font-size:15.5px;padding:14px 20px}
+ footer.small{font-size:13.5px;margin-top:28px}
+}
+@media(min-width:1180px){.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}.cols>div{display:block}}
 </style>
 </head>
 <body>
@@ -258,7 +307,7 @@ window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(view
 function render(force){
   if(!D)return;
   $('#hh').innerHTML=`${esc(D.household.name)}<small>Hi ${esc(D.me.name)} · ${D.household.members.length} member${D.household.members.length===1?'':'s'}</small>`;
-  nav();
+  nav();$('#view').dataset.v=view;
   // The scan screen holds a running camera, what was heard and what was found: only freshen the found product
   if(view==='scan'&&!force&&$('#scanbox')){const li=$('#scanres .it'),i=li&&D.items.find(x=>x.id===li.dataset.id);if(i)showFound(i,true);else if(li)$('#scanres').innerHTML='';return}
   // Don't redraw a screen while someone is typing in it
@@ -280,13 +329,28 @@ function vHome(){
    <button class="stat low" data-f="low"><b>${low}</b><span>Low</span></button>
    <button class="stat out" data-f="out"><b>${out}</b><span>Out</span></button>
   </div>
+  <div class="cols"><div>
+  <div style="order:1">
   ${first.length?`<div class="card" style="border-color:#e6b8a8"><h3 style="color:var(--red)">Use first</h3><ul class="list">${first.slice(0,6).map(itemRow).join('')}</ul></div>`:''}
+  </div>
+  <div style="order:3">
+  <div class="card"><h3>Storage locations</h3><div class="locs">${locs.map(x=>`<button class="loc" data-loc="${esc(x.l)}"><i>${LOC_EM[x.l]||'📍'}</i><span><b>${esc(x.l)}</b><small>${x.n} product${x.n===1?'':'s'}</small></span></button>`).join('')}</div></div>
+  </div>
+  <div style="order:4">
+  ${mealsCard()}
+  </div>
+  </div><div>
+  <div style="order:2">
   <div class="card"><div class="headrow"><h3>Shopping list</h3><button class="link" id="to-shop">${shop.length?`See all ${shop.length}`:'Open'}</button></div>
    ${shop.length?`<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.6">${shop.slice(0,4).map(s=>`<li>${esc(s.name)}</li>`).join('')}</ul>`:'<div style="color:var(--mute);font-size:14px">Nothing to buy. Low-stock products are added by themselves.</div>'}</div>
-  <div class="card"><h3>Storage locations</h3><div class="locs">${locs.map(x=>`<button class="loc" data-loc="${esc(x.l)}"><i>${LOC_EM[x.l]||'📍'}</i><span><b>${esc(x.l)}</b><small>${x.n} product${x.n===1?'':'s'}</small></span></button>`).join('')}</div></div>
-  ${mealsCard()}
+  </div>
+  <div style="order:5">
   <div class="card"><div class="headrow" style="margin-bottom:4px"><h3>Recent activity</h3><button class="link" id="to-act">See all</button></div>${actList(D.activity.slice(0,3))}</div>
+  </div>
+  <div style="order:6">
   <div class="card tint"><h3>Invite your household</h3><p style="margin:0 0 10px;font-size:14px">Members: <b>${D.household.members.map(esc).join(', ')}</b>. Others join with this code (<b>Join with code</b> on the login screen):</p><div class="code">${esc(D.household.invite)}</div><button class="btn pri block" id="share" style="margin-top:10px">Share invite link</button></div>
+  </div>
+  </div></div>
   <footer class="small">Product details and photos from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> and its sister databases (ODbL / CC BY-SA) · Barcodes by ZXing (Apache 2.0)<br>An <a href="/">HQ Live</a> app</footer>`;
   $$('#view .stat').forEach(b=>b.onclick=()=>go('inventory',{status:b.dataset.f,loc:'',cat:'',q:''}));
   $$('#view .loc').forEach(b=>b.onclick=()=>go('inventory',{loc:b.dataset.loc,status:'all',cat:'',q:''}));
