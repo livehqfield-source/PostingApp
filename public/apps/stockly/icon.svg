@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Stockly</title>
+<rect width="512" height="512" fill="#1f4d3a"/>
+<circle cx="296" cy="203" r="35" fill="#e2674a"/><path d="M296 177c0-5 1-8 3-11M296 176c-9-6-18-5-24 1M296 176c9-5 18-3 23 4" fill="none" stroke="#a9c9a0" stroke-width="8" stroke-linecap="round"/>
+<rect x="184" y="298" width="62" height="60" rx="13" fill="#f0b849"/><rect x="190" y="282" width="50" height="14" rx="5" fill="#a9c9a0"/>
+<path d="M366 134H208a61 61 0 0 0 0 122h96a61 61 0 0 1 0 122H146" fill="none" stroke="#fbf8f3" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

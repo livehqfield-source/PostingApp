@@ -7,7 +7,8 @@
 <meta name="description" content="A shared household inventory for South African homes: stock, expiry dates, shopping list and who used what.">
 <meta name="theme-color" content="#1f4d3a">
 <link rel="manifest" href="/apps/stockly/manifest.webmanifest">
-<link rel="icon" href="/apps/stockly/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="/apps/stockly/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/apps/stockly/icon-192.png">
 <link rel="apple-touch-icon" href="/apps/stockly/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stockly">
@@ -20,12 +21,13 @@ a{color:var(--forest)}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
 header.top{position:sticky;top:0;z-index:5;background:var(--forest);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 10px}
 header.top .wrap{display:flex;align-items:center;gap:10px}
+header.top .mark{width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.18);flex:none}
 header.top h1{font-size:19px;margin:0;letter-spacing:.2px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header.top h1 small{display:block;font-weight:400;font-size:12px;opacity:.75;letter-spacing:0}
 .sync{font-size:12px;opacity:.8;display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#9be29b}.dot.off{background:#f0b35c}
 .iconbtn{background:rgba(255,255,255,.12);border:0;color:#fff;width:38px;height:38px;border-radius:12px;font-size:18px;cursor:pointer}
-main{padding:16px 0 calc(96px + env(safe-area-inset-bottom))}
+main.wrap{padding-top:18px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px}
 nav.tabs button{background:none;border:0;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mute);cursor:pointer;position:relative}
@@ -34,13 +36,14 @@ nav.tabs button.on{color:var(--forest);font-weight:700}
 nav.tabs button .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10px;border-radius:99px;padding:0 5px;line-height:16px;font-weight:700}
 nav.tabs button.scan span.ring{background:var(--forest);color:#fff;border-radius:16px;width:46px;height:34px;display:flex;align-items:center;justify-content:center}
 nav.tabs button.scan.on span.ring{background:var(--forest2)}
-h2{font-size:20px;margin:4px 0 12px;letter-spacing:-.2px}
-h3{font-size:15px;margin:0 0 10px;color:var(--forest);text-transform:uppercase;letter-spacing:.6px}
+h2{font-size:25px;line-height:1.15;margin:2px 0 14px;letter-spacing:-.5px}
+.sheet h2{font-size:21px}
+h3{font-size:17px;margin:0 0 10px;color:var(--ink);letter-spacing:-.1px}
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
 .card.tint{background:var(--beige2)}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media(max-width:420px){.grid4{grid-template-columns:repeat(2,1fr)}}
-.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;text-align:left}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.stat{background:none;border:0;border-left:1px solid var(--line);padding:13px 4px 12px;cursor:pointer;text-align:center}
+.stat:first-child{border-left:0}
 .stat b{display:block;font-size:26px;line-height:1.1;color:var(--forest)}
 .stat span{font-size:13px;color:var(--mute)}
 .stat.low b{color:var(--amber)}.stat.out b{color:var(--red)}
@@ -75,21 +78,39 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin:0 0 4px 2px
 .th{width:46px;height:46px;flex:none;border-radius:12px;background:var(--beige2);display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden}
 .th img{width:100%;height:100%;object-fit:contain;background:#fff}
 .nm{flex:1;min-width:0;cursor:pointer}
-.nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nm small{display:block;color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin:3px 4px 0 0;text-transform:uppercase;letter-spacing:.3px}
+.nm b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:15.5px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
+.nm small{display:block;color:var(--mute);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:12px;font-weight:650;border-radius:99px;padding:2px 9px;margin:5px 4px 0 0}
 .t-in{background:var(--okbg);color:var(--ok)}.t-low{background:var(--amberbg);color:var(--amber)}.t-out{background:var(--redbg);color:var(--red)}
 .t-first{background:#c8462c;color:#fff}.t-exp{background:var(--red);color:#fff}
-.qty{display:flex;align-items:center;gap:6px;flex:none}
-.qty button{width:36px;height:36px;border-radius:11px;border:0;background:var(--beige);font-size:18px;font-weight:700;cursor:pointer;color:var(--forest)}
-.qty b{min-width:30px;text-align:center;font-size:16px}
-.qty b small{display:block;font-size:10px;color:var(--mute);font-weight:400}
+.qty{display:flex;align-items:center;flex:none;background:var(--beige2);border-radius:14px;padding:3px}
+.qty button{width:36px;height:40px;border-radius:11px;border:0;background:none;font-size:18px;font-weight:700;cursor:pointer;color:var(--forest)}
+.qty button:active{background:var(--sage2)}
+.qty b{min-width:34px;text-align:center;font-size:17px;line-height:1.1}
+.qty b small{display:block;font-size:11px;color:var(--mute);font-weight:400}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
+.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-5px;margin-right:7px;flex:none}
+.link{background:none;border:0;color:var(--forest);font-weight:650;cursor:pointer;padding:10px 0 10px 12px;margin:-10px 0;flex:none}
+.headrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.headrow h3{margin:0}
+.scanhero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:170px;border:0;border-radius:18px;background:var(--forest);color:#fff;font-size:18px;font-weight:650;cursor:pointer}
+.scanhero .ic{width:58px;height:58px;stroke-width:1.4;margin:0}
+.scanhero.live{min-height:48px;background:var(--beige);color:var(--ink);font-size:16px;margin-top:10px}.scanhero.live .ic{display:none}
+.tick{width:44px;height:44px;flex:none;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-left:-6px}
+.tick i{width:28px;height:28px;border:2px solid var(--sage);border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;color:transparent;font-size:15px;font-weight:700}
+.tick:hover i,.tick:active i{background:var(--sage2);color:var(--forest)}
+.tick .spin{margin:0}.tick .spin+i{display:none}
+.quiet{width:40px;height:44px;flex:none;border:0;background:none;color:var(--mute);cursor:pointer;font-size:15px}
+details.more{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 12px}
+details.more>summary{padding:13px 0;font-weight:650;cursor:pointer;color:var(--forest)}
+details.more>.form{padding-bottom:12px}
+.savebar{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));grid-column:1/-1;background:var(--white);padding:10px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:-8px;z-index:1}
+@media(max-width:359px){.it{gap:9px}.th{width:36px;height:36px;font-size:20px}.qty button{width:32px}.qty b{min-width:30px}}
 .empty{text-align:center;color:var(--mute);padding:26px 10px}
 .act{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .act:last-child{border:0}
 .act .av{width:30px;height:30px;border-radius:50%;background:var(--sage);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
 .act small{display:block;color:var(--mute);font-size:12px}
-.day{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:14px 0 4px}
+.day{font-size:14px;font-weight:650;color:var(--mute);margin:16px 2px 6px}
 .sheet-bg{position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--white);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:22px}}
@@ -107,7 +128,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin:0 0 4px 2px
 .auth{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px 16px;background:linear-gradient(180deg,var(--forest),#163a2b 60%)}
 .auth .card{max-width:420px;margin:0 auto;width:100%;padding:20px}
 .brand{color:#fff;text-align:center;margin-bottom:18px}
-.brand .logo{width:64px;height:64px;border-radius:18px;background:var(--beige);display:inline-flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:8px}
+.brand .logo{width:92px;height:92px;border-radius:24px;box-shadow:0 0 0 1px rgba(255,255,255,.16);margin-bottom:10px}
 .brand h1{margin:0;font-size:30px;letter-spacing:-.5px}
 .brand p{margin:4px 0 0;color:var(--beige);opacity:.9}
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--beige2);border-radius:14px;padding:4px;margin-bottom:14px}
@@ -135,7 +156,7 @@ footer.small{color:var(--mute);font-size:12px;text-align:center;margin:18px 0 6p
 <body>
 <div id="auth" class="auth" hidden></div>
 <div id="app" hidden>
- <header class="top"><div class="wrap"><h1 id="hh">Stockly</h1><span class="sync"><span class="dot" id="syncdot"></span><span id="synctext">Live</span></span><button class="iconbtn" id="menu" aria-label="Household settings">⚙︎</button></div></header>
+ <header class="top"><div class="wrap"><img class="mark" src="/apps/stockly/icon.svg" alt=""><h1 id="hh">Stockly</h1><span class="sync"><span class="dot" id="syncdot"></span><span id="synctext">Live</span></span><button class="iconbtn" id="menu" aria-label="Household settings">⚙︎</button></div></header>
  <main class="wrap" id="view"></main>
  <nav class="tabs" id="tabs"></nav>
 </div>
@@ -157,8 +178,8 @@ const status=i=>i.qty<=0?'out':i.qty<=i.min_qty?'low':'in';
 const useFirst=i=>{const d=daysTo(i.exp);return i.qty>0&&d!==null&&d<=3};
 const thumb=i=>`<span class="th">${i.image?`<img src="${esc(i.image)}" alt="" loading="lazy">`:emoji(i)}</span>`;
 function tags(i){
-  const s=status(i),d=daysTo(i.exp);let h=s==='out'?'<span class="tag t-out">Out of stock</span>':s==='low'?'<span class="tag t-low">Low stock</span>':'<span class="tag t-in">In stock</span>';
-  if(i.qty>0&&d!==null){if(d<0)h+=`<span class="tag t-exp">Expired ${-d}d ago</span>`;else if(d<=3)h+=`<span class="tag t-first">Use first · ${d===0?'today':d+'d'}</span>`}
+  const s=status(i),d=daysTo(i.exp);let h=s==='out'?'<span class="tag t-out">Out of stock</span>':s==='low'?'<span class="tag t-low">Low</span>':''; // in stock is the normal case: no tag
+  if(i.qty>0&&d!==null){if(d<0)h+=`<span class="tag t-exp">Expired ${d===-1?'yesterday':-d+' days ago'}</span>`;else if(d<=3)h+=`<span class="tag t-first">${d===0?'Use today':d===1?'Use by tomorrow':`Use within ${d} days`}</span>`}
   return h;
 }
 const packNote=i=>i.pack_size>1?`${num(Math.floor(i.qty/i.pack_size))} pack${Math.floor(i.qty/i.pack_size)===1?'':'s'}${i.qty%i.pack_size?` + ${num(i.qty%i.pack_size)}`:''}`:'';
@@ -200,7 +221,7 @@ function showAuth(){
   drawAuth(inv);
 }
 function drawAuth(inv){
-  $('#auth').innerHTML=`<div class="brand"><div class="logo">📦</div><h1>Stockly</h1><p>Everything at home. Nothing forgotten.</p></div>
+  $('#auth').innerHTML=`<div class="brand"><img class="logo" src="/apps/stockly/icon.svg" alt=""><h1>Stockly</h1><p>Everything at home. Nothing forgotten.</p></div>
   <div class="card"><div class="seg">${[['login','Log in'],['create','New household'],['join','Join with code']].map(([m,t])=>`<button data-m="${m}" class="${authMode===m?'on':''}">${t}</button>`).join('')}</div>
   <form id="authf" class="stack">
    ${authMode!=='login'?'<label class="f"><span>Your name</span><input name="name" autocomplete="given-name" maxlength="40" required placeholder="e.g. Sandy"></label>':''}
@@ -256,16 +277,16 @@ function vHome(){
   <div class="grid4" style="margin-bottom:14px">
    <button class="stat" data-f="all"><b>${it.length}</b><span>Products</span></button>
    <button class="stat" data-f="in"><b>${inS}</b><span>In stock</span></button>
-   <button class="stat low" data-f="low"><b>${low}</b><span>Low stock</span></button>
-   <button class="stat out" data-f="out"><b>${out}</b><span>Out of stock</span></button>
+   <button class="stat low" data-f="low"><b>${low}</b><span>Low</span></button>
+   <button class="stat out" data-f="out"><b>${out}</b><span>Out</span></button>
   </div>
-  ${first.length?`<div class="card" style="border-color:#e6b8a8"><h3 style="color:var(--red)">⚠️ Use first</h3><ul class="list">${first.slice(0,6).map(itemRow).join('')}</ul></div>`:''}
-  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">🛒 Shopping list</h3><button class="btn ghost" id="to-shop" style="padding:7px 12px">${shop.length} item${shop.length===1?'':'s'} →</button></div>
-   ${shop.length?`<div style="color:var(--mute);font-size:14px">${shop.slice(0,6).map(s=>esc(s.name)).join(' · ')}${shop.length>6?' …':''}</div>`:'<div style="color:var(--mute);font-size:14px">Nothing to buy. Low-stock products are added by themselves.</div>'}</div>
+  ${first.length?`<div class="card" style="border-color:#e6b8a8"><h3 style="color:var(--red)">Use first</h3><ul class="list">${first.slice(0,6).map(itemRow).join('')}</ul></div>`:''}
+  <div class="card"><div class="headrow"><h3>Shopping list</h3><button class="link" id="to-shop">${shop.length?`See all ${shop.length}`:'Open'}</button></div>
+   ${shop.length?`<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.6">${shop.slice(0,4).map(s=>`<li>${esc(s.name)}</li>`).join('')}</ul>`:'<div style="color:var(--mute);font-size:14px">Nothing to buy. Low-stock products are added by themselves.</div>'}</div>
   <div class="card"><h3>Storage locations</h3><div class="locs">${locs.map(x=>`<button class="loc" data-loc="${esc(x.l)}"><i>${LOC_EM[x.l]||'📍'}</i><span><b>${esc(x.l)}</b><small>${x.n} product${x.n===1?'':'s'}</small></span></button>`).join('')}</div></div>
   ${mealsCard()}
-  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h3 style="margin:0">Recent activity</h3><button class="btn ghost" id="to-act" style="padding:7px 12px">All →</button></div>${actList(D.activity.slice(0,5))}</div>
-  <div class="card tint"><h3>👪 Invite your household</h3><p style="margin:0 0 10px;font-size:14px">Members: <b>${D.household.members.map(esc).join(', ')}</b>. Others join with this code (<b>Join with code</b> on the login screen):</p><div class="code">${esc(D.household.invite)}</div><button class="btn pri block" id="share" style="margin-top:10px">Share invite link</button></div>
+  <div class="card"><div class="headrow" style="margin-bottom:4px"><h3>Recent activity</h3><button class="link" id="to-act">See all</button></div>${actList(D.activity.slice(0,3))}</div>
+  <div class="card tint"><h3>Invite your household</h3><p style="margin:0 0 10px;font-size:14px">Members: <b>${D.household.members.map(esc).join(', ')}</b>. Others join with this code (<b>Join with code</b> on the login screen):</p><div class="code">${esc(D.household.invite)}</div><button class="btn pri block" id="share" style="margin-top:10px">Share invite link</button></div>
   <footer class="small">Product details and photos from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> and its sister databases (ODbL / CC BY-SA) · Barcodes by ZXing (Apache 2.0)<br>An <a href="/">HQ Live</a> app</footer>`;
   $$('#view .stat').forEach(b=>b.onclick=()=>go('inventory',{status:b.dataset.f,loc:'',cat:'',q:''}));
   $$('#view .loc').forEach(b=>b.onclick=()=>go('inventory',{loc:b.dataset.loc,status:'all',cat:'',q:''}));
@@ -317,7 +338,7 @@ function mealsCard(){
   if(!have.length)return'';
   const m=R.map(([t,min,need,steps])=>{const got=need.filter(k=>have.some(x=>isIngr(k,x.n)));const soon=have.filter(x=>x.first&&need.some(k=>isIngr(k,x.n))).length;return{t,min,need,steps,got,score:got.length/need.length+soon*.5}}).filter(r=>r.got.length/r.need.length>=.5).sort((a,b)=>b.score-a.score).slice(0,3);
   if(!m.length)return'';
-  return`<div class="card"><h3>🍳 What can I make?</h3>${m.map(r=>`<details class="meal"><summary><b>${esc(r.t)}</b> <small>· ${r.min} min</small></summary>${r.got.map(x=>`<span class="pill have">✓ ${esc(x)}</span>`).join('')}${r.need.filter(x=>!r.got.includes(x)).map(x=>`<span class="pill need">+ ${esc(x)}</span>`).join('')}<ol style="margin:6px 0 0;padding-left:20px;font-size:14px">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`).join('')}</div>`;
+  return`<div class="card"><h3>What can I make?</h3>${m.map(r=>`<details class="meal"><summary><b>${esc(r.t)}</b> <small>· ${r.min} min</small></summary>${r.got.map(x=>`<span class="pill have">✓ ${esc(x)}</span>`).join('')}${r.need.filter(x=>!r.got.includes(x)).map(x=>`<span class="pill need">+ ${esc(x)}</span>`).join('')}<ol style="margin:6px 0 0;padding-left:20px;font-size:14px">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`).join('')}</div>`;
 }
 
 /* ---------- Inventory ---------- */
@@ -325,7 +346,7 @@ const F={q:'',status:'all',loc:'',cat:''};
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function fuzzy(q,i){const words=q.toLowerCase().split(/\s+/).filter(Boolean),hay=(full(i)+' '+i.category+' '+i.location+' '+i.barcode).toLowerCase(),toks=hay.split(/[^a-z0-9]+/).filter(Boolean);
   return words.every(w=>hay.includes(w)||toks.some(t=>(w.length>=4&&lev(w,t.slice(0,w.length+1))<=(w.length>6?2:1))))}
-function itemRow(i){return`<li class="it" data-id="${i.id}">${thumb(i)}<div class="nm" data-edit="${i.id}"><b>${esc(full(i))}</b><small>${LOC_EM[i.location]||'📍'} ${esc(i.location)} · ${esc(i.category)}${i.updated_by?` · ${esc(i.updated_by)}`:''}</small>${tags(i)}</div><div class="qty"><button data-adj="-1" aria-label="Use one">−</button><b>${num(i.qty)}${i.pack_size>1?`<small>${packNote(i)}</small>`:`<small>${esc(i.unit)}</small>`}</b><button data-adj="1" aria-label="Add one">+</button></div></li>`}
+function itemRow(i){return`<li class="it" data-id="${i.id}">${thumb(i)}<div class="nm" data-edit="${i.id}"><b>${esc(full(i))}</b><small>${LOC_EM[i.location]||'📍'} ${esc(i.location)}</small>${tags(i)}</div><div class="qty"><button data-adj="-1" aria-label="Use one ${esc(full(i))}">−</button><b>${num(i.qty)}${i.pack_size>1?`<small>${packNote(i)}</small>`:`<small>${esc(i.unit)}</small>`}</b><button data-adj="1" aria-label="Add one ${esc(full(i))}">+</button></div></li>`}
 function wireRows(){
   $$('#view .it').forEach(li=>{const id=li.dataset.id;
     li.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>adjust(id,+b.dataset.adj));
@@ -372,28 +393,30 @@ function editItem(item,pre={}){
    <div class="full row" id="pv">${thumb(v)}<div class="nm"><b id="pvname">${esc(full(v)||'New product')}</b><small>${v.barcode?'Barcode '+esc(v.barcode):'No barcode'}</small></div></div>
    <label class="f full"><span>Product name *</span><input name="name" required maxlength="60" value="${esc(v.name)}" placeholder="e.g. Long Life Full Cream Milk"></label>
    <label class="f"><span>Brand</span><input name="brand" maxlength="40" value="${esc(v.brand)}" placeholder="e.g. Clover"></label>
-   <label class="f"><span>Variant</span><input name="variant" maxlength="40" value="${esc(v.variant)}" placeholder="e.g. Low fat"></label>
    <label class="f"><span>Size</span><input name="size" maxlength="20" value="${esc(v.size)}" placeholder="e.g. 1L"></label>
-   <label class="f"><span>Unit</span><select name="unit">${opt(D.units,v.unit)}</select></label>
    <div class="full" id="photos" hidden><span style="font-size:12.5px;color:var(--mute)" id="photohint"></span><div class="pics" id="pics"></div></div>
-   ${D.canAddPhotos?`<div class="full" id="contrib" ${v.image?'hidden':''}><label class="btn sage block" style="text-align:center;cursor:pointer">📸 No photo? Take one for everyone<input type="file" accept="image/*" capture="environment" hidden id="cphoto"></label><small style="display:block;color:var(--mute);font-size:12px;margin-top:4px">Photo of the front of the pack. It goes to Open Food Facts (public), so every Stockly household gets it. Needs the barcode.</small><div id="cmsg"></div></div>`:''}
-   <label class="f"><span>Category</span><select name="category">${opt(D.categories,v.category)}</select></label>
+   ${D.canAddPhotos?`<div class="full" id="contrib" ${v.image?'hidden':''}><label class="btn sage block" style="text-align:center;cursor:pointer">No photo? Take one for everyone<input type="file" accept="image/*" capture="environment" hidden id="cphoto"></label><small style="display:block;color:var(--mute);font-size:12px;margin-top:4px">Photo of the front of the pack. It goes to Open Food Facts (public), so every Stockly household gets it. Needs the barcode.</small><div id="cmsg"></div></div>`:''}
    <label class="f"><span>Location</span><select name="location">${opt(D.locations,v.location)}</select></label>
    <label class="f"><span>${isNew?'How many units':'Units in stock'}</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${num(v.qty)}" required></label>
-   <label class="f"><span>Units per pack (multipack)</span><input name="pack_size" type="number" inputmode="numeric" min="1" max="500" value="${v.pack_size}"></label>
-   <label class="f"><span>Low when at or below</span><input name="min_qty" type="number" inputmode="decimal" min="0" step="any" value="${num(v.min_qty)}"></label>
    <label class="f"><span>Use by / expiry</span><input name="exp" type="date" value="${esc(v.exp)}"></label>
+   <details class="more"><summary>More details</summary><div class="form">
+   <label class="f"><span>Variant</span><input name="variant" maxlength="40" value="${esc(v.variant)}" placeholder="e.g. Low fat"></label>
+   <label class="f"><span>Category</span><select name="category">${opt(D.categories,v.category)}</select></label>
+   <label class="f"><span>Unit</span><select name="unit">${opt(D.units,v.unit)}</select></label>
+   <label class="f"><span>Low when at or below</span><input name="min_qty" type="number" inputmode="decimal" min="0" step="any" value="${num(v.min_qty)}"></label>
+   <label class="f"><span>Units per pack (multipack)</span><input name="pack_size" type="number" inputmode="numeric" min="1" max="500" value="${v.pack_size}"></label>
    <label class="f full"><span>Barcode</span><input name="barcode" inputmode="numeric" maxlength="14" value="${esc(v.barcode)}" placeholder="Optional"></label>
    <label class="f full"><span>Notes</span><input name="notes" maxlength="200" value="${esc(v.notes)}" placeholder="Optional"></label>
-   <div class="full msg" style="margin:0;font-size:13px">📦 <b>Multipacks:</b> a 6-pack of 1L milk is <b>6 units</b> with <b>6 units per pack</b>. Count units, not packs, so nothing is counted twice. On the product you can add a whole pack at once.</div>
-   <div class="full" id="iterr"></div>
-   <button class="btn pri full">${isNew?'Add to household':'Save changes'}</button>
-   ${item?`<div class="full row"><button type="button" class="btn sage" id="addpack" style="flex:1" ${v.pack_size>1?'':'hidden'}>+ 1 pack (${v.pack_size})</button><button type="button" class="btn sage" id="toshop" style="flex:1">🛒 Add to shopping</button></div><button type="button" class="btn red full" id="del">Delete product</button>`:''}
+   <div class="full msg" style="margin:0;font-size:13px"><b>Multipacks:</b> a 6-pack of 1L milk is <b>6 units</b> with <b>6 units per pack</b>. Count units, not packs, so nothing is counted twice. On the product you can add a whole pack at once.</div>
+   </div></details>
+   <div class="savebar"><div id="iterr"></div><button class="btn pri block">${isNew?'Add to household':'Save changes'}</button></div>
+   ${item?`<div class="full row"><button type="button" class="btn sage" id="addpack" style="flex:1" ${v.pack_size>1?'':'hidden'}>+ 1 pack (${v.pack_size})</button><button type="button" class="btn sage" id="toshop" style="flex:1">Add to shopping list</button></div><button type="button" class="btn red full" id="del">Delete product</button>`:''}
   </form>
   ${hist.length?`<h3 style="margin-top:18px">History</h3>${actList(hist)}`:''}`);
   const f=bg.querySelector('#itf'),was={...v};let image=v.image;
   const val=()=>{const o=Object.fromEntries(new FormData(f));return{name:o.name.trim(),brand:o.brand.trim(),variant:o.variant.trim(),size:o.size.trim(),unit:o.unit,category:o.category,location:o.location,qty:+o.qty||0,pack_size:Math.max(1,parseInt(o.pack_size)||1),min_qty:+o.min_qty||0,exp:o.exp,barcode:productCode(o.barcode),notes:o.notes.trim(),image}};
   const upd=()=>{const x=val();bg.querySelector('#pvname').textContent=full(x)||'New product';bg.querySelector('#pv .th').innerHTML=image?`<img src="${esc(image)}" alt="">`:emoji(x)};
+  f.addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true); // a problem in there must be visible
   f.addEventListener('input',e=>{upd();if(['name','brand'].includes(e.target.name)&&!image){clearTimeout(f.pt);f.pt=setTimeout(()=>findPhotos(bg,val(),img=>{image=img;upd()}),900)}});
   if(isNew&&!image&&v.name.length>=3)findPhotos(bg,v,img=>{image=img;upd()});
   const cp=bg.querySelector('#cphoto');
@@ -418,7 +441,7 @@ function editItem(item,pre={}){
     catch(err){m.innerHTML=`<div class="msg err">${esc(err.message)}</div>`}};
   f.onsubmit=async e=>{e.preventDefault();const x=val(),btn=f.querySelector('button.pri');busy(btn,true);bg.querySelector('#iterr').innerHTML='';
     try{
-      if(f.barcode.value.trim()&&!x.barcode)throw new Error('That barcode is not complete: type all the numbers under it (6 to 14 digits), or leave it empty.');
+      if(f.barcode.value.trim()&&!x.barcode){f.querySelector('details').open=true;throw new Error('That barcode is not complete: type all the numbers under it (6 to 14 digits), or leave it empty.')}
       if(isNew){
         try{await act('POST','/items',x)}
         catch(err){if(err.status!==409||!err.data.duplicate)throw err;
@@ -509,15 +532,18 @@ function shrinkPhoto(file){return new Promise((ok,no)=>{const img=new Image();im
 /* ---------- Scan: barcode, voice, search ---------- */
 let camStop=()=>{};
 function stopCamera(){try{camStop()}catch{}camStop=()=>{}}
+const SCAN_IC=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS.scan}</svg>`,MIC_IC='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function camLabel(t,live){const c=$('#cam');if(!c)return;c.classList.toggle('live',!!live);c.querySelector('span').textContent=t}
 function vScan(){
   $('#view').innerHTML=`<h2>Scan or add</h2>
   <div class="card"><div class="scanbox" id="scanbox" hidden><video id="video" playsinline muted></video></div>
+   <button class="scanhero" id="cam">${SCAN_IC}<span>Scan a barcode</span></button>
    <div id="scanmsg" class="msg" hidden></div>
-   <div class="row" style="margin-top:10px"><button class="btn pri" id="cam" style="flex:2">📷 Scan a barcode</button><button class="btn sage mic" id="mic" style="flex:1">🎤 Say it</button></div>
+   <button class="btn sage mic block" id="mic" style="margin-top:10px">${MIC_IC}Say what you bought</button>
    <form id="codef" class="row" style="margin-top:10px"><input id="code" inputmode="numeric" maxlength="14" placeholder="Or type the barcode numbers"><button class="btn ghost" style="flex:none">Look up</button></form></div>
-  <div class="card"><h3>Search for a product</h3><input id="sq" placeholder="e.g. Clover long life milk" autocomplete="off"><ul class="sugg" id="sugg" hidden></ul></div>
+  <div class="card"><h3>Or search by name</h3><input id="sq" placeholder="e.g. Clover long life milk" autocomplete="off"><ul class="sugg" id="sugg" hidden></ul></div>
   <div id="scanres"></div>`;
-  $('#cam').onclick=()=>{if($('#scanbox').hidden)openCamera();else{stopCamera();$('#scanbox').hidden=true;$('#cam').textContent='📷 Scan a barcode'}};
+  $('#cam').onclick=()=>{if($('#scanbox').hidden)openCamera();else{stopCamera();$('#scanbox').hidden=true;$('#scanmsg').hidden=true;camLabel('Scan a barcode')}};
   $('#codef').onsubmit=e=>{e.preventDefault();const c=productCode($('#code').value);if(!c)return toast('Type all the numbers under the barcode (6 to 14 digits).');lookup(c)};
   $('#mic').onclick=voice;
   let t;$('#sq').oninput=e=>{clearTimeout(t);const q=e.target.value.trim();t=setTimeout(()=>search(q),300)};
@@ -567,9 +593,9 @@ function productCode(raw){
   return d.length>=6&&d.length<=14?d:'';
 }
 async function openCamera(){
-  stopCamera();$('#scanbox').hidden=false;$('#cam').textContent='Stop camera';const msg=$('#scanmsg');msg.hidden=false;msg.className='msg';msg.textContent='Point at the barcode, with the light on it. Any direction is fine.';
+  stopCamera();$('#scanbox').hidden=false;camLabel('Stop camera',true);const msg=$('#scanmsg');msg.hidden=false;msg.className='msg';msg.textContent='Point at the barcode, with the light on it. Any direction is fine.';
   const video=$('#video');video.srcObject=null;let done=false,alive=true,stream=null;
-  const got=raw=>{const code=productCode(raw);if(done||!code)return;done=true;stopCamera();$('#scanbox').hidden=true;msg.hidden=true;$('#cam').textContent='📷 Scan another';if(navigator.vibrate)navigator.vibrate(60);lookup(code)};
+  const got=raw=>{const code=productCode(raw);if(done||!code)return;done=true;stopCamera();$('#scanbox').hidden=true;msg.hidden=true;camLabel('Scan another');if(navigator.vibrate)navigator.vibrate(60);lookup(code)};
   camStop=()=>{alive=false;if(stream)stream.getTracks().forEach(t=>t.stop());video.srcObject=null};
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
@@ -602,7 +628,7 @@ async function openCamera(){
       }
       await new Promise(r=>setTimeout(r,det?150:60));
     }
-  }catch(e){stopCamera();$('#scanbox').hidden=true;$('#cam').textContent='📷 Scan a barcode';msg.className='msg err';msg.textContent=/denied|NotAllowed/i.test(e.name+e.message)?'Allow the camera for this site to scan barcodes (in your browser settings).':"Couldn't start the camera. Type the numbers instead."}
+  }catch(e){stopCamera();$('#scanbox').hidden=true;camLabel('Scan a barcode');msg.className='msg err';msg.textContent=/denied|NotAllowed/i.test(e.name+e.message)?'Allow the camera for this site to scan barcodes (in your browser settings).':"Couldn't start the camera. Type the numbers instead."}
 }
 // Voice: "two Clover long life milk and a loaf of bread"
 const NUMS={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,dozen:12,'a dozen':12,couple:2,'a couple of':2};
@@ -638,9 +664,9 @@ function vShopping(){
   <form id="shopf" class="row" style="margin-bottom:12px"><input id="shopq" placeholder="Add something to buy…" maxlength="80" autocomplete="off" list="shopnames"><input id="shopn" type="number" min="1" max="999" value="1" style="width:70px;flex:none" aria-label="How many"><button class="btn pri" style="flex:none">Add</button></form>
   <datalist id="shopnames">${D.items.map(i=>`<option value="${esc(full(i))}">`).join('')}</datalist>
   ${lowNotOn.length?`<div class="msg">${lowNotOn.length} low or out-of-stock product${lowNotOn.length>1?'s are':' is'} not on the list. <button class="btn sage" id="addlow" style="padding:6px 10px;margin-left:6px">Add them</button></div>`:''}
-  <div class="card" style="padding:4px 12px"><ul class="list">${open.length?open.map(s=>{const i=byId(s.item_id);return`<li class="it">${i?thumb(i):'<span class="th">🛒</span>'}<div class="nm"><b>${esc(s.name)}</b><small>${num(s.qty)} × · ${s.auto?'added by Stockly (low stock)':'added by '+esc(s.added_by)}${i?` · ${num(i.qty)} at home`:''}</small></div><button class="btn pri" data-buy="${s.id}" style="padding:9px 13px;font-size:17px" aria-label="Bought" title="Bought">✓</button><button class="btn ghost" data-rm="${s.id}" style="padding:9px 11px" aria-label="Remove">✕</button></li>`}).join(''):'<li class="empty">Nothing to buy 🎉<br><small>Low-stock products are added here by themselves.</small></li>'}</ul></div>
-  ${done.length?`<div class="row" style="justify-content:space-between;margin:16px 0 6px"><h3 style="margin:0">Bought</h3><button class="btn ghost" id="clear" style="padding:6px 12px">Clear</button></div><div class="card" style="padding:4px 12px"><ul class="list">${done.slice(0,40).map(s=>`<li class="it" style="opacity:.7"><span class="th">✅</span><div class="nm"><b style="text-decoration:line-through">${esc(s.name)}</b><small>${num(s.qty)} × · bought by ${esc(s.bought_by)} · ${when(s.bought_at)}</small></div><button class="btn ghost" data-undo="${s.id}" style="padding:7px 10px">Undo</button></li>`).join('')}</ul></div>`:''}
-  <p style="text-align:center;color:var(--mute);font-size:13px">Tap ✓ when it's bought: it goes back into your stock. Everyone in the household sees the same list.</p>`;
+  <div class="card" style="padding:4px 12px"><ul class="list">${open.length?open.map(s=>{const i=byId(s.item_id);return`<li class="it"><button class="tick" data-buy="${s.id}" aria-label="Bought ${esc(s.name)}" title="Bought"><i>✓</i></button><div class="nm"><b>${esc(s.name)}</b><small>Buy ${num(s.qty)}${i?` · ${num(i.qty)} at home`:''} ${s.auto?'':` · ${esc(s.added_by)}`}</small></div>${i?thumb(i):''}<button class="quiet" data-rm="${s.id}" aria-label="Remove ${esc(s.name)}">✕</button></li>`}).join(''):'<li class="empty">Nothing to buy 🎉<br><small>Low-stock products are added here by themselves.</small></li>'}</ul></div>
+  ${done.length?`<div class="row" style="justify-content:space-between;margin:16px 0 6px"><h3 style="margin:0">Bought</h3><button class="btn ghost" id="clear" style="padding:6px 12px">Clear</button></div><div class="card" style="padding:4px 12px"><ul class="list">${done.slice(0,40).map(s=>`<li class="it" style="opacity:.75"><div class="nm"><b style="text-decoration:line-through">${esc(s.name)}</b><small>${num(s.qty)} × · bought by ${esc(s.bought_by)} · ${when(s.bought_at)}</small></div><button class="btn ghost" data-undo="${s.id}" style="padding:7px 10px">Undo</button></li>`).join('')}</ul></div>`:''}
+  <p style="text-align:center;color:var(--mute);font-size:13px">Tap the circle when it's bought and it goes back into your stock.</p>`;
   for(const t of typed){const e=$('#'+t.id);e.value=t.v;if(t.on)e.focus()}
   $('#shopf').onsubmit=async e=>{e.preventDefault();const name=$('#shopq').value.trim();if(!name)return;const i=D.items.find(x=>full(x).toLowerCase()===name.toLowerCase());
     const qty=+$('#shopn').value||1;$('#shopq').blur();$('#shopq').value='';$('#shopn').value=1;
@@ -658,9 +684,9 @@ function actLine(a){const ch=a.delta&&a.qty_after!==null?` <b>(${a.delta>0?'+':'
   return`<div class="act"><span class="av">${esc((a.user_name||'?')[0].toUpperCase())}</span><div><b>${esc(a.user_name)}</b> ${esc(a.action)} ${a.item_name?`<b>${esc(a.item_name)}</b>`:''}${ch}<small>${when(a.at)}</small></div></div>`}
 function actList(list){return list.length?list.map(actLine).join(''):'<div class="empty">Nothing yet.</div>'}
 function vActivity(){
-  let html='<h2>Activity</h2><p style="color:var(--mute);margin:-6px 0 8px;font-size:14px">Every stock change in your household: who, what and when.</p>',day='';
+  let html='<h2>Activity</h2>',day='';
   if(!D.activity.length)html+='<div class="card empty">Nothing has happened yet.</div>';
-  else{html+='<div class="card">';for(const a of D.activity){const dd=new Date(a.at).toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'});if(dd!==day){html+=`<div class="day">${esc(dd)}</div>`;day=dd}html+=actLine(a)}html+='</div>'}
+  else{let open=false;for(const a of D.activity){const dd=new Date(a.at).toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'});if(dd!==day){html+=(open?'</div>':'')+`<div class="day">${esc(dd)}</div><div class="card" style="padding:4px 12px">`;open=true;day=dd}html+=actLine(a)}html+='</div>'}
   $('#view').innerHTML=html;
 }
 
@@ -670,11 +696,11 @@ function menu(){
   const bg=sheet(`<h2>Household<button class="x" aria-label="Close">✕</button></h2>
   <div class="stack">
    <form id="hhf" class="row"><input name="name" value="${esc(D.household.name)}" maxlength="60" aria-label="Household name"><button class="btn sage" style="flex:none">Rename</button></form>
-   <div class="card tint" style="margin:0"><b>Invite code</b><div class="code" style="margin-top:8px">${esc(D.household.invite)}</div><div class="row" style="margin-top:8px"><button class="btn pri" id="mshare" style="flex:1">Share invite</button><button class="btn ghost" id="newcode" style="flex:1">New code</button></div><small style="color:var(--mute);display:block;margin-top:6px">Members: ${D.household.members.map(esc).join(', ')}</small></div>
-   <div class="card" style="margin:0"><b>Your own locations</b><form id="locf" class="row" style="margin:8px 0"><input name="name" placeholder="e.g. Garage, Braai area" maxlength="30"><button class="btn sage" style="flex:none">Add</button></form>${custom.length?custom.map(l=>`<span class="chip" style="display:inline-flex;gap:6px;margin:3px">${esc(l)} <button data-dl="${esc(l)}" style="border:0;background:none;cursor:pointer;color:var(--red)" aria-label="Remove ${esc(l)}">✕</button></span>`).join(''):'<small style="color:var(--mute)">Fridge, Freezer, Pantry, Kitchen, Bathroom, Laundry and Cleaning Cupboard are always there.</small>'}</div>
-   <button class="btn ghost block" id="csv">⬇️ Export stock (spreadsheet CSV)</button>
-   <button class="btn ghost block" id="install">📱 Put Stockly on my home screen</button>
-   <button class="btn red block" id="logout">Log out (${esc(D.me.email)})</button>
+   <div class="card tint" style="margin:14px 0 0"><b>Invite code</b><div class="code" style="margin-top:8px">${esc(D.household.invite)}</div><div class="row" style="margin-top:8px"><button class="btn pri" id="mshare" style="flex:1">Share invite</button><button class="btn ghost" id="newcode" style="flex:1">New code</button></div><small style="color:var(--mute);display:block;margin-top:6px">Members: ${D.household.members.map(esc).join(', ')}</small></div>
+   <div class="card" style="margin:14px 0"><b>Your own locations</b><form id="locf" class="row" style="margin:8px 0"><input name="name" placeholder="e.g. Garage, Braai area" maxlength="30"><button class="btn sage" style="flex:none">Add</button></form>${custom.length?custom.map(l=>`<span class="chip" style="display:inline-flex;gap:6px;margin:3px">${esc(l)} <button data-dl="${esc(l)}" style="border:0;background:none;cursor:pointer;color:var(--red)" aria-label="Remove ${esc(l)}">✕</button></span>`).join(''):'<small style="color:var(--mute)">Fridge, Freezer, Pantry, Kitchen, Bathroom, Laundry and Cleaning Cupboard are always there.</small>'}</div>
+   <button class="btn ghost block" id="csv">Export stock (spreadsheet CSV)</button>
+   <button class="btn ghost block" id="install">Put Stockly on my home screen</button>
+   <button class="btn red block" id="logout">Log out</button><small style="display:block;text-align:center;color:var(--mute);overflow-wrap:anywhere">Logged in as ${esc(D.me.email)}</small>
   </div>`);
   bg.querySelector('#hhf').onsubmit=async e=>{e.preventDefault();try{await act('PATCH','/household',{name:e.target.name.value.trim()},'Renamed');bg.remove()}catch(err){toast(err.message)}};
   bg.querySelector('#mshare').onclick=shareInvite;
@@ -709,7 +735,7 @@ $('#menu').onclick=()=>D&&menu();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/apps/stockly/sw.js',{scope:'/apps/stockly/'}).catch(()=>{});
 // No signal (or the server is busy) isn't the same as logged out: say so and keep trying
 function showOffline(){$('#app').hidden=true;$('#auth').hidden=false;
-  $('#auth').innerHTML='<div class="brand"><div class="logo">📦</div><h1>Stockly</h1></div><div class="card"><h3>Can\'t reach Stockly</h3><p style="margin:0 0 12px">This doesn\'t log you out. Check your connection: it opens by itself when it\'s back.</p><button class="btn pri block" id="retry">Try again</button></div>';
+  $('#auth').innerHTML='<div class="brand"><img class="logo" src="/apps/stockly/icon.svg" alt=""><h1>Stockly</h1></div><div class="card"><h3>Can\'t reach Stockly</h3><p style="margin:0 0 12px">This doesn\'t log you out. Check your connection: it opens by itself when it\'s back.</p><button class="btn pri block" id="retry">Try again</button></div>';
   $('#retry').onclick=boot;clearTimeout(boot.t);boot.t=setTimeout(boot,5000)}
 async function boot(){clearTimeout(boot.t);if(D)return;try{await call('GET','/state');await start()}catch(e){if(e.status!==401&&!D)showOffline()}}
 boot();
