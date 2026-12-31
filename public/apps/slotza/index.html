@@ -110,11 +110,12 @@ async function bookingPage(slug){
       <label class="f">Anything we should know? <span class="note">(optional)</span></label><textarea name="note" maxlength="300"></textarea>
       <div class="err hide" id="berr"></div><button class="btn pri" style="width:100%;margin-top:14px">Book ${S.slot.slice(11,16)}</button></form></div>`:''}`;
     flow.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{S.svc=+b.dataset.s;S.slot=null;S.day=null;await draw()});
-    if(S.svc!==null)await loadDays();
     const f=$('#det');
     if(f){f.querySelector('[name=name]').focus();f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),btn=f.querySelector('button');btn.disabled=true;
       try{const r=await call('POST',`/public/b/${encodeURIComponent(slug)}/book`,{service:S.svc,start:S.slot,...v});localStorage['sz_'+r.manage.slice(0,8)]=1;history.replaceState(null,'','?m='+r.manage);managePage(r.manage,true)}
       catch(x){const el=$('#berr');el.textContent=x.message;el.classList.remove('hide');btn.disabled=false;if(x.status===409){S.slot=null;setTimeout(draw,1600)}}}}
+    // After the form has its handler, so a quick tap on Book never reloads the page
+    if(S.svc!==null)await loadDays();
   };
   async function loadDays(){
     const day=S.day||saToday();
