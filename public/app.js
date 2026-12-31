@@ -481,12 +481,29 @@ async function vAna() {
 }
 
 /* ---------- Website: visitors to the agency website ---------- */
-async function vWeb() {
+/** Your websites as tiles, like the Apps page. Clicking one opens its visitor numbers in a pop-up. */
+function vWeb() {
+  return `<div class="head"><div><h1>Website</h1></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
+  <button type="button" data-act="webopen" aria-haspopup="dialog" class="panel tint" style="display:flex;gap:12px;align-items:center;font:inherit;text-align:left;cursor:pointer;color:inherit;padding:14px;margin:0"><img src="/hqlive-icon.svg" width="30" height="30" alt=""><span><b style="display:block">HQ Live</b><span class="note" style="display:block;margin-top:2px">Your website. Click to see its visitors.</span></span></button>
+  </div>`;
+}
+let webSeq = 0, webHtml = '';
+async function loadWeb(quiet) {
+  const my = ++webSeq, box = $('#webbody');
+  try {
+    const html = await webStats();
+    if (my !== webSeq || (quiet && html === webHtml)) return;
+    box.innerHTML = webHtml = html;
+  } catch (e) { if (my === webSeq && !quiet) box.innerHTML = webHtml = `<div class="empty">${esc(e.message)} <button class="link" data-act="webretry">Try again</button></div>`; }
+}
+function closeWeb() { webSeq++; if ($('#webpop').open) $('#webpop').close(); }
+async function webStats() {
   const range = [7, 30, 90].includes(ui.range) ? ui.range : 30;
   const s = await api('GET', `/api/site-stats?days=${range}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Johannesburg')}`);
   const k = s.kpis;
   const ch = c => c === null ? '<span class="up">new</span>' : c === 0 ? '<span class="note">no change</span>' : `<span class="${c > 0 ? 'up' : 'dn'}">${c > 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`;
-  const head = `<div class="head"><div><h1>Your website</h1><p class="sub">Visitors to your website in the last ${range} days, compared with the ${range} days before. Your own visits aren't counted.</p></div>
+  const head = `<div class="head"><div><p class="sub">Visitors to your website in the last ${range} days, compared with the ${range} days before. Your own visits aren't counted.</p></div>
   <div class="row" role="group" aria-label="Date range">${[7, 30, 90].map(r => `<button class="btn${range === r ? ' pri' : ''}" data-act="range" data-r="${r}">${r} days</button>`).join('')}<a class="btn" href="/" target="_blank" rel="noopener">Open the website</a></div></div>`;
   const kpis = `<div class="kpis">
   <div class="kpi"><div class="k">Visitors</div><div class="v">${kf(k.visitors.value)}</div>${ch(k.visitors.change)}</div>
@@ -917,7 +934,7 @@ function route() {
   ui.view = VIEWS[h] && (h !== 'compose' || aiOn()) ? h : 'calendar';
   if (ui.view !== 'settings') ui.newKey = null; // a new key is only shown once
   if (ui.view !== 'games') ui.game = null;
-  closeD(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
+  closeD(); closeWeb(); render(); refreshApprovalCount(); window.scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { if (ME) route(); });
 
@@ -933,7 +950,8 @@ async function autoRefresh() {
   autoBusy = true;
   try {
     if (ui.view !== 'connections') { ACCOUNTS = await api('GET', '/api/accounts'); }
-    if (AUTO_VIEWS.includes(ui.view)) await render(true);
+    if ($('#webpop').open) await loadWeb(true);
+    else if (AUTO_VIEWS.includes(ui.view)) await render(true);
     await refreshApprovalCount(); await refreshLeadCount();
   } catch { /* offline for a moment; try again next time */ } finally { autoBusy = false; }
 }
@@ -989,7 +1007,9 @@ const handlers = {
   async regen(el) { const o = ui.c.out[+el.dataset.i]; o.v++; const r = await api('POST', '/api/ai/variant', { source: ui.c.src, platform: o.platform, tone: ui.c.tone, variant: o.v, brandId: ui.c.brandId }); o.text = r.text; render(); },
   crem(el) { const o = ui.c.out.splice(+el.dataset.i, 1)[0]; ui.c.plats = ui.c.plats.filter(p => p !== o.platform); render(); },
   schedall() { return pushOuts('scheduled'); }, sendall() { return pushOuts('approval'); },
-  range(el) { ui.range = +el.dataset.r; render(); }, explain() { ui.explain = true; toast('Asking Claude…'); render(); },
+  async webopen() { $('#webbody').innerHTML = webHtml = '<p class="sub">Loading…</p>'; $('#webpop').showModal(); $('#webpop').scrollTop = 0; await loadWeb(); },
+  webclose() { closeWeb(); }, webretry() { return loadWeb(); },
+  range(el) { ui.range = +el.dataset.r; return $('#webpop').open ? loadWeb() : render(); }, explain() { ui.explain = true; toast('Asking Claude…'); render(); },
   apsel(el) { ui.ap = el.dataset.id; render(); },
   async approve(el) { await api('POST', `/api/posts/${el.dataset.id}/approve`, {}); ui.ap = null; render(); refreshApprovalCount(); toast('Approved and scheduled'); },
   async newlink(el) { const r = await api('POST', `/api/posts/${el.dataset.id}/request-approval`, {}); ui.links[el.dataset.id] = r.url; render(); toast('New link created. Older links for this post no longer work.'); },
@@ -1079,6 +1099,7 @@ document.addEventListener('click', async e => {
   const btn = el.tagName === 'BUTTON' ? el : null; if (btn) btn.disabled = true;
   try { await h(el); } catch (err) { fail(err); } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
+$('#webpop').addEventListener('click', e => { if (e.target === e.currentTarget) closeWeb(); }); // a click outside the pop-up
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (ui.d || ui.panel)) closeD(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('input', e => {
   const t = e.target, ds = t.dataset;

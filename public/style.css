@@ -99,6 +99,12 @@ label.f{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
 .img{aspect-ratio:4/3;display:grid;place-items:center;color:#fff;font:600 15px "Inter Tight",sans-serif}
 .pbody{padding:10px 12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .cmp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+/* Pop-up in the middle of the screen (the website's numbers). Its title and close button stay in view while scrolling */
+.pop{width:min(1000px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 48px);margin:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.pop::backdrop{background:rgba(0,0,0,.45)}
+.popin{padding:0 20px 24px}
+.pop .dtop{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -20px;padding:14px 20px}
+body:has(.pop[open]){overflow:hidden}
 .panel{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
 .panel.tint{background:var(--card)}
 .outs{display:grid;gap:12px}
