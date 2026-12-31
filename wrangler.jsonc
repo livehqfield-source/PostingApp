@@ -19,7 +19,7 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/app", "/app/*", "/app.js", "/app.html", "/login", "/login.html", "/review/*", "/m/*"]
+    "run_worker_first": ["/api/*", "/models/*", "/app", "/app/*", "/app.js", "/app.html", "/login", "/login.html", "/review/*", "/m/*"]
   },
   // Every minute: publish scheduled posts. Every 5 and 15 minutes: refresh channels, then numbers (worker/index.ts)
   "triggers": { "crons": ["* * * * *", "*/5 * * * *", "*/15 * * * *", "*/2 * * * *"] },
