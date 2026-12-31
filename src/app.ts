@@ -21,6 +21,7 @@ import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tikto
 import { importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
 import { home } from "./stocklyHome.js";
+import { ringza, ringzaAdmin, hooks } from "./ringza.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
@@ -151,7 +152,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || p.startsWith("/api/ringza/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1043,6 +1044,9 @@ async function saveProduct(p: Product): Promise<Product & { id: string }> {
 }
 const clean = (max: number) => z.string().trim().max(max).refine((v) => !/https?:|www\.|[<>{}]/i.test(v), "Just the product name, please (no links).");
 app.route("/api/stockly/home", home);
+app.route("/api/ringza", ringza);
+app.route("/api/ringza-admin", ringzaAdmin);
+app.route("/hooks/ringza", hooks);
 
 // Speech models for Capture (public/apps/capture): passes through a fixed list of public Hugging Face files,
 // so the page downloads everything from this site (the decoder is over the 25 MB limit for a static file).

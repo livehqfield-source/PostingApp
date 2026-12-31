@@ -716,6 +716,7 @@ function vApps() {
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
   <a href="/apps/stockly/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">📦</span><span><b style="display:block">Stockly</b><span class="note" style="display:block;margin-top:2px">What's in your fridge, and when it goes off.</span></span></a>
   <a href="/apps/capture/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">📝</span><span><b style="display:block">Capture</b><span class="note" style="display:block;margin-top:2px">Any TikTok, Reel or Short to text, in seconds.</span></span></a>
+  <a href="/apps/ringza/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">☎️</span><span><b style="display:block">Ringza</b><span class="note" style="display:block;margin-top:2px">Missed a call? It texts back, answers and books them in.</span></span></a>
   </div>`;
 }
 async function vGames() {

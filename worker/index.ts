@@ -49,7 +49,7 @@ const plainFetch = globalThis.fetch.bind(globalThis);
 };
 runtime.ratePresence = makeRater(() => (globalThis as unknown as { PRESENCE: Presence }).PRESENCE, assertPublicUrl);
 
-const APP_PATHS = /^\/(api|app|login|review|m|models)(\/|$|\.)|^\/app\.js$/;
+const APP_PATHS = /^\/(api|app|login|review|m|models|hooks)(\/|$|\.)|^\/app\.js$/;
 
 export default {
   fetch(req: Request, env: Env, ctx: Ctx) {

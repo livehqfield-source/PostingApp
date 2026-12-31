@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Ringza numbers (HQ Live)</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#0b1324}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #e6e1d6;vertical-align:middle}input{font:inherit;padding:7px 9px;border:1.5px solid #ccc;border-radius:8px;width:170px}button{font:inherit;font-weight:700;padding:7px 12px;border:0;border-radius:8px;background:#0d9488;color:#fff;cursor:pointer}.note{color:#64748b;font-size:13px}.warn{background:#fef3c7;padding:10px 12px;border-radius:10px}</style></head>
+<body><h1>Ringza numbers</h1>
+<p class="note">HQ Live only (your LiveHQ login). Buy a South African number with voice and SMS in Twilio, point its webhooks here, then give it to a business below.<br>
+Twilio number settings: <b>A call comes in</b> → Webhook, HTTP POST, <code id="vu"></code><br><b>A message comes in</b> → Webhook, HTTP POST, <code id="su"></code></p>
+<div id="out">Loading…</div>
+<script>
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('vu').textContent=location.origin+'/hooks/ringza/voice';document.getElementById('su').textContent=location.origin+'/hooks/ringza/sms';
+async function load(){
+  const r=await fetch('/api/ringza-admin/businesses',{credentials:'same-origin'});
+  if(r.status===401){document.getElementById('out').innerHTML='<p>Log in to <a href="/login">LiveHQ</a> first, then come back.</p>';return}
+  const j=await r.json();
+  document.getElementById('out').innerHTML=(j.twilio?'':'<p class="warn">Twilio isn\'t set up yet: add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN as secrets on the hqlive worker. Until then calls can\'t be checked and texts aren\'t sent.</p>')+
+  `<table><tr><th>Business</th><th>Login</th><th>Owner mobile</th><th>Ringza number</th><th></th></tr>${j.businesses.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="note">${esc(b.created_at.slice(0,10))}</div></td><td>${esc(b.email)}</td><td>${esc(b.owner_phone)}</td><td><input data-id="${esc(b.id)}" value="${esc(b.number||'')}" placeholder="+27 21 555 0100"></td><td><button data-save="${esc(b.id)}">Save</button></td></tr>`).join('')||'<tr><td colspan="5">No businesses yet.</td></tr>'}</table>`;
+  document.querySelectorAll('[data-save]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.save,number=document.querySelector(`input[data-id="${id}"]`).value;
+    const r=await fetch('/api/ringza-admin/assign',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({id,number})});const j=await r.json().catch(()=>({}));
+    alert(r.ok?(j.number?'Saved: '+j.number:'Number removed'):(j.error||'Not saved'));load()});
+}
+load();
+</script></body></html>
