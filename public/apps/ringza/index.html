@@ -187,7 +187,7 @@ function render(){
     <nav class="tabs">${[['inbox','Inbox',needs],['bookings','Bookings',0],['setup','Setup',0],['try','Try it',0]].map(([k,l,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${l}${n?`<span class="badge">${n}</span>`:''}${k==='bookings'&&upcoming?` (${upcoming})`:''}</button>`).join('')}</nav>
     <main id="main"></main></div>`;
   renderTop();
-  root.querySelectorAll('.tabs button').forEach(b=>b.onclick=async()=>{tab=b.dataset.t;if(tab!=='inbox')openId=null;await refresh().catch(()=>{});render()});
+  root.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;if(tab!=='inbox')openId=null;render();refresh().then(ch=>{if(ch&&tab!=='setup')render()}).catch(()=>{})});
   ({inbox:vInbox,bookings:vBookings,setup:vSetup,try:vTry})[tab]();
 }
 

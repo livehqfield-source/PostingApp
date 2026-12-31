@@ -119,8 +119,9 @@ async function bookingPage(slug){
   };
   async function loadDays(){
     const day=S.day||saToday();
-    let j;try{j=await call('GET',`/public/b/${encodeURIComponent(slug)}/slots?service=${S.svc}&day=${day}`)}catch(e){$('#days').textContent=e.message;return}
+    let j;try{j=await call('GET',`/public/b/${encodeURIComponent(slug)}/slots?service=${S.svc}&day=${day}`)}catch(e){$('#days')&&($('#days').textContent=e.message);return}
     if(!S.day){S.day=j.days[0]||day;if(S.day!==day)j=await call('GET',`/public/b/${encodeURIComponent(slug)}/slots?service=${S.svc}&day=${S.day}`)}
+    if(!$('#days'))return; // the page moved on (booked) while loading
     S.days=j.days;
     const from=saToday(),list=[];for(let i=0;i<=biz.days_ahead;i++)list.push(addDays(from,i));
     $('#days').innerHTML=list.map(d=>{const x=dOf(d);return `<button data-d="${d}" class="${d===S.day?'on':''}" ${S.days.includes(d)?'':'disabled'}><small>${WD[x.getUTCDay()]}</small><b>${x.getUTCDate()}</b><small>${MON[x.getUTCMonth()]}</small></button>`}).join('');
@@ -192,7 +193,7 @@ function render(){
   <nav class="tabs">${[['calendar','Calendar'],['settings','Settings'],['ringza','Ringza']].map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</nav><main id="main"></main></div>`;
   $('#out').onclick=async()=>{await call('POST','/logout').catch(()=>{});landing('login')};
   $('#cp').onclick=()=>navigator.clipboard.writeText(pageUrl()).then(()=>toast('Link copied'));
-  root.querySelectorAll('.tabs button').forEach(b=>b.onclick=async()=>{tab=b.dataset.t;draft=null;await refresh().catch(()=>{});render()});
+  root.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draft=null;render();refresh().then(ch=>{if(ch&&tab!=='settings')render()}).catch(()=>{})});
   ({calendar:vCal,settings:vSettings,ringza:vRingza})[tab]();
 }
 
