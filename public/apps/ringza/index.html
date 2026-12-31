@@ -231,7 +231,7 @@ function vBookings(){
   if(!list.length){m.innerHTML=`<div class="card empty"><div><div style="font-size:40px">🗓️</div><b>No bookings coming up</b><p class="note">Bookings customers make by text appear here, and you get a text for each one.</p></div></div>`;return}
   let html='',last='';
   for(const b of list){const d=slotDay(b.start);if(d!==last){html+=`<div class="day">${d}</div>`;last=d}
-    html+=`<div class="bk ${b.status}"><span class="tm">${b.start.slice(11,16)}</span><div class="who2"><b>${esc(b.name)}</b>${b.sim?'<span class="tag test">Test</span>':''}<div class="note">${esc(b.service)} · ${b.minutes} min · <a href="tel:${esc(b.phone)}">${esc(pretty(b.phone))}</a>${b.status==='cancelled'?' · cancelled':''}</div></div>
+    html+=`<div class="bk ${b.status}"><span class="tm">${b.start.slice(11,16)}</span><div class="who2"><b>${esc(b.name)}</b>${b.sim?'<span class="tag test">Test</span>':''}${b.source==='online'?'<span class="tag booked">Online</span>':b.source==='manual'?'<span class="tag you">Added by you</span>':''}<div class="note">${esc(b.service)} · ${b.minutes} min${b.phone?` · <a href="tel:${esc(b.phone)}">${esc(pretty(b.phone))}</a>`:''}${b.status==='cancelled'?' · cancelled':''}</div></div>
     ${b.status==='booked'?`<button class="btn sm ghost bad" data-c="${b.id}">Cancel</button>`:''}</div>`}
   m.innerHTML=html;
   m.querySelectorAll('[data-c]').forEach(x=>x.onclick=async()=>{if(!confirm('Cancel this booking? Ringza will text the customer to let them know.'))return;
@@ -250,6 +250,16 @@ function vSetup(){
       ${D.connected.texts?'':'<div class="warnbox">Texting isn\'t switched on yet on HQ Live\'s side, so replies are saved but not sent. HQ Live is finishing this.</div>'}`
     :`<p>HQ Live connects a Ringza number to your business, then you forward your missed calls to it with one code. Until then, try everything in the <b>Try it</b> tab.</p><a class="btn dark" href="/contact.html" target="_blank" rel="noopener">Ask HQ Live to connect my phone</a>`}
   </div>
+  <div class="card" id="szcard"><h2 style="margin:0 0 4px">Bookings: Slotza</h2>
+    ${D.slotza.linked?`<p>✅ <b>Linked to Slotza.</b> Ringza books into your Slotza calendar and only offers times that are free there. People can also book themselves on your booking page:</p>
+      <p><a href="/apps/slotza/?b=${esc(D.slotza.slug)}" target="_blank" rel="noopener">${esc(location.origin)}/apps/slotza/?b=${esc(D.slotza.slug)}</a></p>
+      <div class="row"><a class="btn dark" href="/apps/slotza/" target="_blank" rel="noopener">Open Slotza</a><button type="button" class="btn ghost" id="szun">Unlink</button></div>`
+    :`<p>Slotza is HQ Live's booking app. Link it and you get one calendar for everything: Ringza's bookings, people booking themselves on your own booking page, and the bookings you add yourself. Nothing gets double-booked.</p>
+      <div class="row"><button type="button" class="btn pri" id="szmk">Create my Slotza</button><button type="button" class="btn ghost" id="szln">I have Slotza: link it</button></div>
+      <p class="note">“Create” sets up Slotza with your hours, services and bookings from here, and the same email and password.</p>
+      <form id="szlf" class="hide" style="max-width:380px"><label class="f">Slotza email</label><input name="email" type="email" required><label class="f">Slotza password</label><input name="password" type="password" required>
+      <div class="err hide" id="szerr"></div><button class="btn dark" style="margin-top:10px">Link</button><p class="note">Your Slotza hours and services will be used from then on.</p></form>`}
+  </div>
   <form id="setup">
   <div class="card"><h2 style="margin:0">Your business</h2>
     <div class="row" style="align-items:flex-start"><div style="flex:2;min-width:220px"><label class="f">Business name</label><input name="name" value="${esc(b.name)}" required maxlength="60"></div>
@@ -258,6 +268,7 @@ function vSetup(){
     <div style="flex:1;min-width:160px"><label class="f">Your mobile (for alerts)</label><input name="owner_phone" value="${esc(b.owner_phone)}" inputmode="tel" placeholder="082 123 4567"></div></div>
     <label class="f">Address or area you work in</label><input name="address" value="${esc(p.address)}" maxlength="120" placeholder="e.g. 12 Main Rd, Durbanville, or: Northern suburbs of Cape Town">
   </div>
+  ${D.slotza.linked?'<div class="note" style="margin:-4px 0 10px">Hours, services and booking rules are shared with Slotza: changing them here changes them there.</div>':''}
   <div class="card"><h2 style="margin:0 0 8px">Opening hours</h2><div class="hours">${DAYS.map(([k,l])=>{const h=p.hours[k];return `<b>${l}</b><input type="time" name="o_${k}" value="${h?h[0]:'08:00'}" ${h?'':'disabled'}><input type="time" name="c_${k}" value="${h?h[1]:'17:00'}" ${h?'':'disabled'}><label class="note"><input type="checkbox" name="x_${k}" ${h?'':'checked'} style="width:auto;min-height:0"> Closed</label>`}).join('')}</div></div>
   <div class="card"><h2 style="margin:0">What you offer</h2><p class="note" style="margin:2px 0 10px">Customers can ask for prices and book these. How long each takes keeps bookings from overlapping.</p>
     <div class="svc note"><b>Service</b><b>Minutes</b><b>Price</b><span></span></div>
@@ -277,6 +288,11 @@ function vSetup(){
   <div class="err hide" id="serr"></div>
   <div style="position:sticky;bottom:10px;margin:6px 0 30px"><button class="btn pri" style="width:100%;box-shadow:0 6px 20px rgba(13,148,136,.3)">Save</button></div>
   </form>`;
+  const szDone=async(msg)=>{draft=null;await refresh();render();toast(msg)};
+  $('#szmk')&&($('#szmk').onclick=async()=>{try{const r=await call('POST','/slotza/create');await szDone(r.moved?`Slotza is ready. ${r.moved} booking${r.moved>1?'s':''} moved over.`:'Slotza is ready')}catch(e){toast(e.message)}});
+  $('#szln')&&($('#szln').onclick=()=>$('#szlf').classList.toggle('hide'));
+  $('#szlf')&&($('#szlf').onsubmit=async e=>{e.preventDefault();try{await call('POST','/slotza/link',Object.fromEntries(new FormData(e.target)));await szDone('Linked to Slotza')}catch(x){const el=$('#szerr');el.textContent=x.message;el.classList.remove('hide')}});
+  $('#szun')&&($('#szun').onclick=async()=>{if(!confirm('Unlink Slotza? Your bookings stay in Slotza, and Ringza goes back to its own calendar.'))return;try{await call('POST','/slotza/unlink');await szDone('Unlinked')}catch(e){toast(e.message)}});
   $('#cpy')&&($('#cpy').onclick=()=>{navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>toast('Copied'))});
   const f=$('#setup');
   const collect=()=>{const v=Object.fromEntries(new FormData(f));

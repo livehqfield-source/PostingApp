@@ -13,9 +13,10 @@ import { z } from "zod";
 import { all, get, newId, run } from "./db.js";
 import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
 import { claude, claudeConfigured, MODEL } from "./ai.js";
+import { szBusy, szBook, szCancel, szBookings, szRow, szProfileOf, szCreate, szDeps, szBump, clashes, SzError, type SzProfile } from "./slotza.js";
 import {
   DEFAULT_PROFILE, DAY_KEYS, missedText, respond, saNow, fmtSlot, freeSlots, hoursText,
-  type Biz, type ConvoState, type Profile, type MyBooking,
+  type Biz, type ConvoState, type Profile, type MyBooking, type Booked,
 } from "./ringzaEngine.js";
 
 const SESSION_DAYS = 120;
@@ -30,6 +31,8 @@ export const RINGZA_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS rz_bookings (id TEXT PRIMARY KEY, business_id TEXT NOT NULL, convo_id TEXT NOT NULL, phone TEXT NOT NULL, name TEXT NOT NULL, service TEXT NOT NULL, start TEXT NOT NULL, minutes INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'booked', sim INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS rz_bookings_business ON rz_bookings (business_id, start)",
   "CREATE TABLE IF NOT EXISTS rz_locks (convo_id TEXT PRIMARY KEY, until TEXT NOT NULL)",
+  // A Ringza business that runs its bookings on Slotza (src/slotza.ts)
+  "CREATE TABLE IF NOT EXISTS rz_links (business_id TEXT PRIMARY KEY, slotza_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)",
 ].join(";\n") + ";";
 
 class RzError extends Error { constructor(public status: 400 | 401 | 403 | 404 | 409 | 429, msg: string) { super(msg); } }
@@ -85,7 +88,16 @@ const now = () => new Date(deps.now()).toISOString();
 /* ---------- businesses, conversations ---------- */
 type BizRow = { id: string; name: string; owner_phone: string; number: string | null; profile: string; version: number };
 type Convo = { id: string; business_id: string; phone: string; name: string; state: string; status: string; human: number; sim: number };
-const toBiz = (r: BizRow): Biz & { row: BizRow } => ({ name: r.name, profile: { ...DEFAULT_PROFILE, ...JSON.parse(r.profile) as Partial<Profile> }, row: r });
+type RzBiz = Biz & { row: BizRow; slotza?: string; slotzaSlug?: string; szVersion?: number };
+const toBiz = (r: BizRow): RzBiz => ({ name: r.name, profile: { ...DEFAULT_PROFILE, ...JSON.parse(r.profile) as Partial<Profile> }, row: r });
+/** Linked to Slotza: hours, services and booking rules come from Slotza, the one calendar. */
+async function withLink(b: RzBiz): Promise<RzBiz> {
+  const l = await get<{ slotza_id: string }>("SELECT slotza_id FROM rz_links WHERE business_id=?", b.row.id);
+  const sz = l ? await szRow(l.slotza_id) : undefined;
+  if (!sz) return b;
+  const p = szProfileOf(sz);
+  return { ...b, slotza: sz.id, slotzaSlug: sz.slug, szVersion: sz.version, profile: { ...b.profile, ...p, address: b.profile.address || p.address } };
+}
 const bump = (bid: string) => run("UPDATE rz_businesses SET version=version+1 WHERE id=?", bid);
 async function convoFor(bid: string, phone: string, sim: boolean): Promise<Convo> {
   const t = now();
@@ -96,14 +108,36 @@ async function addMsg(c: Convo, dir: "in" | "out" | "call" | "note", body: strin
   await run("INSERT INTO rz_msgs (id, convo_id, business_id, dir, body, via, sent, at) VALUES (?,?,?,?,?,?,?,?)", newId("rm"), c.id, c.business_id, dir, body, via, sent ? 1 : 0, now());
 }
 /** Text the customer (simulated conversations aren't sent anywhere). */
-async function textCustomer(b: Biz & { row: BizRow }, c: Convo, body: string) {
+async function textCustomer(b: RzBiz, c: Convo, body: string) {
   const sent = c.sim ? true : b.row.number ? await deps.send(c.phone, b.row.number, body) : false;
   await addMsg(c, "out", body, c.sim ? "sim" : "sms", sent);
 }
 /** Tell the owner by text (real conversations only). */
-async function tellOwner(b: Biz & { row: BizRow }, c: Convo, body: string) {
+async function tellOwner(b: RzBiz, c: Convo, body: string) {
   if (c.sim || !b.row.owner_phone || !b.row.number) return;
   await deps.send(b.row.owner_phone, b.row.number, `Ringza: ${body}`);
+}
+
+/** Where bookings live: Slotza when linked (test chats stay in Ringza, but still respect the real calendar), else Ringza. */
+type Cal = { busy: Booked[]; mine?: MyBooking; book: (bk: { name: string; service: string; start: string; minutes: number }) => Promise<boolean>; cancel: (id: string) => Promise<void> };
+async function calendarFor(b: RzBiz, c: Convo, today: string): Promise<Cal> {
+  if (b.slotza && !c.sim) {
+    const sz = b.slotza;
+    const [busy, mine] = await Promise.all([szBusy(sz), get<MyBooking>("SELECT id, start, service FROM sz_bookings WHERE business_id=? AND phone=? AND status='booked' AND start >= ? ORDER BY start LIMIT 1", sz, c.phone, today)]);
+    return { busy, mine, book: async (bk) => Boolean(await szBook(sz, { ...bk, phone: c.phone, source: "ringza" })), cancel: async (id) => { await szCancel(sz, id); } };
+  }
+  const rows = await all<{ id: string; start: string; minutes: number; service: string; convo_id: string }>("SELECT id, start, minutes, service, convo_id FROM rz_bookings WHERE business_id=? AND status='booked' AND start >= ? AND sim=?", b.row.id, today, c.sim);
+  const real = c.sim && b.slotza ? await szBusy(b.slotza) : [];
+  let gone = "";
+  return {
+    busy: [...rows, ...real], mine: rows.filter((x) => x.convo_id === c.id).sort((x, y) => x.start.localeCompare(y.start))[0],
+    book: async (bk) => {
+      if (clashes([...rows.filter((x) => x.id !== gone), ...real], bk.start, bk.minutes)) return false;
+      await run("INSERT INTO rz_bookings (id, business_id, convo_id, phone, name, service, start, minutes, sim, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", newId("rb"), b.row.id, c.id, c.phone, bk.name, bk.service, bk.start, bk.minutes, c.sim, now());
+      return true;
+    },
+    cancel: async (id) => { gone = id; await run("UPDATE rz_bookings SET status='cancelled' WHERE id=? AND business_id=?", id, b.row.id); },
+  };
 }
 
 /** One message at a time per conversation: two texts sent close together would otherwise both read the same
@@ -119,11 +153,11 @@ async function oneAtATime<T>(convoId: string, fn: () => Promise<T>): Promise<T> 
 }
 
 /** A missed call: text the caller back (not twice within 10 minutes). */
-export async function missedCall(b: Biz & { row: BizRow }, phone: string, sim = false) {
+export async function missedCall(b: RzBiz, phone: string, sim = false) {
   const c0 = await convoFor(b.row.id, phone, sim);
   return oneAtATime(c0.id, () => missedCallNow(b, phone, sim));
 }
-async function missedCallNow(b: Biz & { row: BizRow }, phone: string, sim: boolean) {
+async function missedCallNow(b: RzBiz, phone: string, sim: boolean) {
   const c = await convoFor(b.row.id, phone, sim), st = JSON.parse(c.state) as ConvoState;
   const recent = await get("SELECT 1 FROM rz_msgs WHERE convo_id=? AND dir='call' AND at > ?", c.id, new Date(deps.now() - 10 * 60_000).toISOString());
   await addMsg(c, "call", "Missed call", sim ? "sim" : "call");
@@ -133,18 +167,17 @@ async function missedCallNow(b: Biz & { row: BizRow }, phone: string, sim: boole
   return c;
 }
 /** A text from a customer: answer it, book it, or hand it to the owner. */
-export async function inbound(b: Biz & { row: BizRow }, phone: string, body: string, sim = false) {
+export async function inbound(b: RzBiz, phone: string, body: string, sim = false) {
   const c0 = await convoFor(b.row.id, phone, sim);
   return oneAtATime(c0.id, () => inboundNow(b, phone, body, sim));
 }
-async function inboundNow(b: Biz & { row: BizRow }, phone: string, body: string, sim: boolean) {
+async function inboundNow(b: RzBiz, phone: string, body: string, sim: boolean) {
   const c = await convoFor(b.row.id, phone, sim);
   await addMsg(c, "in", body.slice(0, 1600), sim ? "sim" : "sms");
   let status = c.status === "closed" ? "open" : c.status, name = c.name;
   if (!c.human) {
     const nowL = saNow(deps.now()), today = `${nowL.toISOString().slice(0, 10)}T00:00`;
-    const booked = await all<{ id: string; start: string; minutes: number; service: string; convo_id: string }>("SELECT id, start, minutes, service, convo_id FROM rz_bookings WHERE business_id=? AND status='booked' AND start >= ? AND sim=?", b.row.id, today, c.sim);
-    const mine: MyBooking | undefined = booked.filter((x) => x.convo_id === c.id).sort((x, y) => x.start.localeCompare(y.start))[0];
+    const cal = await calendarFor(b, c, today), booked = cal.busy, mine = cal.mine;
     const r = respond(b, JSON.parse(c.state), body, { now: nowL, booked, mine });
     let replies = r.replies;
     if (r.askAi) {
@@ -153,20 +186,17 @@ async function inboundNow(b: Biz & { row: BizRow }, phone: string, body: string,
       if (ai) { replies = [ai]; r.needsYou = /passed (that|it|this|the question)? ?on|get back to you/i.test(ai) ? r.needsYou : undefined; }
     }
     if (r.cancel) {
-      await run("UPDATE rz_bookings SET status='cancelled' WHERE id=? AND business_id=?", r.cancel, b.row.id);
+      await cal.cancel(r.cancel);
       if (mine) await tellOwner(b, c, `${c.name || c.phone} cancelled ${mine.service} on ${fmtSlot(mine.start)}.`);
       status = "open";
     }
     if (r.book) {
-      // Someone may have taken the time since it was offered
-      const clash = booked.some((x) => x.id !== r.cancel && Date.parse(x.start + ":00Z") < Date.parse(r.book!.start + ":00Z") + r.book!.minutes * 60_000 && Date.parse(x.start + ":00Z") + x.minutes * 60_000 > Date.parse(r.book!.start + ":00Z"));
-      if (clash) {
-        const st = JSON.parse(c.state) as ConvoState, slots = freeSlots(b.profile, booked, nowL, r.book.minutes, {}, 3);
+      // Booked only if the time is still free (someone may have taken it since it was offered)
+      if (!(await cal.book(r.book))) {
+        const st = JSON.parse(c.state) as ConvoState, slots = freeSlots(b.profile, (await calendarFor(b, c, today)).busy, nowL, r.book.minutes, {}, 3);
         r.state = { ...st, step: "slot", offered: slots, chosen: undefined, name: r.book.name };
         replies = [slots.length ? `Sorry, that time was just taken. Here are the next open times:\n${slots.map((s, i) => `${i + 1}) ${fmtSlot(s)}`).join("\n")}\nReply 1, 2 or 3.` : `Sorry, that time was just taken and we're now fully booked. Reply CALL and we'll phone you.`];
       } else {
-        await run("INSERT INTO rz_bookings (id, business_id, convo_id, phone, name, service, start, minutes, sim, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-          newId("rb"), b.row.id, c.id, c.phone, r.book.name, r.book.service, r.book.start, r.book.minutes, c.sim, now());
         name = r.book.name; status = "booked";
         await tellOwner(b, c, `New booking: ${r.book.name} (${c.phone}), ${r.book.service}, ${fmtSlot(r.book.start)}.`);
       }
@@ -202,7 +232,7 @@ async function verifiedForm(c: Context): Promise<Record<string, string> | null> 
 }
 const twiml = (c: Context, inner = "") => c.body(`<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`, 200, { "content-type": "text/xml" });
 const xml = (s: string) => s.replace(/[<>&'"]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[ch]!));
-const bizByNumber = async (n: string) => { const r = await get<BizRow>("SELECT id, name, owner_phone, number, profile, version FROM rz_businesses WHERE number=?", n); return r ? toBiz(r) : undefined; };
+const bizByNumber = async (n: string) => { const r = await get<BizRow>("SELECT id, name, owner_phone, number, profile, version FROM rz_businesses WHERE number=?", n); return r ? withLink(toBiz(r)) : undefined; };
 
 export const hooks = new Hono();
 hooks.onError(onError);
@@ -275,22 +305,28 @@ ringza.use("*", async (c, next) => {
   c.set("me", me);
   await next();
 });
-const myBiz = async (c: Context<{ Variables: { me: Me } }>) => toBiz((await get<BizRow>("SELECT id, name, owner_phone, number, profile, version FROM rz_businesses WHERE id=?", c.get("me").business_id))!);
+const bizById = async (id: string) => { const r = await get<BizRow>("SELECT id, name, owner_phone, number, profile, version FROM rz_businesses WHERE id=?", id); return r ? withLink(toBiz(r)) : undefined; };
+const myBiz = async (c: Context<{ Variables: { me: Me } }>) => (await bizById(c.get("me").business_id))!;
 
 ringza.get("/state", async (c) => {
-  const b = await myBiz(c), bid = b.row.id;
-  if (c.req.query("v") === String(b.row.version)) return c.json({ same: true, version: b.row.version });
+  const b = await myBiz(c), bid = b.row.id, version = `${b.row.version}.${b.szVersion ?? 0}`;
+  if (c.req.query("v") === version) return c.json({ same: true, version });
   const weekAgo = new Date(deps.now() - 7 * 864e5).toISOString(), today = `${saNow(deps.now()).toISOString().slice(0, 10)}T00:00`;
   const [convos, bookings, stats] = await Promise.all([
     all("SELECT id, phone, name, status, human, sim, unread, last_body, last_at FROM rz_convos WHERE business_id=? ORDER BY last_at DESC LIMIT 200", bid),
-    all("SELECT id, convo_id, phone, name, service, start, minutes, status, sim FROM rz_bookings WHERE business_id=? AND start >= ? ORDER BY start LIMIT 300", bid, today),
+    // Linked: real bookings are Slotza's (online, phoned-in and Ringza's); test bookings stay here
+    b.slotza
+      ? Promise.all([szBookings(b.slotza, today), all("SELECT id, convo_id, phone, name, service, start, minutes, status, sim FROM rz_bookings WHERE business_id=? AND sim=1 AND start >= ?", bid, today)])
+        .then(([sz, sim]) => [...sz.map((x) => ({ ...x, convo_id: null, sim: 0 })), ...sim].sort((x, y) => String((x as { start: string }).start).localeCompare(String((y as { start: string }).start))))
+      : all("SELECT id, convo_id, phone, name, service, start, minutes, status, sim FROM rz_bookings WHERE business_id=? AND start >= ? ORDER BY start LIMIT 300", bid, today),
     get<{ calls: number; texted: number; booked: number }>(`SELECT
       (SELECT COUNT(*) FROM rz_msgs WHERE business_id=? AND dir='call' AND via='call' AND at > ?) AS calls,
       (SELECT COUNT(DISTINCT convo_id) FROM rz_msgs WHERE business_id=? AND dir='in' AND via='sms' AND at > ?) AS texted,
-      (SELECT COUNT(*) FROM rz_bookings WHERE business_id=? AND sim=0 AND created_at > ?) AS booked`, bid, weekAgo, bid, weekAgo, bid, weekAgo),
+      (SELECT COUNT(*) FROM rz_bookings WHERE business_id=? AND sim=0 AND created_at > ?) + (SELECT COUNT(*) FROM sz_bookings WHERE business_id=? AND source='ringza' AND created_at > ?) AS booked`, bid, weekAgo, bid, weekAgo, bid, weekAgo, b.slotza ?? "", weekAgo),
   ]);
   return c.json({
-    version: b.row.version, me: { name: c.get("me").name, email: c.get("me").email },
+    version, me: { name: c.get("me").name, email: c.get("me").email },
+    slotza: b.slotza ? { linked: true, slug: b.slotzaSlug } : { linked: false },
     business: { name: b.name, owner_phone: b.row.owner_phone, number: b.row.number, profile: b.profile },
     connected: { number: Boolean(b.row.number), texts: twilioConfigured(), ai: claudeConfigured() },
     convos, bookings, stats,
@@ -322,6 +358,13 @@ const ProfileIn = z.object({
 ringza.put("/profile", async (c) => {
   const b = ProfileIn.parse(await c.req.json()), bid = c.get("me").business_id;
   await run("UPDATE rz_businesses SET name=?, owner_phone=?, profile=? WHERE id=?", b.name, b.owner_phone ? e164(b.owner_phone) ?? "" : "", JSON.stringify(b.profile), bid);
+  // Linked: hours, services and booking rules are the same in both apps, so they're saved to Slotza too
+  const biz = await myBiz(c);
+  if (biz.slotza) {
+    const sz = (await szRow(biz.slotza))!;
+    await run("UPDATE sz_businesses SET profile=? WHERE id=?", JSON.stringify({ ...szProfileOf(sz), ...sharedOf(b.profile) }), sz.id);
+    await szBump(sz.id);
+  }
   await bump(bid);
   return c.json({ ok: true });
 });
@@ -355,6 +398,15 @@ ringza.post("/convo/:id/done", async (c) => {
   return c.json({ ok: true });
 });
 ringza.post("/bookings/:id/cancel", async (c) => {
+  if ((c.req.param("id") ?? "").startsWith("szb")) {
+    const b = await myBiz(c), id = c.req.param("id") ?? "", { tell } = z.object({ tell: z.boolean().default(true) }).parse(await c.req.json());
+    const bk = b.slotza ? await get<{ phone: string; service: string; start: string }>("SELECT phone, service, start FROM sz_bookings WHERE id=? AND business_id=? AND status='booked'", id, b.slotza) : undefined;
+    if (!bk || !b.slotza) throw new RzError(404, "That booking isn't here.");
+    await szCancel(b.slotza, id);
+    if (tell && bk.phone) await textFromRingza(b, bk.phone, `Sorry, ${b.name} had to cancel your ${bk.service} on ${fmtSlot(bk.start)}. Reply BOOK to choose a new time.`);
+    await bump(b.row.id);
+    return c.json({ ok: true });
+  }
   const bid = c.get("me").business_id, bk = await get<{ id: string; convo_id: string; service: string; start: string }>("SELECT id, convo_id, service, start FROM rz_bookings WHERE id=? AND business_id=? AND status='booked'", c.req.param("id"), bid);
   if (!bk) throw new RzError(404, "That booking isn't here.");
   const { tell } = z.object({ tell: z.boolean().default(true) }).parse(await c.req.json());
@@ -384,6 +436,67 @@ ringza.post("/sim/clear", async (c) => {
   await run("DELETE FROM rz_msgs WHERE convo_id IN (SELECT id FROM rz_convos WHERE business_id=? AND sim=1)", bid);
   await run("DELETE FROM rz_bookings WHERE business_id=? AND sim=1", bid);
   await run("DELETE FROM rz_convos WHERE business_id=? AND sim=1", bid);
+  await bump(bid);
+  return c.json({ ok: true });
+});
+
+/* ---------- Slotza: the booking app, linked ---------- */
+const sharedOf = (p: Profile): SzProfile => ({ kind: p.kind, address: p.address, hours: p.hours, services: p.services, slot_minutes: p.slot_minutes, notice_hours: p.notice_hours, days_ahead: p.days_ahead });
+/** Text a customer from the Ringza number, in their conversation (so their replies, like CANCEL, are understood). */
+async function textFromRingza(b: RzBiz, phone: string, body: string) {
+  if (!b.row.number) return;
+  const c = await convoFor(b.row.id, phone, false);
+  if ((JSON.parse(c.state) as ConvoState).optout) return;
+  await textCustomer(b, c, body);
+  await run("UPDATE rz_convos SET last_body=?, last_at=? WHERE id=?", body.slice(0, 120), now(), c.id);
+}
+// Online bookings made in Slotza get a text from the Ringza number, and the owner is told
+szDeps.notify = async (szId, phone, customerText, ownerText) => {
+  const l = await get<{ business_id: string }>("SELECT business_id FROM rz_links WHERE slotza_id=?", szId);
+  const b = l ? await bizById(l.business_id) : undefined;
+  if (!b?.row.number) return;
+  if (customerText && phone) await textFromRingza(b, phone, customerText);
+  if (ownerText && b.row.owner_phone) await deps.send(b.row.owner_phone, b.row.number, `Ringza: ${ownerText}`);
+  await bump(b.row.id);
+};
+/** Ringza's own upcoming bookings move to Slotza, so there's one calendar. */
+async function moveBookings(bid: string, szId: string) {
+  const today = `${saNow(deps.now()).toISOString().slice(0, 10)}T00:00`;
+  const rows = await all<{ id: string; name: string; phone: string; service: string; start: string; minutes: number }>("SELECT id, name, phone, service, start, minutes FROM rz_bookings WHERE business_id=? AND sim=0 AND status='booked' AND start >= ?", bid, today);
+  for (const x of rows) {
+    await szBook(szId, { name: x.name, phone: x.phone, service: x.service, start: x.start, minutes: x.minutes, source: "ringza" }, true);
+    await run("UPDATE rz_bookings SET status='moved' WHERE id=?", x.id);
+  }
+  return rows.length;
+}
+async function link(c: Context<{ Variables: { me: Me } }>, szId: string) {
+  const bid = c.get("me").business_id;
+  if (await get("SELECT 1 FROM rz_links WHERE slotza_id=? AND business_id<>?", szId, bid)) throw new RzError(409, "That Slotza is already linked to another Ringza.");
+  await run("INSERT INTO rz_links (business_id, slotza_id, created_at) VALUES (?,?,?) ON CONFLICT (business_id) DO UPDATE SET slotza_id=excluded.slotza_id", bid, szId, now());
+  const moved = await moveBookings(bid, szId);
+  await bump(bid); await szBump(szId);
+  return c.json({ ok: true, moved });
+}
+// A new Slotza with Ringza's details and the same login
+ringza.post("/slotza/create", async (c) => {
+  const b = await myBiz(c), me = c.get("me");
+  if (b.slotza) throw new RzError(409, "You already have Slotza linked.");
+  const u = (await get<{ pw_hash: string }>("SELECT pw_hash FROM rz_users WHERE id=?", me.id))!;
+  const szId = await szCreate({ name: b.name, email: me.email, userName: me.name, pwHash: u.pw_hash, phone: b.row.owner_phone, profile: sharedOf(b.profile) })
+    .catch((e) => { throw e instanceof SzError ? new RzError(409, "You already have a Slotza account with this email. Use \"Link my Slotza\" instead.") : e; });
+  return link(c, szId);
+});
+// An existing Slotza: its login proves it's theirs. Its hours and services are used from now on.
+ringza.post("/slotza/link", async (c) => {
+  limit("szlink:" + c.get("me").business_id, 10, 15, "Too many tries. Wait 15 minutes and try again.");
+  const b = z.object({ email: z.string().trim().toLowerCase().max(120), password: z.string().max(200) }).parse(await c.req.json());
+  const u = await get<{ pw_hash: string; business_id: string }>("SELECT pw_hash, business_id FROM sz_users WHERE email=?", b.email);
+  if (!u || !verifyPassword(b.password, u.pw_hash)) throw new RzError(401, "Wrong Slotza email or password.");
+  return link(c, u.business_id);
+});
+ringza.post("/slotza/unlink", async (c) => {
+  const bid = c.get("me").business_id;
+  await run("DELETE FROM rz_links WHERE business_id=?", bid);
   await bump(bid);
   return c.json({ ok: true });
 });
