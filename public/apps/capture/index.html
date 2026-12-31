@@ -188,9 +188,14 @@ $('#go').addEventListener('click',async()=>{
     if(secs>20*60)throw new Error('That one is over 20 minutes: Capture is made for short videos.');
     chunksAll=Math.max(1,Math.ceil(secs/25));chunksDone=0;t0=Date.now();
     worker=worker||new Worker('worker.js',{type:'module'});
-    let last=Date.now();const guard=setInterval(()=>{if(Date.now()-last>60000)$('#progT').innerHTML+=' <span class="err">· This is slow: check your connection, or try Fast.</span>',last=Date.now()},5000);
+    // Watchdog: a download that goes quiet for 45 s has failed; listening can be slow on a phone, so there it only warns
+    let last=Date.now(),phase='download',warned=false,guard;
     const res=await new Promise((ok,no)=>{
-      worker.onmessage=({data:m})=>{last=Date.now();
+      guard=setInterval(()=>{const q=Date.now()-last;
+        if(phase==='download'&&q>45000)no(Object.assign(new Error("Couldn't download the speech model. Check your connection and try again."),{kill:true}));
+        else if(phase==='listen'&&q>120000&&!warned){warned=true;$('#progT').innerHTML+=' · still working, long videos take a while on a phone'}},3000);
+      let got=-1;
+      worker.onmessage=({data:m})=>{if(m.type!=='download'||m.loaded!==got){last=Date.now();got=m.loaded??got}if(m.type==='working')phase='listen';
         if(m.type==='download')progress(m.loaded/m.total*100,`Getting the speech model, first time only: ${(m.loaded/1048576).toFixed(0)} of ${(m.total/1048576).toFixed(0)} MB`);
         else if(m.type==='working')progress(chunksAll>1?3:null,`Listening… (${fmtDur(secs)} of sound)`);
         else if(m.type==='chunk'){chunksDone++;progress(chunksDone/chunksAll*100,`Listening… ${Math.min(100,Math.round(chunksDone/chunksAll*100))}%`)}
@@ -198,10 +203,10 @@ $('#go').addEventListener('click',async()=>{
       };
       worker.onerror=e=>no(new Error(e.message||'The speech model stopped. Try Fast, or a shorter video.'));
       worker.postMessage({audio,quality:$('#qual').value,language:$('#lang').value},[audio.buffer]);
-    }).finally(()=>clearInterval(guard));
+    }).finally(()=>{clearInterval(guard);if(worker)worker.onmessage=null});
     result={text:res.text.trim(),chunks:res.chunks.map(c=>({s:c.timestamp[0]??0,e:c.timestamp[1]??res.secs,t:c.text.trim()})).filter(c=>c.t),secs:res.secs,took:(Date.now()-t0)/1000};
     $('#prog').classList.add('hide');show('text');$('#res').classList.remove('hide');$('#res').scrollIntoView({behavior:'smooth',block:'start'});
-  }catch(e){progress(0,'<span class="err">'+esc(e.message||e)+'</span>');if(worker&&/stopped|memory/i.test(String(e.message))){worker.terminate();worker=null}}
+  }catch(e){console.warn('Capture failed:',e&&e.message);if(/load file|fetch|network/i.test(String(e.message)))e=Object.assign(new Error("Couldn't download the speech model. Check your connection and try again."),{kill:true});progress(0,'<span class="err">'+esc(e.message||e)+'</span>');if(worker&&(e.kill||/stopped|memory|fetch|download/i.test(String(e.message)))){worker.terminate();worker=null}}
   busy=false;$('#go').disabled=!file;
 });
 

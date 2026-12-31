@@ -1043,6 +1043,21 @@ async function saveProduct(p: Product): Promise<Product & { id: string }> {
 }
 const clean = (max: number) => z.string().trim().max(max).refine((v) => !/https?:|www\.|[<>{}]/i.test(v), "Just the product name, please (no links).");
 app.route("/api/stockly/home", home);
+
+// Speech models for Capture (public/apps/capture): passes through a fixed list of public Hugging Face files,
+// so the page downloads everything from this site (the decoder is over the 25 MB limit for a static file).
+const CAPTURE_MODELS = new Set(["Xenova/whisper-tiny", "Xenova/whisper-base"]);
+const CAPTURE_FILES = /^(config|generation_config|preprocessor_config|tokenizer|tokenizer_config)\.json$|^onnx\/(encoder_model|decoder_model_merged)_quantized\.onnx$/;
+app.get("/models/:org/:name/resolve/main/*", async (c) => {
+  const model = `${c.req.param("org")}/${c.req.param("name")}`, file = c.req.path.split("/resolve/main/")[1] ?? "";
+  if (!CAPTURE_MODELS.has(model) || !CAPTURE_FILES.test(file)) return c.text("Not found", 404);
+  const r = await fetch(`https://huggingface.co/${model}/resolve/main/${file}`, { cf: { cacheEverything: true, cacheTtl: 2592000 } } as RequestInit).catch(() => null);
+  if (!r || !r.ok || !r.body) return c.text("That model file isn't available right now.", 502);
+  const h: Record<string, string> = { "content-type": file.endsWith(".json") ? "application/json" : "application/octet-stream", "cache-control": "public, max-age=604800" };
+  const len = r.headers.get("content-length");
+  if (len) h["content-length"] = len;
+  return new Response(r.body, { headers: h });
+});
 app.get("/api/stockly/categories", (c) => c.json({ categories: CATEGORIES }));
 // Typed search (spelling mistakes allowed) over the shared catalogue. ?online=1 also asks Open Food Facts.
 app.get("/api/stockly/products", async (c) => {

@@ -1,6 +1,8 @@
 // Speech to text on the person's own device: Whisper (MIT) via Transformers.js (Apache 2.0) + ONNX Runtime Web (MIT)
 import { pipeline, env } from '/vendor/transformers/transformers.min.js';
 env.allowLocalModels = false;
+// Model files come through this site (/models/...), which fetches them from Hugging Face
+env.remoteHost = self.location.origin + '/models/';
 env.backends.onnx.wasm.wasmPaths = '/vendor/transformers/';
 const MODELS = { fast: 'Xenova/whisper-tiny', good: 'Xenova/whisper-base' };
 let asr = null, loaded = '';
