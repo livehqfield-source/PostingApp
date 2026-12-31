@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Capture: short video to text</title>
+<meta name="description" content="Turn a short video into text: TikTok, Reels or Shorts. Free, and the video never leaves your phone.">
+<meta name="theme-color" content="#16213a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316213a'/%3E%3Crect x='14' y='20' width='36' height='5' rx='2.5' fill='%23ffb547'/%3E%3Crect x='14' y='30' width='28' height='5' rx='2.5' fill='%23fff'/%3E%3Crect x='14' y='40' width='32' height='5' rx='2.5' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#16213a;--ink2:#2a3656;--amber:#ffb547;--amber2:#f59e0b;--paper:#f6f4ef;--card:#fff;--line:#e4e0d6;--mute:#6b7280;--ok:#15803d;--bad:#b91c1c}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
+header{background:var(--ink);color:#fff;padding:28px 18px 56px}
+.wrap{max-width:720px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.01em}
+.brand i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--amber);color:var(--ink);font-style:normal}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.1;margin:18px 0 8px;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--amber)}
+header p{margin:0;color:#c9d0e0;max-width:560px}
+main{margin-top:-36px;padding:0 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(22,33,58,.07);margin-bottom:14px}
+label.t{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=url],select{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-height:48px}
+input:focus,select:focus{outline:none;border-color:var(--ink2)}
+.drop{display:block;border:2px dashed #c9c3b4;border-radius:16px;padding:26px 16px;text-align:center;cursor:pointer;background:#fbfaf7;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--amber2);background:#fff8eb}
+.drop b{display:block;font-size:18px;margin:6px 0 2px}
+.drop small{color:var(--mute)}
+.drop input{display:none}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;min-height:46px;cursor:pointer;background:#eef0f5;color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff}
+.btn.amb{background:var(--amber);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.note{color:var(--mute);font-size:13px}
+.prev{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px;border-radius:12px;background:#f3f5fa}
+.prev img{width:64px;height:86px;object-fit:cover;border-radius:8px;flex:none;background:#dde}
+.prev .cap{font-size:14px;white-space:pre-wrap;word-break:break-word}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px}
+.bar{height:10px;border-radius:99px;background:#eceae3;overflow:hidden;margin:10px 0 6px}
+.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--amber2));transition:width .3s}
+.bar.busy span{width:35%!important;animation:slide 1.2s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{font:inherit;font-size:14px;font-weight:700;border:0;padding:8px 12px;border-radius:99px;background:#eef0f5;color:var(--ink);cursor:pointer}
+.tabs button.on{background:var(--ink);color:#fff}
+.out{white-space:pre-wrap;word-break:break-word;background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:420px;overflow:auto;font-size:15px}
+.out .ts{color:var(--amber2);font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;margin-right:8px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0 12px}
+.err{color:var(--bad);font-weight:600}
+.hide{display:none!important}
+.faq summary{font-weight:700;cursor:pointer;padding:6px 0}
+.faq p{margin:4px 0 10px;font-size:14px;color:#374151}
+footer{text-align:center;font-size:12px;color:var(--mute);padding:10px 14px 30px}
+footer a{color:inherit}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:480px){.opts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><i>≡</i>Capture</div>
+  <h1>Any short video to <em>text</em>, in seconds.</h1>
+  <p>Get the words from a TikTok, Reel or Short: for captions, blog posts, quotes or subtitles. Free, and the video never leaves your phone.</p>
+</div></header>
+<main><div class="wrap">
+
+<section class="card">
+  <label class="t" for="link">1. Video link <span class="note">(optional)</span></label>
+  <input type="url" id="link" placeholder="Paste a TikTok, Reels or Shorts link" autocomplete="off" inputmode="url">
+  <div id="prev" class="hide"></div>
+</section>
+
+<section class="card">
+  <label class="t">2. The video</label>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="video/*,audio/*">
+    <span style="font-size:30px" aria-hidden="true">🎬</span>
+    <b id="dropT">Choose a video</b>
+    <small id="dropS">or drop it here · MP4, MOV, M4A, MP3, WAV</small>
+  </label>
+  <div class="opts">
+    <div><label class="t" for="lang">Language spoken</label>
+      <select id="lang">
+        <option value="english">English</option><option value="afrikaans">Afrikaans</option><option value="swahili">Swahili</option>
+        <option value="spanish">Spanish</option><option value="portuguese">Portuguese</option><option value="french">French</option>
+        <option value="german">German</option><option value="dutch">Dutch</option><option value="italian">Italian</option>
+        <option value="hindi">Hindi</option><option value="arabic">Arabic</option><option value="chinese">Chinese</option>
+        <option value="japanese">Japanese</option><option value="korean">Korean</option><option value="russian">Russian</option>
+      </select></div>
+    <div><label class="t" for="qual">Quality</label>
+      <select id="qual">
+        <option value="fast">Fast (40 MB, first time only)</option>
+        <option value="good">Accurate (80 MB, first time only)</option>
+      </select></div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="go" disabled style="flex:1">Get the text</button></div>
+  <div id="prog" class="hide">
+    <div class="bar" id="bar"><span></span></div>
+    <div class="note" id="progT"></div>
+  </div>
+</section>
+
+<section class="card hide" id="res">
+  <div class="tabs"><button class="on" data-v="text">Text</button><button data-v="times">With times</button><button data-v="cap" id="tCap" class="hide">Post caption</button></div>
+  <div class="stats" id="stats"></div>
+  <div class="out" id="out" tabindex="0"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn amb" id="copy">Copy</button>
+    <button class="btn" id="dTxt">Download .txt</button>
+    <button class="btn" id="dSrt">Subtitles .srt</button>
+  </div>
+</section>
+
+<section class="card faq">
+  <details><summary>Why do I have to save the video first?</summary><p>Capture doesn't pull videos off other apps' servers. In TikTok, tap <b>Share → Save video</b> (or use the download option in Instagram or YouTube), then choose the saved video above. If the creator turned saving off, the video can't be used.</p></details>
+  <details><summary>Is my video uploaded anywhere?</summary><p>No. The speech is turned into text by a model that runs inside your browser. The only download is the model itself, the first time, from Hugging Face. After that it works from your phone's storage.</p></details>
+  <details><summary>How accurate is it?</summary><p>Clear speech comes out very well. Loud music, many people talking at once or heavy slang lower the accuracy: try <b>Accurate</b> and set the language. Always read it over before you post it.</p></details>
+  <details><summary>Can I use other people's words?</summary><p>Transcribe your own videos, or quote others with credit. Copying someone's content and posting it as your own can break copyright and the app's rules.</p></details>
+</section>
+
+</div></main>
+<footer>Capture by <a href="/" target="_blank" rel="noopener">HQ Live</a> · Speech model: OpenAI Whisper (MIT) · <a href="/vendor/transformers/LICENSE-transformers.txt">Transformers.js</a> · <a href="/vendor/transformers/LICENSE-onnxruntime.txt">ONNX Runtime</a> · Not made by or linked to TikTok, Instagram or YouTube.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let file=null,result=null,caption='',view='text',worker=null,busy=false,t0=0,chunksDone=0,chunksAll=1;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* ---------- 1. Link: the post's caption and creator through TikTok's public oEmbed (no video download) ---------- */
+let linkTimer;
+$('#link').addEventListener('input',()=>{clearTimeout(linkTimer);linkTimer=setTimeout(readLink,450)});
+async function readLink(){
+  const v=$('#link').value.trim(),p=$('#prev');caption='';$('#tCap').classList.add('hide');
+  if(!v){p.className='hide';return}
+  let u;try{u=new URL(v)}catch{p.className='prev';p.innerHTML='<span class="note">That doesn\'t look like a link.</span>';return}
+  const how=/tiktok\.com$/.test(u.hostname)?'In TikTok: <b>Share → Save video</b>.':/instagram\.com$/.test(u.hostname)?'In Instagram: save the Reel with a download option, or screen-record it.':/(youtube\.com|youtu\.be)$/.test(u.hostname)?'For a YouTube Short: download it from YouTube (Premium) or use your own upload.':'Save the video to your phone.';
+  const steps=`<ol class="steps"><li>${how}</li><li>Choose the saved video in step 2.</li></ol>`;
+  if(/tiktok\.com$/.test(u.hostname)){
+    p.className='prev';p.innerHTML='<span class="note">Looking up the post…</span>';
+    try{
+      const r=await fetch('https://www.tiktok.com/oembed?url='+encodeURIComponent(v));if(!r.ok)throw 0;const d=await r.json();
+      caption=d.title||'';if(caption)$('#tCap').classList.remove('hide');
+      p.innerHTML=`${d.thumbnail_url?`<img src="${esc(d.thumbnail_url)}" alt="" referrerpolicy="no-referrer">`:''}<div><b>${esc(d.author_name||'TikTok post')}</b><div class="cap">${esc(caption.slice(0,220))}${caption.length>220?'…':''}</div>${steps}</div>`;
+      return;
+    }catch{p.innerHTML='<div><span class="note">Couldn\'t read that post (it may be private or deleted).</span>'+steps+'</div>';return}
+  }
+  p.className='prev';p.innerHTML='<div>'+steps+'</div>';
+}
+
+/* ---------- 2. The file ---------- */
+function pick(f){
+  if(!f)return;
+  if(!/^(video|audio)\//.test(f.type)&&!/\.(mp4|mov|m4a|mp3|wav|webm|ogg|aac)$/i.test(f.name)){toast('Choose a video or audio file');return}
+  file=f;$('#dropT').textContent=f.name;$('#dropS').textContent=(f.size/1048576).toFixed(1)+' MB · tap to change';$('#go').disabled=busy;
+}
+$('#file').addEventListener('change',e=>pick(e.target.files[0]));
+const drop=$('#drop');
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+
+// Decode the sound track to 16 kHz mono, which the speech model needs
+async function toAudio(f){
+  const buf=await f.arrayBuffer();
+  let ctx;try{ctx=new AudioContext({sampleRate:16000})}catch{ctx=new AudioContext()}
+  let ab;try{ab=await ctx.decodeAudioData(buf)}catch{throw new Error("Couldn't read the sound in that file. Try saving the video again, or use an MP4.")}finally{ctx.close&&ctx.close()}
+  if(ab.sampleRate!==16000){const off=new OfflineAudioContext(1,Math.ceil(ab.duration*16000),16000);const s=off.createBufferSource();s.buffer=ab;s.connect(off.destination);s.start();ab=await off.startRendering()}
+  const n=ab.length,out=new Float32Array(n),ch=ab.numberOfChannels;
+  for(let c=0;c<ch;c++){const d=ab.getChannelData(c);for(let i=0;i<n;i++)out[i]+=d[i]/ch}
+  return out;
+}
+
+function progress(pct,text){$('#prog').classList.remove('hide');const b=$('#bar');if(pct==null){b.classList.add('busy')}else{b.classList.remove('busy');b.firstElementChild.style.width=Math.max(2,Math.min(100,pct))+'%'}$('#progT').innerHTML=text}
+
+$('#go').addEventListener('click',async()=>{
+  if(!file||busy)return;busy=true;$('#go').disabled=true;$('#res').classList.add('hide');
+  try{
+    progress(null,'Reading the sound…');
+    const audio=await toAudio(file),secs=audio.length/16000;
+    if(secs<0.5)throw new Error('That video has no sound to read.');
+    if(secs>20*60)throw new Error('That one is over 20 minutes: Capture is made for short videos.');
+    chunksAll=Math.max(1,Math.ceil(secs/25));chunksDone=0;t0=Date.now();
+    worker=worker||new Worker('worker.js',{type:'module'});
+    let last=Date.now();const guard=setInterval(()=>{if(Date.now()-last>60000)$('#progT').innerHTML+=' <span class="err">· This is slow: check your connection, or try Fast.</span>',last=Date.now()},5000);
+    const res=await new Promise((ok,no)=>{
+      worker.onmessage=({data:m})=>{last=Date.now();
+        if(m.type==='download')progress(m.loaded/m.total*100,`Getting the speech model, first time only: ${(m.loaded/1048576).toFixed(0)} of ${(m.total/1048576).toFixed(0)} MB`);
+        else if(m.type==='working')progress(chunksAll>1?3:null,`Listening… (${fmtDur(secs)} of sound)`);
+        else if(m.type==='chunk'){chunksDone++;progress(chunksDone/chunksAll*100,`Listening… ${Math.min(100,Math.round(chunksDone/chunksAll*100))}%`)}
+        else if(m.type==='done')ok(m);else if(m.type==='error')no(new Error(m.message));
+      };
+      worker.onerror=e=>no(new Error(e.message||'The speech model stopped. Try Fast, or a shorter video.'));
+      worker.postMessage({audio,quality:$('#qual').value,language:$('#lang').value},[audio.buffer]);
+    }).finally(()=>clearInterval(guard));
+    result={text:res.text.trim(),chunks:res.chunks.map(c=>({s:c.timestamp[0]??0,e:c.timestamp[1]??res.secs,t:c.text.trim()})).filter(c=>c.t),secs:res.secs,took:(Date.now()-t0)/1000};
+    $('#prog').classList.add('hide');show('text');$('#res').classList.remove('hide');$('#res').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){progress(0,'<span class="err">'+esc(e.message||e)+'</span>');if(worker&&/stopped|memory/i.test(String(e.message))){worker.terminate();worker=null}}
+  busy=false;$('#go').disabled=!file;
+});
+
+/* ---------- 3. The result ---------- */
+const pad=n=>String(n).padStart(2,'0');
+function fmtDur(s){s=Math.round(s);return s>=60?`${Math.floor(s/60)} min ${s%60} s`:`${s} s`}
+function clock(s){s=Math.max(0,s);return `${Math.floor(s/60)}:${pad(Math.floor(s%60))}`}
+function srtTime(s){s=Math.max(0,s);const ms=Math.round(s*1000);return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${String(ms%1000).padStart(3,'0')}`}
+function asText(){return result.text}
+function asTimes(){return result.chunks.map(c=>`[${clock(c.s)}] ${c.t}`).join('\n')}
+function asSrt(){return result.chunks.map((c,i)=>`${i+1}\n${srtTime(c.s)} --> ${srtTime(Math.max(c.e,c.s+.5))}\n${c.t}\n`).join('\n')}
+function show(v){
+  view=v;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const o=$('#out');
+  if(v==='times')o.innerHTML=result.chunks.map(c=>`<div><span class="ts">${clock(c.s)}</span>${esc(c.t)}</div>`).join('')||'<span class="note">No timed lines.</span>';
+  else if(v==='cap')o.textContent=caption;
+  else o.textContent=result.text||'No speech found in this video.';
+  const words=(result.text.match(/\S+/g)||[]).length;
+  $('#stats').innerHTML=`<span>${words} words</span><span>${fmtDur(result.secs)} of video</span><span>done in ${result.took.toFixed(0)} s</span>`;
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+function current(){return view==='times'?asTimes():view==='cap'?caption:asText()}
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(current());toast('Copied')}catch{const r=document.createRange();r.selectNodeContents($('#out'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected: press copy')}});
+function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const base=()=>(file?file.name.replace(/\.[^.]+$/,''):'capture').slice(0,60)||'capture';
+$('#dTxt').addEventListener('click',()=>save(base()+'.txt',view==='times'?asTimes():view==='cap'?caption:asText()));
+$('#dSrt').addEventListener('click',()=>save(base()+'.srt',asSrt()));
+</script>
+</body>
+</html>
