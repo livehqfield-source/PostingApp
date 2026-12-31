@@ -1,6 +1,6 @@
 // LiveHQ on Cloudflare Workers (free plan): the whole posting app plus HQ Live's website.
 // - The website's ready-made pages (_site/, built by `npm run pages`) are served by Cloudflare directly.
-// - Everything else (/api, /app, /login, /review, /m photos and videos) goes to the same app that runs on
+// - Everything else (/api, /app, /login, /review, /m photos and videos, /models speech models for Capture) goes to the same app that runs on
 //   Render (src/app.ts); wrangler.jsonc lists those paths under run_worker_first.
 // - Instead of a timer, Cloudflare wakes the worker every minute (the cron in wrangler.jsonc) to publish
 //   what's due, and every 5 and 15 minutes to refresh channels and numbers.
@@ -49,7 +49,7 @@ const plainFetch = globalThis.fetch.bind(globalThis);
 };
 runtime.ratePresence = makeRater(() => (globalThis as unknown as { PRESENCE: Presence }).PRESENCE, assertPublicUrl);
 
-const APP_PATHS = /^\/(api|app|login|review|m)(\/|$|\.)|^\/app\.js$/;
+const APP_PATHS = /^\/(api|app|login|review|m|models)(\/|$|\.)|^\/app\.js$/;
 
 export default {
   fetch(req: Request, env: Env, ctx: Ctx) {
