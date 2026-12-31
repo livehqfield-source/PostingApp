@@ -29,6 +29,7 @@ export const RINGZA_SCHEMA = [
   "CREATE INDEX IF NOT EXISTS rz_msgs_business ON rz_msgs (business_id, at)",
   "CREATE TABLE IF NOT EXISTS rz_bookings (id TEXT PRIMARY KEY, business_id TEXT NOT NULL, convo_id TEXT NOT NULL, phone TEXT NOT NULL, name TEXT NOT NULL, service TEXT NOT NULL, start TEXT NOT NULL, minutes INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'booked', sim INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS rz_bookings_business ON rz_bookings (business_id, start)",
+  "CREATE TABLE IF NOT EXISTS rz_locks (convo_id TEXT PRIMARY KEY, until TEXT NOT NULL)",
 ].join(";\n") + ";";
 
 class RzError extends Error { constructor(public status: 400 | 401 | 403 | 404 | 409 | 429, msg: string) { super(msg); } }
@@ -105,8 +106,24 @@ async function tellOwner(b: Biz & { row: BizRow }, c: Convo, body: string) {
   await deps.send(b.row.owner_phone, b.row.number, `Ringza: ${body}`);
 }
 
+/** One message at a time per conversation: two texts sent close together would otherwise both read the same
+ *  state (and on Cloudflare they can run in different places, so the lock lives in the database). */
+async function oneAtATime<T>(convoId: string, fn: () => Promise<T>): Promise<T> {
+  let held = false;
+  for (let i = 0; i < 16 && !held; i++) {
+    const t = Date.now();
+    held = (await run("INSERT INTO rz_locks (convo_id, until) VALUES (?,?) ON CONFLICT (convo_id) DO UPDATE SET until=excluded.until WHERE rz_locks.until < ?", convoId, new Date(t + 20_000).toISOString(), new Date(t).toISOString())).changes > 0;
+    if (!held) await new Promise((r) => setTimeout(r, 600));
+  }
+  try { return await fn(); } finally { if (held) await run("DELETE FROM rz_locks WHERE convo_id=?", convoId); }
+}
+
 /** A missed call: text the caller back (not twice within 10 minutes). */
 export async function missedCall(b: Biz & { row: BizRow }, phone: string, sim = false) {
+  const c0 = await convoFor(b.row.id, phone, sim);
+  return oneAtATime(c0.id, () => missedCallNow(b, phone, sim));
+}
+async function missedCallNow(b: Biz & { row: BizRow }, phone: string, sim: boolean) {
   const c = await convoFor(b.row.id, phone, sim), st = JSON.parse(c.state) as ConvoState;
   const recent = await get("SELECT 1 FROM rz_msgs WHERE convo_id=? AND dir='call' AND at > ?", c.id, new Date(deps.now() - 10 * 60_000).toISOString());
   await addMsg(c, "call", "Missed call", sim ? "sim" : "call");
@@ -117,6 +134,10 @@ export async function missedCall(b: Biz & { row: BizRow }, phone: string, sim = 
 }
 /** A text from a customer: answer it, book it, or hand it to the owner. */
 export async function inbound(b: Biz & { row: BizRow }, phone: string, body: string, sim = false) {
+  const c0 = await convoFor(b.row.id, phone, sim);
+  return oneAtATime(c0.id, () => inboundNow(b, phone, body, sim));
+}
+async function inboundNow(b: Biz & { row: BizRow }, phone: string, body: string, sim: boolean) {
   const c = await convoFor(b.row.id, phone, sim);
   await addMsg(c, "in", body.slice(0, 1600), sim ? "sim" : "sms");
   let status = c.status === "closed" ? "open" : c.status, name = c.name;

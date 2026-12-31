@@ -116,6 +116,12 @@ test("a missed call is texted back, questions are answered and the customer book
   await say("great thanks", "085 333 4444");
   assert.equal((await lastOut(sandy, third.id)).length, n, "taken over: no automatic reply");
 
+  // Two texts sent at the same moment are handled one after the other
+  const [r1, r2] = await Promise.all([sandy("POST", "/sim/text", { phone: "086 777 8888", text: "book a colour" }), new Promise((ok) => setTimeout(ok, 5)).then(() => sandy("POST", "/sim/text", { phone: "086 777 8888", text: "1" }))]);
+  const outs = await lastOut(sandy, (r1 as any).json.convo);
+  assert.match(outs[0], /Colour: here are the next open times/);
+  assert.match(outs[1], /What name should I put the booking under/);
+
   assert.equal((await sandy("POST", "/sim/clear", {})).status, 200);
   st = (await sandy("GET", "/state")).json;
   assert.equal(st.convos.length, 0);

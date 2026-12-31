@@ -130,7 +130,8 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS fridgee_usage (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who))");
   await db.execute("CREATE TABLE IF NOT EXISTS gumroad_products (product_id TEXT PRIMARY KEY, theme TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
 }
-const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString()).digest("hex").slice(0, 16);
+// Includes the Stockly and Ringza table lists (other files), so changing them re-runs the setup too
+const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString() + migrateHome.toString() + RINGZA_SCHEMA).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;
 /** Resolves once the schema exists. Every query waits for it. Started by the first query, not at load
  *  (Cloudflare doesn't allow network calls while a worker is loading). */
