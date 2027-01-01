@@ -548,7 +548,7 @@ async function webStats() {
   const s = await api('GET', `/api/site-stats?site=${site.id}&days=${range}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Johannesburg')}`);
   const k = s.kpis;
   const ch = c => c === null ? '<span class="up">new</span>' : c === 0 ? '<span class="note">no change</span>' : `<span class="${c > 0 ? 'up' : 'dn'}">${c > 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`;
-  const head = `<div class="head"><div><h2 style="margin:0 0 4px">${site.name}</h2><p class="sub">Visitors to ${games ? 'the games and overlays site' : 'your website'} in the last ${range} days, compared with the ${range} days before. Your own visits aren't counted.</p></div>
+  const head = `<div class="head"><div><p class="sub">Visitors to ${games ? 'the games and overlays site' : 'your website'} in the last ${range} days, compared with the ${range} days before. Your own visits aren't counted.</p></div>
   <div class="row" role="group" aria-label="Date range">${[7, 30, 90].map(r => `<button class="btn${range === r ? ' pri' : ''}" data-act="range" data-r="${r}">${r} days</button>`).join('')}<a class="btn" href="${site.url}" target="_blank" rel="noopener">Open the website</a></div></div>`;
   const kpis = `<div class="kpis">
   <div class="kpi"><div class="k">Visitors</div><div class="v">${kf(k.visitors.value)}</div>${ch(k.visitors.change)}</div>
@@ -1130,7 +1130,7 @@ const handlers = {
   async regen(el) { const o = ui.c.out[+el.dataset.i]; o.v++; const r = await api('POST', '/api/ai/variant', { source: ui.c.src, platform: o.platform, tone: ui.c.tone, variant: o.v, brandId: ui.c.brandId }); o.text = r.text; render(); },
   crem(el) { const o = ui.c.out.splice(+el.dataset.i, 1)[0]; ui.c.plats = ui.c.plats.filter(p => p !== o.platform); render(); },
   schedall() { return pushOuts('scheduled'); }, sendall() { return pushOuts('approval'); },
-  async webopen(el) { ui.webSite = el && el.dataset.site || 'agency'; $('#webbody').innerHTML = webHtml = '<p class="sub">Loading…</p>'; $('#webpop').showModal(); $('#webpop').scrollTop = 0; await loadWeb(); },
+  async webopen(el) { ui.webSite = el && el.dataset.site || 'agency'; $('#webh').textContent = webSite().name + ' website'; $('#webbody').innerHTML = webHtml = '<p class="sub">Loading…</p>'; $('#webpop').showModal(); $('#webpop').scrollTop = 0; await loadWeb(); },
   webclose() { closeWeb(); }, webretry() { return loadWeb(); },
   range(el) { ui.range = +el.dataset.r; return $('#webpop').open ? loadWeb() : render(); }, explain() { ui.explain = true; toast('Asking Claude…'); render(); },
   apsel(el) { ui.ap = el.dataset.id; render(); },
