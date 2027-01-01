@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-chat: Twitch, Kick, YouTube and TikTok LIVE chat in one window · HQ Live</title>
+<meta name="description" content="Multi-chat puts your Twitch, Kick, YouTube and TikTok LIVE chat in one window, with every platform's viewers added up. 10 free tester spots, with a free lifetime copy.">
+<link rel="canonical" href="https://hqlive.hq-live-639.workers.dev/multi-chat/">
+<meta property="og:title" content="Multi-chat: all your stream chats in one window">
+<meta property="og:description" content="Twitch, Kick, YouTube and TikTok LIVE chat together. 10 tester spots, free for life.">
+<meta property="og:image" content="https://hqlive.hq-live-639.workers.dev/img/multichat/dock.webp">
+<link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@200;400&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/multi-chat/page.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav">
+  <div class="container">
+    <a class="mark" href="/multi-chat/">Multi-chat<small>by HQ Live</small></a>
+    <nav class="nav-links" aria-label="Multi-chat">
+      <a href="#how">How it works</a>
+      <a href="#questions">Questions</a>
+      <a class="btn btn--primary" href="#claim">Claim a spot</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="h1">
+    <div class="container">
+      <div>
+        <h1 id="h1">Every stream chat, one window</h1>
+        <p class="lead">Twitch, Kick, YouTube and TikTok LIVE, merged into one dock.</p>
+      </div>
+
+      <div class="claim" id="claim">
+        <div class="count">
+          <span class="figure num" id="left">10</span>
+          <p><b id="leftLabel">Tester spots</b>Free for life</p>
+        </div>
+        <div id="claimBox">
+          <form id="mcf" novalidate>
+            <div class="field"><label for="mcn">Your name</label><input type="text" id="mcn" maxlength="60" autocomplete="name" required></div>
+            <fieldset class="field">
+              <legend>Where do you stream?</legend>
+              <div class="plats">
+                <label><input type="checkbox" name="mcp" value="TikTok">TikTok</label>
+                <label><input type="checkbox" name="mcp" value="Twitch">Twitch</label>
+                <label><input type="checkbox" name="mcp" value="YouTube">YouTube</label>
+                <label><input type="checkbox" name="mcp" value="Kick">Kick</label>
+                <label><input type="checkbox" name="mcp" value="Other">Other</label>
+              </div>
+            </fieldset>
+            <div class="field"><label for="mcc">WhatsApp, email or Discord name</label><input type="text" id="mcc" maxlength="120" required></div>
+            <input class="hp" type="text" id="mcw" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="btn btn--primary" type="submit" id="mcgo">Claim my tester spot</button>
+            <p class="msg" id="mcmsg" role="alert"></p>
+            <p class="fine">We only use this to run the beta and send you your copy.</p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="how" aria-labelledby="howH">
+    <div class="container">
+      <div class="sec-head">
+        <h2 id="howH">What you see while you stream</h2>
+        <p>An example chat with every platform on.</p>
+      </div>
+      <div class="run">
+        <figure class="shot">
+          <img src="/img/multichat/dock.webp" width="880" height="1000" alt="The Multi-chat window: 286 watching across TikTok, Twitch, YouTube and Kick, with messages and gifts from all four in one list" loading="lazy">
+          <figcaption>Example messages, not a real stream</figcaption>
+        </figure>
+        <ol class="moments">
+          <li><h3>One viewer count</h3><p>Everyone watching, on every platform, added up live.</p></li>
+          <li><h3>No repeats</h3><p>If a relay bot posts the same message on two platforms, you see it once.</p></li>
+          <li><h3>Gifts stand out</h3><p>TikTok gifts, Twitch bits, YouTube Super Chats and Kick subs, marked in each platform’s colour.</p></li>
+          <li><h3>First-timers</h3><p>One tap shows only the people chatting with you for the first time.</p><img src="/img/multichat/first.webp" width="880" height="400" alt="The First-timers filter showing two new chatters" loading="lazy"></li>
+          <li><h3>On your stream</h3><p>Click a message and it pops up on stream, through one link you add to OBS or TikTok LIVE Studio.</p><img src="/img/multichat/popup.webp" width="920" height="420" alt="A chat message shown as a pop-up card on stream" loading="lazy"></li>
+          <li><h3>Chat holds still</h3><p>It pauses while your mouse is on it, so nothing jumps while you read.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="dealH">
+    <div class="container">
+      <div class="sec-head"><h2 id="dealH">The beta</h2></div>
+      <dl class="sheet">
+        <div><dt>Spots</dt><dd>10, then a waiting list</dd></div>
+        <div><dt>Price for testers</dt><dd>Free, for life</dd></div>
+        <div><dt>What we ask</dt><dd>Stream with it, tell us what breaks</dd></div>
+        <div><dt>Twitch, Kick, YouTube</dt><dd>Open to anyone now</dd></div>
+        <div><dt>TikTok LIVE</dt><dd>With your tester code</dd></div>
+        <div><dt>Coming in the beta</dt><dd>Type once, send everywhere<span>TikTok doesn’t let outside apps post, so TikTok stays read-only.</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec qs" id="questions" aria-labelledby="qH">
+    <div class="container">
+      <div class="sec-head"><h2 id="qH">Questions</h2></div>
+      <details><summary>Do I need to install anything?</summary><p>No. It runs in a browser tab or as a dock inside OBS.</p></details>
+      <details><summary>Does it need my passwords?</summary><p>No. For Twitch and Kick you type your channel name. YouTube uses a free key from your own Google account, and the setup walks you through it.</p></details>
+      <details><summary>What if a platform won’t connect?</summary><p>Setup checks each account as you go and tells you exactly what to fix.</p></details>
+      <details><summary>What if something breaks mid-stream?</summary><p><a href="https://wa.me/27674072899?text=Hi%20HQ%20Live%2C%20a%20question%20about%20the%20Multi-chat%20beta%3A" target="_blank" rel="noopener">WhatsApp us on 067 407 2899</a>. Fixing that is what the beta is for.</p></details>
+    </div>
+  </section>
+
+  <section class="sec close" aria-labelledby="addH">
+    <div class="container">
+      <div>
+        <h2 id="addH">Add it to OBS once</h2>
+        <ol>
+          <li>In OBS, open Docks, then Custom Browser Docks.</li>
+          <li>Name it Multi-chat and paste the link.</li>
+          <li>Press Setup and tick where you stream.</li>
+        </ol>
+      </div>
+      <div class="paste">
+        <p>The link to paste</p>
+        <code id="link">https://hqlive.hq-live-639.workers.dev/plugins/multichat/</code>
+        <div class="row">
+          <button class="btn" type="button" id="copy">Copy the link</button>
+          <a class="btn btn--primary" href="#claim">Claim a spot</a>
+        </div>
+        <img src="/img/multichat/setup.webp" width="880" height="740" alt="Multi-chat setup, step 1: tick TikTok, Twitch, YouTube or Kick" loading="lazy">
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <div>
+      <a class="mark" href="/multi-chat/">Multi-chat<small>by HQ Live</small></a>
+      <p>Made in South Africa by HQ Live. Not made by, or connected to, Twitch, Kick, YouTube or TikTok.</p>
+    </div>
+    <ul>
+      <li><a href="/hub/#games">TikTok LIVE games</a></li>
+      <li><a href="/hub/#overlays">Overlays</a></li>
+      <li><a href="/">HQ Live</a></li>
+      <li><a href="https://wa.me/27674072899" target="_blank" rel="noopener">WhatsApp us</a></li>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/terms">Terms</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let full = false;
+  async function spots() {
+    try {
+      const j = await (await fetch("/api/multichat/beta", { cache: "no-store" })).json();
+      full = !j.left;
+      $("#left").textContent = j.left;
+      $("#leftLabel").textContent = j.left === 1 ? "Tester spot left" : full ? "Spots left: join the waiting list" : "Tester spots left";
+      if (full && $("#mcgo")) $("#mcgo").textContent = "Join the waiting list";
+    } catch {}
+  }
+  spots();
+
+  function done(j) {
+    const box = $("#claimBox");
+    if (j.waitlist) {
+      box.innerHTML = `<div class="done"><h3>You're on the waiting list</h3><p class="fine">${j.again ? "You signed up already. " : ""}All 10 spots are taken. If one opens, we'll message you. Twitch, Kick and YouTube work without a code: <a href="/plugins/multichat/">open Multi-chat</a>.</p></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="done"><h3>${j.again ? "Here's your code again" : "You're in"}</h3><p class="fine">Your tester code. Multi-chat asks for it to connect TikTok.</p><div class="code" id="code">${esc(j.code || "")}</div>
+      <div class="row"><button class="btn" type="button" id="copyCode">Copy code</button><a class="btn btn--primary" href="/plugins/multichat/">Open Multi-chat</a></div>
+      <ol><li>Open Multi-chat and follow the setup.</li><li>Add it to OBS as a dock, or keep it in a tab.</li><li>WhatsApp us what breaks.</li></ol></div>`;
+    $("#copyCode").onclick = () => navigator.clipboard.writeText(j.code).then(() => ($("#copyCode").textContent = "Copied"), () => {});
+    spots();
+  }
+
+  $("#mcf").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#mcmsg"), go = $("#mcgo");
+    const body = { name: $("#mcn").value.trim(), platforms: [...document.querySelectorAll("input[name=mcp]:checked")].map((x) => x.value), contact: $("#mcc").value.trim(), website: $("#mcw").value };
+    $("#mcn").removeAttribute("aria-invalid"); $("#mcc").removeAttribute("aria-invalid");
+    if (!body.name) { msg.textContent = "Add your name."; $("#mcn").setAttribute("aria-invalid", "true"); $("#mcn").focus(); return; }
+    if (!body.platforms.length) { msg.textContent = "Tick where you stream."; return; }
+    if (body.contact.length < 3) { msg.textContent = "Add a WhatsApp number, email or Discord name so we can reach you."; $("#mcc").setAttribute("aria-invalid", "true"); $("#mcc").focus(); return; }
+    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Saving your spot";
+    try {
+      const r = await fetch("/api/multichat/beta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "That didn't work. Try again, or WhatsApp us on 067 407 2899.");
+      done(j);
+    } catch (err) {
+      msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = full ? "Join the waiting list" : "Claim my tester spot";
+    }
+  });
+
+  $("#copy").addEventListener("click", () => navigator.clipboard.writeText($("#link").textContent.trim()).then(() => ($("#copy").textContent = "Copied"), () => {}));
+
+  try { fetch("/api/hit", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "view", path: "/multi-chat", referrer: document.referrer }) }); } catch {}
+})();
+</script>
+</body>
+</html>
