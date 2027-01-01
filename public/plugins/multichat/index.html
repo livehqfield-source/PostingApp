@@ -233,7 +233,15 @@ function row(m) {
     : `${badges}<span class="n" style="color:${esc(safeColor(m.user.color))}">${esc(m.user.name)}</span>${m.html}`;
   return `<div class="m${m.kind === 'gift' ? ' gift' : ''}${m.gone ? ' gone' : ''}" id="m${m.uid}" data-uid="${m.uid}" style="--c:var(--${m.platform})"><span class="p">${P[m.platform].tag}</span><div class="b">${body}<span class="t">${time}</span></div></div>`;
 }
-const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#e8e3ff';
+const safeColor = c => {
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c || '')) return '#e8e3ff';
+  let h = c.slice(1); if (h.length === 3) h = h.replace(/./g, x => x + x);
+  let [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+  // names chosen in a dark colour are unreadable on the dark dock, so lift them towards white
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum < 0.45) { const k = (0.45 - lum) / 0.45 * 0.75 + 0.25; [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * k)); }
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+};
 const list = $('#list');
 function nearBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 60; }
 function append(m) {
