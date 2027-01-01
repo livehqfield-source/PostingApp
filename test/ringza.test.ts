@@ -189,6 +189,16 @@ test("the AI answers only from the business's facts, and everything else goes to
   runtime.textAi = null;
 });
 
+test("two questions in one message go to the AI, with the usual answer as a back-up", async () => {
+  const o = owner("10.8.8.8"); await o("POST", "/signup", { name: "Two", business: "Two Q", email: "twoq@example.com", password: "goodpassword" });
+  await o("PUT", "/profile", { name: "Two Q", owner_phone: "", profile: PROFILE });
+  const q = "My daughter is 5, can she come to you and can I leave my car nearby?";
+  aiReply = "Yes, and there's free parking right outside.";
+  assert.deepEqual(await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0191", text: q })).json.convo), [aiReply]);
+  aiReply = null;
+  assert.match((await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0192", text: q })).json.convo))[0], /12 Main Rd/);
+});
+
 test("giving a business a number points it at Ringza, and only a number that can do calls and texts", async () => {
   process.env.TWILIO_ACCOUNT_SID = "AC1"; process.env.TWILIO_AUTH_TOKEN = "tok";
   const pointed: string[] = [];

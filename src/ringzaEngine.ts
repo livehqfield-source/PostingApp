@@ -222,7 +222,8 @@ export function respond(b: Biz, state: ConvoState, text: string, ctx: Ctx): Resu
   // A fresh message
   if (has(low, RE.book) || readPref(low, ctx.now).day) return startBooking(b, st, text, ctx);
   const a = answer(b, low, text);
-  if (a) return { state: st, replies: [a] };
+  // A longer message often asks more than one thing: the AI answers it all when it can, otherwise this answer is sent
+  if (a) return { state: st, replies: [a], askAi: low.split(" ").length > 8 };
   if (has(low, RE.thanks)) return { state: st, replies: ["You're welcome!"] };
   if (has(low, RE.hello) && low.split(" ").length <= 4) return { state: st, replies: [`Hi! This is ${b.name}. How can we help? Reply BOOK to book${b.profile.services.length ? ", PRICES for prices" : ""} or CALL and ${owner(b)} will phone you.`] };
   return { state: st, askAi: true, replies: [`Thanks! I've passed that on to ${owner(b)}, who'll get back to you. Meanwhile I can tell you our prices or hours, or book you in: reply BOOK.`], needsYou: text.slice(0, 160) };

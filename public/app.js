@@ -651,7 +651,7 @@ async function vResearch() {
 }
 const briefText = b => [`${b.name}: call brief`, '', b.summary, b.customers, ...(b.opener ? ['', 'Start with: ' + b.opener] : []),
   ...(b.needs.length ? ['', 'What they probably need'] : []), ...b.needs.map((n, i) => `${i + 1}. ${n.need}${n.why ? ` (${n.why})` : ''}`),
-  ...(b.questions.length ? ['', 'Ask them'] : []), ...b.questions.map(q => '- ' + q), ...(b.offers.length ? ['', 'What they offer: ' + b.offers.join(', ')] : []),
+  ...(b.questions.length ? ['', 'Ask them'] : []), ...b.questions.map(q => '- ' + q), ...(b.offers.length ? ['', 'What they sell: ' + b.offers.join(', ')] : []),
   ...(b.people.length ? ['People: ' + b.people.join('; ')] : []), '', ...b.facts.map(f => `${f.label}: ${f.value}`),
   ...(b.gaps.length ? ['', 'Seen in the online check'] : []), ...b.gaps.map(g => '- ' + g)].filter((x, i, a) => x || a[i - 1]).join('\n');
 function briefPage(b) {
@@ -662,7 +662,7 @@ function briefPage(b) {
   ${b.note ? `<div class="warn" style="margin:12px 0">${esc(b.note)}</div>` : ''}
   ${b.opener ? `<div class="panel tint" style="margin:14px 0"><h3>Start the call with</h3><p style="margin:6px 0 0;font-size:17px">“${esc(b.opener)}”</p></div>` : ''}
   <div class="briefg">${box('What they probably need', b.needs.length ? `<ol class="bl">${b.needs.map(n => `<li><b>${esc(n.need)}</b>${n.why ? `<span class="note" style="display:block;margin:2px 0 0">${esc(n.why)}</span>` : ''}</li>`).join('')}</ol>` : '')}
-  ${box('Ask them', ul(b.questions))}${box('What they offer', ul(b.offers))}${box('People', ul(b.people))}
+  ${box('Ask them', ul(b.questions))}${box('What they sell', ul(b.offers))}${box('People', ul(b.people))}
   ${box('Contact', b.facts.length ? `<dl class="bf">${b.facts.map(f => `<dt>${esc(f.label)}</dt><dd>${httpUrl(f.value) ? `<a href="${esc(f.value)}" target="_blank" rel="noopener">${esc(f.value)}</a>` : esc(f.value)}</dd>`).join('')}</dl>` : '')}
   ${box(`Online check${b.score != null ? `: ${b.score}/5` : ''}`, ul(b.gaps))}</div>
   <p class="note">${b.written === 'ai' ? 'Written by AI from ' + (b.pages.length ? `their website (${b.pages.length} page${b.pages.length === 1 ? '' : 's'})` : 'their message') + '. Check anything important before you say it.' : 'From the automatic checks.'} ${esc(fmtWhen(b.createdAt))}</p></div>`;

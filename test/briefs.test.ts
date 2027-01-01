@@ -41,9 +41,11 @@ test("a brief reads the website's own pages and keeps facts apart from what the 
   assert.ok(!pageText(HOME).includes("secret"));
   const a = client();
   await a("POST", "/api/auth/signup", { name: "A", email: "a@example.com", password: "correct horse" });
-  answer = JSON.stringify({ summary: "Glow Hair is a salon in Hatfield.", customers: "Locals", people: ["Zanele Dube, owner"], offers: ["Cuts", "Colour"], needs: [{ need: "Online bookings", why: "The site has no way to book." }, { bad: 1 }], opener: "I saw you do colour in Hatfield.", questions: ["How do people book?"] });
+  answer = JSON.stringify({ summary: "Glow Hair is a salon in Hatfield.", customers: "Locals", people: ["Zanele Dube, owner"], lead_sells: ["Cuts", "Booking apps", "Colour"], already_has: ["a website"], needs: [{ need: "A booking app", proof: "Not built for phones", why: "Hard to book from a phone." }, { need: "A call centre", proof: "We miss many calls", why: "Made up." }, { need: "A website", proof: "cut and colour hair", why: "They have one." }, { bad: 1 }], opener: "I saw you do colour in Hatfield.", questions: ["How do people book?"] });
   const b = (await a("POST", "/api/briefs", { name: "Glow Hair", website: "glow.example", selling: "Booking apps" })).json;
   assert.equal(b.written, "ai");
+  assert.deepEqual(b.offers, ["Cuts", "Colour"], "not what the seller offers");
+  assert.equal(b.needs[0].need, "A booking app", "only needs with real proof, and not what they already have");
   assert.deepEqual([b.people[0], b.needs.length, b.score, b.pages.length], ["Zanele Dube, owner", 1, 2.4, 3]);
   assert.ok(asked.includes("Booking apps") && asked.includes("Zanele Dube") && !asked.includes("secret"));
   assert.ok(read.every((u) => u.startsWith("https://glow.example")), "only their own website");
