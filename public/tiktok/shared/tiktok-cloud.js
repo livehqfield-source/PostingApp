@@ -20,7 +20,7 @@
   function normalize(m, emit) {
     const d = m && m.data; if (!d) return;
     switch (m.type) {
-      case 'WebcastChatMessage': return emit({ type: 'comment', user: who(d.user), text: d.comment || '' });
+      case 'WebcastChatMessage': return emit({ type: 'comment', user: who(d.user), text: d.comment || '', id: String(d.common?.msgId || d.msgId || '') });
       case 'WebcastLikeMessage': return emit({ type: 'like', user: who(d.user), count: d.likeCount || 1 });
       case 'WebcastSocialMessage': {
         const key = String(d.common?.displayText?.key || d.action || '');
@@ -35,7 +35,7 @@
         // Streakable gifts (type 1) send many updates while the combo runs; only count the final one.
         if (g.giftType === 1 && !d.repeatEnd) return;
         const count = d.repeatCount || 1;
-        return emit({ type: 'gift', user: who(d.user), count, diamonds: (g.diamondCount || 1) * count, gift: g.giftName || 'Gift' });
+        return emit({ type: 'gift', user: who(d.user), count, diamonds: (g.diamondCount || 1) * count, gift: g.giftName || 'Gift', image: g.giftImage?.giftPictureUrl || d.gift?.image?.url?.[0] || '' });
       }
       case 'WebcastControlMessage': {
         const a = d.action;
@@ -54,12 +54,12 @@
 
   window.TikTokCloud = {
     /** Connects to @user's LIVE and calls onEvent(ev) for every event; reconnects by itself. */
-    start(user, onEvent) {
+    start(user, onEvent, opts = {}) {
       user = String(user).trim().replace(/^@/, '').toLowerCase();
       // LIVE stats for HQ's Creators page: running totals for this session, sent about once a minute while live.
       const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
       const ov = (location.pathname.match(/\/overlays\/([a-z0-9-]+)/) || [])[1];
-      const game = ov ? 'overlay-' + ov : (location.pathname.match(/\/tiktok\/([a-z0-9-]+)/) || [])[1] || 'game';
+      const game = opts.game || (ov ? 'overlay-' + ov : (location.pathname.match(/\/tiktok\/([a-z0-9-]+)/) || [])[1] || 'game');
       const tot = { viewers: 0, likes: 0, comments: 0, gifts: 0, diamonds: 0, follows: 0, shares: 0 }, seen = new Set();
       const inner = onEvent;
       onEvent = ev => {
@@ -84,7 +84,7 @@
         let tok;
         try {
           const k = new URLSearchParams(location.search).get('key');
-          const r = await fetch('/api/tiktok/token?user=' + encodeURIComponent(user) + '&game=' + encodeURIComponent(game) + (k ? '&key=' + encodeURIComponent(k) : ''), { cache: 'no-store' });
+          const r = await fetch('/api/tiktok/token?user=' + encodeURIComponent(user) + '&game=' + encodeURIComponent(game) + (k ? '&key=' + encodeURIComponent(k) : '') + (opts.code ? '&code=' + encodeURIComponent(opts.code) : ''), { cache: 'no-store' });
           tok = await r.json().catch(() => ({}));
           if (!r.ok || !tok.token) { status(false, tok.error || 'no token (' + r.status + ')'); return again(r.status === 429 ? 60 : 30); }
         } catch { status(false, 'offline, retrying'); return again(15); }

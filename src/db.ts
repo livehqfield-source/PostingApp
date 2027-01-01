@@ -2,6 +2,7 @@ import { createClient, type InValue } from "@libsql/client";
 import { migrateHome } from "./stocklyHome.js";
 import { RINGZA_SCHEMA } from "./ringza.js";
 import { SLOTZA_SCHEMA } from "./slotza.js";
+import { MULTICHAT_SCHEMA } from "./multichat.js";
 import { BRIEFS_SCHEMA } from "./briefs.js";
 import { TEAM_SCHEMA } from "./team.js";
 import { mkdirSync } from "node:fs";
@@ -126,7 +127,7 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS overlay_keys (code TEXT PRIMARY KEY, theme TEXT NOT NULL, buyer TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)");
   // Gumroad products that sell an Advanced theme (theme "*" = every theme). Buyers get a Gumroad license key that works as a theme key.
   // Stockly's household tables and Ringza's tables (src/ringza.ts) in the same single call
-  await migrateHome((sql) => db.executeMultiple(sql + "\n" + RINGZA_SCHEMA + "\n" + SLOTZA_SCHEMA + "\n" + BRIEFS_SCHEMA + "\n" + TEAM_SCHEMA));
+  await migrateHome((sql) => db.executeMultiple(sql + "\n" + RINGZA_SCHEMA + "\n" + SLOTZA_SCHEMA + "\n" + BRIEFS_SCHEMA + "\n" + TEAM_SCHEMA + "\n" + MULTICHAT_SCHEMA));
   // Stockly's shared product catalogue (src/stockly.ts): key is "brand name size" tidied, so the same product isn't saved twice.
   await db.execute("CREATE TABLE IF NOT EXISTS stockly_products (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, brand TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, barcode TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)");
   await db.execute("CREATE INDEX IF NOT EXISTS stockly_products_barcode ON stockly_products (barcode)");
@@ -134,7 +135,7 @@ async function migrate() {
   await db.execute("CREATE TABLE IF NOT EXISTS gumroad_products (product_id TEXT PRIMARY KEY, theme TEXT NOT NULL, url TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
 }
 // Includes the Stockly and Ringza table lists (other files), so changing them re-runs the setup too
-const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString() + migrateHome.toString() + RINGZA_SCHEMA + SLOTZA_SCHEMA + BRIEFS_SCHEMA + TEAM_SCHEMA).digest("hex").slice(0, 16);
+const SCHEMA_KEY = createHash("sha256").update(SCHEMA + migrate.toString() + migrateHome.toString() + RINGZA_SCHEMA + SLOTZA_SCHEMA + BRIEFS_SCHEMA + TEAM_SCHEMA + MULTICHAT_SCHEMA).digest("hex").slice(0, 16);
 let readyP: Promise<void> | null = null;
 /** Resolves once the schema exists. Every query waits for it. Started by the first query, not at load
  *  (Cloudflare doesn't allow network calls while a worker is loading). */

@@ -200,13 +200,35 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-si
 @media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 8px;font-size:15px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
 @media(max-width:430px){.me{display:none}}
 @media(max-width:380px){nav a{padding:10px 6px;font-size:14.5px}}
+/* Plugins */
+.plg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;margin-top:22px;align-items:start}
+.feat{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.feat li{display:flex;gap:12px;align-items:flex-start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.feat li b{display:block}
+.feat li span{color:var(--mute);font-size:15px}
+.feat .ic{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#231d40;font-size:18px}
+.pdots{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.pdots span{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;padding:5px 11px;border-radius:99px;background:#1d1838;border:1px solid var(--line)}
+.pdots i{width:10px;height:10px;border-radius:50%}
+.spots{display:flex;gap:6px;margin:10px 0 6px}
+.spots i{flex:1;height:10px;border-radius:99px;background:var(--grad)}
+.spots i.gone{background:var(--line)}
+.mcform label{margin-top:14px}
+.mcform input[type=text]{max-width:none}
+.mcform textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:70px}
+.mcform .chk{display:flex;flex-wrap:wrap;gap:8px}
+.mcform .chk label{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-weight:600;cursor:pointer}
+.mcform .hp{position:absolute;left:-9999px}
+.codebox{font:800 28px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--bg);border:1px dashed var(--gold);border-radius:12px;padding:14px;text-align:center;margin:10px 0;color:var(--gold)}
+.warnbox{border-left:4px solid var(--gold);background:#1d1838;border-radius:10px;padding:12px 14px;color:var(--mute);font-size:15px}
+@media(max-width:860px){.plg{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="#home" aria-label="HQ Live Games"><img class="lg-full" src="/hqlive-logo-light.svg" width="114" height="24" alt="HQ Live"><img class="lg-icon" src="/hqlive-icon.svg" width="30" height="30" alt="HQ Live"><span class="gbadge">GAMES</span></a>
-  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#games">Games</a><a href="#overlays">Overlays</a><a href="#profile">Profile</a></nav>
+  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#games">Games</a><a href="#overlays">Overlays</a><a href="#plugins">Plugins</a><a href="#profile">Profile</a></nav>
   <a class="me" href="#profile" id="me"></a>
 </div></header>
 <main class="wrap" id="view"></main>
@@ -452,6 +474,64 @@ function builder(id,preset={}){
   setTimeout(()=>d.querySelector('select,input')?.focus(),0);
 }
 function closeBuilder(){document.querySelector('.bmodal')?.remove();document.body.style.overflow=''}
+/* ---------- Plugins: Multi-chat beta ---------- */
+const MC_FEATS=[
+ ['💬','Kick, TikTok, YouTube and Twitch in one window','No duplicates: the same message relayed to two platforms shows once.'],
+ ['👀','Your viewers from every platform, added up live','One number at the top, with each platform next to it.'],
+ ['🎁','Every gift in that platform\'s colour','TikTok gifts, Twitch bits and subs, YouTube Super Chats, Kick subs: you never miss a supporter.'],
+ ['📺','Click any message and it pops up on your stream','Add one link to OBS or TikTok LIVE Studio once.'],
+ ['🛡️','Mod tools','Save messages, keep notes on your regulars, and get a stream recap you can paste in Discord.'],
+ ['👋','First-time chatters','Pull up only the people chatting with you for the first time and welcome them in.'],
+ ['⏸️','Chat pauses while your mouse is on it','Nothing jumps around while you read.'],
+ ['✅','Setup goes one step at a time','It checks every account for you, and if something\'s off it tells you exactly how to fix it.'],
+ ['🧩','Runs as an OBS dock, or just a browser tab','Next to OBS, Streamlabs, TikTok LIVE Studio or anything else.'],
+];
+function pluginsView(){
+  return `<div class="ghero" style="grid-template-columns:minmax(0,1fr)"><div><span class="pill">Plugin · Beta · 10 testers</span><h1>Multi-chat</h1>
+  <p class="lead" style="max-width:720px">TikTok doesn't work with anything, so I built a multi-chat that does. Kick, TikTok, YouTube and Twitch chat in one window, with your viewers from every platform added up live.</p>
+  <div class="pdots"><span><i style="background:#fe2c55"></i>TikTok</span><span><i style="background:#9146ff"></i>Twitch</span><span><i style="background:#ff3b3b"></i>YouTube</span><span><i style="background:#53fc18"></i>Kick</span></div>
+  <div class="row" style="margin-top:16px"><a class="btn" href="#mcjoin">Get a tester spot</a><a class="btn ghost" href="/plugins/multichat/" target="_blank" rel="noopener">Open Multi-chat</a></div></div></div>
+  <div class="plg"><div><h2>What it does</h2><ul class="feat">${MC_FEATS.map(f=>`<li><span class="ic" aria-hidden="true">${f[0]}</span><div><b>${f[1]}</b><span>${f[2]}</span></div></li>`).join('')}</ul>
+  <div class="warnbox" style="margin-top:14px"><b style="color:var(--ink)">Coming during the beta:</b> type once and send it to one chat or every chat at the same time. TikTok doesn't let outside apps post into LIVE chat, so TikTok stays read-only. Tell me what you'd want next.</div></div>
+  <div id="mcjoin"><div class="panel"><h2 style="margin-bottom:6px">Here's the deal</h2>
+  <p style="margin:0">Only <b>10 spots</b>. Testers get a <b>free lifetime copy</b>. All you do is use it on your streams and tell me what breaks.</p>
+  <div class="spots" id="mcspots" aria-hidden="true">${'<i></i>'.repeat(10)}</div><p class="note" id="mcleft" style="margin:0">Checking spots…</p>
+  <div id="mcbox">${mcForm()}</div></div>
+  <p class="note" style="margin-top:12px">Twitch, Kick and YouTube work for anyone who opens Multi-chat. TikTok needs a tester code while it's in beta. Questions? <a href="https://wa.me/27674072899?text=${encodeURIComponent('Hi HQ Live, a question about the Multi-chat beta:')}" target="_blank" rel="noopener">WhatsApp us</a>.</p></div></div>`;
+}
+function mcForm(){return `<form class="mcform" id="mcf" novalidate>
+  <label for="mcn">Your name</label><input type="text" id="mcn" maxlength="60" autocomplete="name" required>
+  <label for="mch">Your streamer name / @handle</label><input type="text" id="mch" maxlength="80" placeholder="@yourname">
+  <label>Where do you stream?</label><div class="chk">${['TikTok','Twitch','YouTube','Kick','Other'].map(p=>`<label><input type="checkbox" name="mcp" value="${p}">${p}</label>`).join('')}</div>
+  <label for="mcc">WhatsApp number, email or Discord name</label><input type="text" id="mcc" maxlength="120" required placeholder="So I can send you updates">
+  <label for="mco">What do you stream? <span class="note">(optional)</span></label><textarea id="mco" maxlength="400" placeholder="Games, IRL, music, how many chatters you usually get…"></textarea>
+  <input class="hp" type="text" id="mcw" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <button class="btn" type="submit" style="margin-top:16px;width:100%">Claim my tester spot</button>
+  <p class="note" style="margin:10px 0 0">I only use this to run the beta and send you your copy.</p></form>`}
+async function loadSpots(){
+  try{const j=await (await fetch('/api/multichat/beta',{cache:'no-store'})).json();const l=$('#mcleft');if(!l)return;
+    document.querySelectorAll('#mcspots i').forEach((x,i)=>x.classList.toggle('gone',i>=j.left));
+    l.textContent=j.left?`${j.left} of ${j.spots} spots left`:'All 10 spots are taken. Sign up for the waiting list: you\'re next if a tester drops out.';
+    const b=$('#mcf button[type=submit]');if(b&&!j.left)b.textContent='Join the waiting list';
+  }catch{const l=$('#mcleft');if(l)l.textContent=''}
+}
+function mcDone(j){
+  const box=$('#mcbox');if(!box)return;
+  if(j.waitlist){box.innerHTML=`<h3 style="margin-top:14px">You're on the waiting list</h3><p class="note">${j.again?'You signed up already. ':''}All 10 spots are taken right now. If one opens up, I'll message you. Meanwhile Multi-chat works for Twitch, Kick and YouTube without a code: <a href="/plugins/multichat/" target="_blank" rel="noopener">open it</a>.</p>`;return}
+  box.innerHTML=`<h3 style="margin-top:14px">${j.again?'Welcome back: here\'s your code again':'You\'re in! 🎉'}</h3><p class="note" style="margin:6px 0 0">Your tester code. Keep it: Multi-chat asks for it to connect TikTok.</p>
+  <div class="codebox" id="mccode">${esc(j.code||'')}</div><div class="row"><button class="btn ghost" type="button" id="mccopy">Copy code</button><a class="btn" href="/plugins/multichat/" target="_blank" rel="noopener">Open Multi-chat</a></div>
+  <ol class="note" style="padding-left:20px;margin-top:14px"><li>Open Multi-chat and follow the setup. It checks each account for you.</li><li>Add it to OBS as a dock (the setup shows how), or keep it open in a browser tab.</li><li>Stream with it, and WhatsApp me what breaks or what you'd change.</li></ol>`;
+  $('#mccopy').onclick=()=>navigator.clipboard.writeText(j.code).then(()=>toast('Code copied'),()=>toast('Select the code and copy it'));
+  loadSpots();
+}
+document.addEventListener('submit',async e=>{if(e.target.id!=='mcf')return;e.preventDefault();
+  const body={name:$('#mcn').value.trim(),handle:$('#mch').value.trim(),platforms:[...document.querySelectorAll('input[name=mcp]:checked')].map(x=>x.value),contact:$('#mcc').value.trim(),note:$('#mco').value.trim(),website:$('#mcw').value};
+  if(!body.name){toast('Add your name');return}if(!body.platforms.length){toast('Tick where you stream');return}if(body.contact.length<3){toast('Add a WhatsApp number, email or Discord name');return}
+  const b=e.target.querySelector('button[type=submit]');b.disabled=true;
+  try{const r=await fetch('/api/multichat/beta',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');mcDone(j)}
+  catch(err){toast(err.message);b.disabled=false}
+});
+
 function overlaysView(){
   return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
    <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
@@ -500,7 +580,7 @@ function render(){
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
-  else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():h.startsWith('theme-')?themeView(...(m=>[m[1],m[2]])(h.match(/^theme-(.+?)(?:-(alerts|widgets|scenes))?$/))):home();
+  else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():h==='plugins'?pluginsView():h.startsWith('theme-')?themeView(...(m=>[m[1],m[2]])(h.match(/^theme-(.+?)(?:-(alerts|widgets|scenes))?$/))):home();
   $('#view').innerHTML=html;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('theme-')&&a.getAttribute('href')==='#overlays')||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
   const p=acct.profile;
@@ -508,6 +588,7 @@ function render(){
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
   if(h==='games'&&window.hqTrialInit)hqTrialInit();
+  if(h==='plugins')loadSpots();
   if(h==='overlays'){refreshPicks();fitPrev()}
   if(h.startsWith('theme-'))fitPrev();
   if(afterNav){const t=document.getElementById(afterNav);afterNav='';if(t){setTimeout(()=>t.scrollIntoView({block:'start'}),0);return true}}

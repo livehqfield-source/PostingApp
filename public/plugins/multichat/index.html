@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-chat · HQ Live</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2315122a'/%3E%3Crect x='12' y='16' width='40' height='8' rx='4' fill='%23fe2c55'/%3E%3Crect x='12' y='28' width='32' height='8' rx='4' fill='%239146ff'/%3E%3Crect x='12' y='40' width='36' height='8' rx='4' fill='%2353fc18'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#0e0c18;--bg2:#17142a;--bg3:#211d3a;--line:#2c2748;--ink:#f3f1fb;--mute:#a39dbd;--ok:#3ddc84;--bad:#ff6b6b;--warn:#ffc04d;
+--tiktok:#fe2c55;--twitch:#9146ff;--youtube:#ff3b3b;--kick:#53fc18}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:#c9b8ff}
+.top{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.total{font-weight:800;font-size:15px;white-space:nowrap}
+.total small{font-weight:600;color:var(--mute);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;min-width:0;order:3;flex-basis:100%}
+.top .total{flex:1}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:99px;background:var(--bg3);border:1px solid var(--line);font-size:12px;font-weight:600;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.chip.off{opacity:.55}
+.chip.err{border-color:var(--bad)}
+.chip button{all:unset;cursor:pointer}
+.ibtn{border:1px solid var(--line);background:var(--bg3);border-radius:8px;padding:5px 9px;font-weight:600;font-size:13px}
+.ibtn:hover{border-color:#4a4275}
+.tabs{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--bg2);overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:5px 10px;border-radius:99px;white-space:nowrap}
+.tabs button.on{background:var(--bg3);color:var(--ink)}
+.tabs button b{font-size:11px;background:#3a3360;border-radius:99px;padding:0 6px;margin-left:4px}
+#list{flex:1;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
+.m{display:flex;gap:8px;padding:5px 10px 5px 8px;border-left:3px solid var(--c);cursor:pointer;position:relative;word-wrap:break-word;overflow-wrap:anywhere}
+.m:hover{background:#ffffff08}
+.m.sel{background:#ffffff10}
+.m .p{flex:none;font-size:10px;font-weight:800;letter-spacing:.02em;color:#0e0c18;background:var(--c);border-radius:4px;padding:1px 4px;height:16px;margin-top:2px;line-height:14px}
+.m .b{min-width:0;flex:1}
+.m .n{font-weight:700;margin-right:5px}
+.m .bdg{font-size:10px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:4px;background:#3a3360;color:#e8e3ff;vertical-align:1px}
+.m .bdg.new{background:var(--warn);color:#241a00}
+.m .bdg.note{background:#2f4b3a;color:#bff5d3}
+.m img.em{height:22px;vertical-align:-6px;margin:0 1px}
+.m.gift{background:color-mix(in srgb,var(--c) 18%,transparent);border-left-width:6px;margin:3px 0}
+.m.gift .gt{font-weight:800}
+.m.gift img.gi{height:26px;vertical-align:-8px;margin-right:4px}
+.m.gone{opacity:.35;text-decoration:line-through}
+.m .t{color:var(--mute);font-size:11px;margin-left:4px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;padding:4px 10px 8px 21px;background:#ffffff10}
+.acts button{border:1px solid var(--line);background:var(--bg3);border-radius:7px;padding:4px 9px;font-size:12px;font-weight:700}
+.acts button.pri{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.acts textarea{width:100%;min-height:54px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px}
+#paused{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:#7c3aed;color:#fff;border:0;border-radius:99px;padding:6px 14px;font-weight:700;box-shadow:0 6px 20px #0008;display:none;z-index:3}
+.main{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+.empty{padding:28px 18px;text-align:center;color:var(--mute)}
+.empty b{color:var(--ink);display:block;font-size:16px;margin-bottom:6px}
+/* setup + recap panels */
+.panel{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto;display:none}
+.panel.on{display:block}
+.pin{max-width:620px;margin:0 auto;padding:18px 16px 40px}
+.pin h1{font-size:22px;margin:0 0 4px}
+.pin h2{font-size:16px;margin:18px 0 8px}
+.steps{display:flex;gap:6px;margin:10px 0 16px}
+.steps span{flex:1;height:5px;border-radius:99px;background:var(--line)}
+.steps span.on{background:#7c3aed}
+.note{color:var(--mute);font-size:13px}
+.pbox{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg2)}
+.pbox h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.pbox h3 i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+label.f{display:block;font-size:13px;font-weight:700;margin:8px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);min-height:40px}
+input:focus{outline:2px solid #7c3aed;outline-offset:0}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg2);cursor:pointer;font-weight:700}
+.pick input{width:18px;height:18px;accent-color:var(--c)}
+.pick i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:800;background:var(--bg3);border:1px solid var(--line)}
+.btn.pri{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.res{margin-top:8px;font-size:13px;padding:8px 10px;border-radius:8px;display:none}
+.res.on{display:block}
+.res.ok{background:#173a28;color:#bff5d3}
+.res.bad{background:#3d1a1f;color:#ffc9cc}
+.res.wait{background:var(--bg3);color:var(--mute)}
+details.how{margin-top:8px;font-size:13px;color:var(--mute)}
+details.how summary{cursor:pointer;color:#c9b8ff}
+details.how ol{margin:6px 0;padding-left:20px}
+.copyrow{display:flex;gap:6px}
+.copyrow input{flex:1;font-size:12px}
+pre.recap{white-space:pre-wrap;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:55vh;overflow:auto}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#7c3aed;color:#fff;padding:8px 14px;border-radius:10px;font-weight:700;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="total" title="Viewers on every platform added up"><span id="tot">0</span> <small>watching</small></span>
+  <div class="chips" id="chips"></div>
+  <button class="ibtn" id="bRecap" title="Stream recap for Discord">Recap</button>
+  <button class="ibtn" id="bSetup" title="Set up your platforms">⚙ Setup</button>
+</div>
+<div class="tabs" id="tabs">
+  <button data-f="all" class="on">All</button>
+  <button data-f="first">First-timers <b id="cFirst">0</b></button>
+  <button data-f="gift">Gifts <b id="cGift">0</b></button>
+  <button data-f="saved">Saved <b id="cSaved">0</b></button>
+</div>
+<div class="main">
+  <div id="list" aria-live="off"></div>
+  <button id="paused">Paused · <span id="pn">0</span> new ↓</button>
+</div>
+
+<!-- Setup, one step at a time -->
+<div class="panel" id="setup"><div class="pin">
+  <h1>Set up Multi-chat</h1>
+  <p class="note" id="sSub">Four quick steps. Each one is checked before you move on.</p>
+  <div class="steps" id="sBar"><span></span><span></span><span></span><span></span></div>
+  <div id="sBody"></div>
+  <div class="row" style="margin-top:18px;justify-content:space-between"><button class="btn" id="sBack">Back</button><button class="btn pri" id="sNext">Next</button></div>
+</div></div>
+
+<!-- Recap -->
+<div class="panel" id="recap"><div class="pin">
+  <div class="row" style="justify-content:space-between"><h1>Stream recap</h1><button class="btn" id="rClose">Close</button></div>
+  <p class="note">Everything since you opened Multi-chat. Copy it and paste it into Discord.</p>
+  <pre class="recap" id="rText"></pre>
+  <div class="row"><button class="btn pri" id="rCopy">Copy for Discord</button><button class="btn" id="rReset">Start a new recap</button></div>
+  <p class="note" id="rLen"></p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="/tiktok/shared/tiktok-cloud.js?v=2"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = { tiktok: { name: 'TikTok', tag: 'TT' }, twitch: { name: 'Twitch', tag: 'TW' }, youtube: { name: 'YouTube', tag: 'YT' }, kick: { name: 'Kick', tag: 'K' } };
+const ORDER = ['tiktok', 'twitch', 'youtube', 'kick'];
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem('mc:' + k)); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('mc:' + k, JSON.stringify(v)); } catch { } },
+};
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('') + Date.now().toString(36).slice(-6);
+
+let S = store.get('settings', null);
+const fresh = !S;
+S = Object.assign({ tiktok: { on: false, user: '', code: '' }, twitch: { on: false, user: '' }, youtube: { on: false, key: '', target: '' }, kick: { on: false, user: '', chatroomId: '' }, room: rid() }, S || {});
+if (!/^[a-z0-9]{12,32}$/.test(S.room)) S.room = rid();
+store.set('settings', S);
+
+/* ---------- state ---------- */
+const notes = store.get('notes', {});            // "platform:user" -> note
+const saved = store.get('saved', []);            // saved messages
+const seenEver = store.get('seen', {});          // "platform:user" -> first time seen (for first-timers)
+const status = {}, viewers = {};
+const msgs = [];                                  // newest last, capped
+const byUid = new Map();
+const dedupe = new Map();                          // cross-platform "name|text" -> time
+const ids = new Set();                             // platform:id already shown
+let filter = 'all', paused = false, queued = 0, sel = null;
+const recapStart = () => store.get('recap', null) || resetRecap();
+function resetRecap() { const r = { start: Date.now(), count: {}, chatters: {}, first: [], gifts: [], peak: 0, peakBy: {} }; store.set('recap', r); return r; }
+let R = recapStart();
+const saveRecap = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => store.set('recap', R), 1500); }; })();
+const saveSeen = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => { const k = Object.keys(seenEver); if (k.length > 30000) k.slice(0, k.length - 30000).forEach(x => delete seenEver[x]); store.set('seen', seenEver); }, 3000); }; })();
+
+/* ---------- top bar ---------- */
+function drawChips() {
+  let total = 0;
+  const html = ORDER.filter(p => S[p].on).map(p => {
+    const s = status[p] || { state: 'off', note: 'not connected' }, v = viewers[p];
+    if (typeof v === 'number') total += v;
+    const cls = s.state === 'ok' ? '' : s.state === 'err' ? ' err' : ' off';
+    return `<span class="chip${cls}" style="--c:var(--${p})" title="${esc(P[p].name + ': ' + s.note)}"><i></i><button data-fix="${p}">${P[p].name} ${typeof v === 'number' ? v.toLocaleString() : s.state === 'ok' ? '·' : esc(s.short || '…')}</button></span>`;
+  }).join('');
+  $('#chips').innerHTML = html || '<span class="note">No platforms yet. Press Setup.</span>';
+  $('#tot').textContent = total.toLocaleString();
+  if (total > R.peak) { R.peak = total; R.peakBy = Object.assign({}, viewers); saveRecap(); }
+}
+function setStatus(p, state, note, short) { status[p] = { state, note, short: short || (state === 'err' ? 'problem' : state === 'ok' ? '' : 'waiting') }; drawChips(); }
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-fix]'); if (!b) return; const s = status[b.dataset.fix]; toast(s ? P[b.dataset.fix].name + ': ' + s.note : 'Not connected'); if (s && s.state === 'err') openSetup(1); });
+
+/* ---------- messages ---------- */
+// m: { platform, id, user:{id,name,color,badges:[],avatar}, html, text, kind:'chat'|'gift', gift:{text,image,value}, first }
+function add(m) {
+  if (m.id) { const k = m.platform + ':' + m.id; if (ids.has(k)) return; ids.add(k); if (ids.size > 5000) ids.clear(); }
+  const key = m.platform + ':' + (m.user.id || m.user.name).toLowerCase();
+  if (m.kind === 'chat') {
+    const d = (m.user.name + '|' + m.text).toLowerCase(), t = dedupe.get(d);
+    if (t && Date.now() - t < 5000) return; // the same words from the same name on two platforms (restream bots, relays)
+    dedupe.set(d, Date.now()); if (dedupe.size > 500) dedupe.delete(dedupe.keys().next().value);
+  }
+  m.uid = rid(); m.at = Date.now(); m.key = key;
+  if (m.kind === 'chat') {
+    if (m.first == null) m.first = !seenEver[key];
+    if (!seenEver[key]) { seenEver[key] = new Date().toISOString().slice(0, 10); saveSeen(); }
+    R.count[m.platform] = (R.count[m.platform] || 0) + 1;
+    R.chatters[key] = (R.chatters[key] || 0) + 1;
+    if (m.first && R.first.length < 500 && !R.first.some(f => f.key === key)) R.first.push({ key, name: m.user.name, platform: m.platform });
+  } else if (m.kind === 'gift') {
+    if (R.gifts.length < 300) R.gifts.push({ platform: m.platform, name: m.user.name, text: m.gift.text });
+  }
+  saveRecap();
+  msgs.push(m); byUid.set(m.uid, m);
+  if (msgs.length > 600) { const old = msgs.shift(); byUid.delete(old.uid); const el = document.getElementById('m' + old.uid); if (el) el.remove(); }
+  counts();
+  if (!shows(m)) return;
+  if (paused) { queued++; $('#pn').textContent = queued; $('#paused').style.display = 'block'; return; }
+  append(m);
+}
+const shows = m => filter === 'all' || (filter === 'first' && m.first && m.kind === 'chat') || (filter === 'gift' && m.kind === 'gift') || (filter === 'saved' && saved.some(s => s.uid === m.uid));
+function counts() {
+  $('#cFirst').textContent = msgs.filter(m => m.first && m.kind === 'chat').length;
+  $('#cGift').textContent = msgs.filter(m => m.kind === 'gift').length;
+  $('#cSaved').textContent = saved.length;
+}
+const BADGE = { broadcaster: 'HOST', moderator: 'MOD', mod: 'MOD', vip: 'VIP', subscriber: 'SUB', member: 'MEMBER', owner: 'HOST', founder: 'FOUNDER', og: 'OG' };
+function row(m) {
+  const n = notes[m.key];
+  const badges = (m.user.badges || []).map(b => BADGE[b]).filter(Boolean).filter((b, i, a) => a.indexOf(b) === i).map(b => `<span class="bdg">${b}</span>`).join('')
+    + (m.first && m.kind === 'chat' ? '<span class="bdg new">FIRST TIME</span>' : '')
+    + (n ? `<span class="bdg note" title="${esc(n)}">📝 note</span>` : '');
+  const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const body = m.kind === 'gift'
+    ? `${m.gift.image ? `<img class="gi" src="${esc(m.gift.image)}" alt="" referrerpolicy="no-referrer">` : '🎁 '}<span class="n" style="color:${esc(safeColor(m.user.color))}">${esc(m.user.name)}</span><span class="gt">${esc(m.gift.text)}</span>${m.html ? ' · ' + m.html : ''}`
+    : `${badges}<span class="n" style="color:${esc(safeColor(m.user.color))}">${esc(m.user.name)}</span>${m.html}`;
+  return `<div class="m${m.kind === 'gift' ? ' gift' : ''}${m.gone ? ' gone' : ''}" id="m${m.uid}" data-uid="${m.uid}" style="--c:var(--${m.platform})"><span class="p">${P[m.platform].tag}</span><div class="b">${body}<span class="t">${time}</span></div></div>`;
+}
+const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#e8e3ff';
+const list = $('#list');
+function nearBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 60; }
+function append(m) {
+  const stick = nearBottom();
+  list.insertAdjacentHTML('beforeend', row(m));
+  const e = list.querySelector('.empty'); if (e) e.remove();
+  while (list.children.length > 400) list.firstElementChild.remove();
+  if (stick) list.scrollTop = list.scrollHeight;
+}
+function redraw() {
+  sel = null;
+  const show = msgs.filter(shows);
+  const savedOld = filter === 'saved' ? saved.filter(s => !byUid.has(s.uid)) : [];
+  list.innerHTML = savedOld.map(row).join('') + show.slice(-400).map(row).join('') || emptyText();
+  list.scrollTop = list.scrollHeight; queued = 0; $('#paused').style.display = 'none';
+}
+function emptyText() {
+  if (!ORDER.some(p => S[p].on)) return '<div class="empty"><b>Welcome to Multi-chat</b>Press <b>⚙ Setup</b> to add TikTok, Twitch, YouTube and Kick. It takes about two minutes.</div>';
+  return { all: '<div class="empty"><b>Waiting for chat</b>Messages from every platform show up here as they come in.</div>', first: '<div class="empty"><b>No first-time chatters yet</b>People chatting with you for the first time show up here, so you can welcome them in.</div>', gift: '<div class="empty"><b>No gifts yet</b>Gifts, bits, subs and super chats show up here in each platform\'s colour.</div>', saved: '<div class="empty"><b>Nothing saved yet</b>Click a message and press Save to keep it here.</div>' }[filter];
+}
+function removeWhere(fn) { for (const m of msgs) if (!m.gone && fn(m)) { m.gone = true; const el = document.getElementById('m' + m.uid); if (el) el.classList.add('gone'); } }
+
+// Chat pauses while your mouse is on it, so nothing jumps around
+list.addEventListener('mouseenter', () => { paused = true; });
+list.addEventListener('mouseleave', () => { if (sel) return; resume(); });
+function resume() { paused = false; if (queued) { queued = 0; $('#paused').style.display = 'none'; redraw(); } }
+$('#paused').addEventListener('click', () => { closeActs(); resume(); list.scrollTop = list.scrollHeight; });
+
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); redraw(); });
+
+/* ---------- click a message: show on stream, save, note ---------- */
+function closeActs() { const a = list.querySelector('.acts'); if (a) a.remove(); list.querySelectorAll('.m.sel').forEach(x => x.classList.remove('sel')); sel = null; }
+list.addEventListener('click', e => {
+  if (e.target.closest('.acts')) return;
+  const el = e.target.closest('.m'); if (!el) return;
+  const m = byUid.get(el.dataset.uid) || saved.find(s => s.uid === el.dataset.uid); if (!m) return;
+  if (sel === m.uid) { closeActs(); return; }
+  closeActs(); sel = m.uid; paused = true; el.classList.add('sel');
+  const isSaved = saved.some(s => s.uid === m.uid);
+  el.insertAdjacentHTML('afterend', `<div class="acts"><button class="pri" data-a="pin">Show on stream</button><button data-a="unpin">Hide from stream</button><button data-a="save">${isSaved ? 'Unsave' : 'Save'}</button><button data-a="note">${notes[m.key] ? 'Edit note' : 'Note'} on ${esc(m.user.name)}</button><button data-a="copy">Copy</button></div>`);
+});
+list.addEventListener('click', async e => {
+  const b = e.target.closest('.acts button[data-a]'); if (!b) return;
+  const m = byUid.get(sel) || saved.find(s => s.uid === sel); if (!m) return;
+  const a = b.dataset.a;
+  if (a === 'pin' || a === 'unpin') {
+    const ok = await pin(m, a === 'unpin'); if (ok) toast(a === 'pin' ? 'On your stream' : 'Hidden'); if (a === 'pin') closeActs();
+  } else if (a === 'save') {
+    const i = saved.findIndex(s => s.uid === m.uid);
+    if (i >= 0) saved.splice(i, 1); else saved.push({ uid: m.uid, platform: m.platform, user: m.user, html: m.html, text: m.text, kind: m.kind, gift: m.gift, at: m.at, key: m.key, first: false });
+    if (saved.length > 300) saved.shift();
+    store.set('saved', saved); counts(); toast(i >= 0 ? 'Removed' : 'Saved'); closeActs(); if (filter === 'saved') redraw();
+  } else if (a === 'copy') {
+    try { await navigator.clipboard.writeText(`${m.user.name}: ${m.kind === 'gift' ? m.gift.text : m.text}`); toast('Copied'); } catch { toast("Couldn't copy"); }
+  } else if (a === 'note') {
+    const box = b.parentElement; box.innerHTML = `<textarea maxlength="300" placeholder="Something to remember about ${esc(m.user.name)}: their pet's name, what they play, their birthday…">${esc(notes[m.key] || '')}</textarea><button class="pri" data-a="notesave">Save note</button><button data-a="notedel">Delete note</button>`;
+    box.querySelector('textarea').focus();
+  } else if (a === 'notesave' || a === 'notedel') {
+    const v = a === 'notedel' ? '' : b.parentElement.querySelector('textarea').value.trim();
+    if (v) notes[m.key] = v; else delete notes[m.key];
+    store.set('notes', notes); toast(v ? 'Note saved' : 'Note deleted'); closeActs(); redraw();
+  }
+});
+
+/* ---------- show on stream (the overlay in OBS picks it up) ---------- */
+const bc = 'BroadcastChannel' in window ? new BroadcastChannel('mc-' + S.room) : null;
+async function pin(m, clear) {
+  const data = { platform: m.platform, name: m.user.name, text: (m.kind === 'gift' ? m.gift.text + (m.text ? ' · ' + m.text : '') : m.text).slice(0, 600), color: safeColor(m.user.color), kind: m.kind, avatar: (m.user.avatar || '').slice(0, 400), clear: !!clear };
+  try { bc && bc.postMessage(Object.assign({ id: rid(), at: new Date().toISOString() }, data)); } catch { }
+  try {
+    const r = await fetch('/api/multichat/pin/' + S.room, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+    if (!r.ok) { toast((await r.json().catch(() => ({}))).error || 'Couldn\'t reach the overlay'); return false; }
+    return true;
+  } catch { toast('Offline: the overlay didn\'t get it'); return false; }
+}
+
+/* ---------- Twitch: read-only chat straight from Twitch, no login needed ---------- */
+function ircParse(line) {
+  const out = { tags: {}, prefix: '', cmd: '', params: [] };
+  let i = 0;
+  if (line[0] === '@') { const sp = line.indexOf(' '); line.slice(1, sp).split(';').forEach(kv => { const j = kv.indexOf('='); const k = j < 0 ? kv : kv.slice(0, j), v = j < 0 ? '' : kv.slice(j + 1); out.tags[k] = v.replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\'); }); i = sp + 1; }
+  if (line[i] === ':') { const sp = line.indexOf(' ', i); out.prefix = line.slice(i + 1, sp); i = sp + 1; }
+  const rest = line.slice(i), t = rest.indexOf(' :');
+  const head = (t >= 0 ? rest.slice(0, t) : rest).split(' ').filter(Boolean);
+  out.cmd = head.shift() || ''; out.params = head; if (t >= 0) out.params.push(rest.slice(t + 2));
+  return out;
+}
+function twitchEmotes(text, tag) {
+  const chars = Array.from(text);
+  if (!tag) return esc(text);
+  const spots = [];
+  tag.split('/').forEach(part => { const [id, ranges] = part.split(':'); if (!ranges || !/^[\w-]+$/.test(id)) return; ranges.split(',').forEach(r => { const [a, b] = r.split('-').map(Number); if (b >= a) spots.push([a, b, id]); }); });
+  spots.sort((x, y) => x[0] - y[0]);
+  let out = '', at = 0;
+  for (const [a, b, id] of spots) { if (a < at) continue; out += esc(chars.slice(at, a).join('')); out += `<img class="em" src="https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0" alt="${esc(chars.slice(a, b + 1).join(''))}" title="${esc(chars.slice(a, b + 1).join(''))}">`; at = b + 1; }
+  return out + esc(chars.slice(at).join(''));
+}
+const twBadges = b => (b || '').split(',').map(x => x.split('/')[0]).filter(Boolean);
+function twitchStart(chan, onJoin) {
+  chan = chan.trim().replace(/^.*twitch\.tv\//i, '').replace(/[^A-Za-z0-9_]/g, '').toLowerCase();
+  let ws = null, stop = false, timer = 0, joined = false, tries = 0;
+  const open = () => {
+    setStatus('twitch', 'wait', 'connecting…');
+    ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+    ws.onopen = () => { ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); ws.send('PASS SCHMOOPIIE'); ws.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); ws.send('JOIN #' + chan); };
+    ws.onmessage = e => String(e.data).split('\r\n').forEach(line => { if (!line) return; const x = ircParse(line); handle(x); });
+    ws.onclose = () => { ws = null; joined = false; if (stop) return; tries++; setStatus('twitch', 'wait', 'reconnecting…'); timer = setTimeout(open, Math.min(30000, 2000 * tries)); };
+  };
+  function handle(x) {
+    const t = x.tags;
+    if (x.cmd === 'PING') { ws.send('PONG :tmi.twitch.tv'); return; }
+    if (x.cmd === 'ROOMSTATE' && !joined) { joined = true; tries = 0; setStatus('twitch', 'ok', 'connected to #' + chan); onJoin && onJoin(true); return; }
+    if (x.cmd === 'NOTICE' && /suspended|does not exist|banned/i.test(x.params[1] || '')) { setStatus('twitch', 'err', 'Twitch says: ' + x.params[1], 'not found'); onJoin && onJoin(false, x.params[1]); return; }
+    if (x.cmd === 'PRIVMSG') {
+      const text = x.params[1] || '', name = t['display-name'] || x.prefix.split('!')[0];
+      const user = { id: t['user-id'] || name, name, color: t.color, badges: twBadges(t.badges) };
+      if (t.bits) add({ platform: 'twitch', id: t.id, user, kind: 'gift', gift: { text: ` cheered ${t.bits} bits` }, html: twitchEmotes(text.replace(/\b[A-Za-z]+\d+\b/g, '').trim(), ''), text });
+      else add({ platform: 'twitch', id: t.id, user, kind: 'chat', text, html: twitchEmotes(text, t.emotes), first: t['first-msg'] === '1' ? true : undefined });
+    } else if (x.cmd === 'USERNOTICE') {
+      const kind = t['msg-id'] || '', name = t['display-name'] || t.login || 'Someone';
+      if (/sub|gift|raid|upgrade|announcement/.test(kind) && kind !== 'announcement') add({ platform: 'twitch', id: t.id, user: { id: t['user-id'] || name, name, color: t.color, badges: twBadges(t.badges) }, kind: 'gift', gift: { text: ' ' + (t['system-msg'] || kind).replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }, html: esc(x.params[1] || ''), text: x.params[1] || '' });
+    } else if (x.cmd === 'CLEARMSG') removeWhere(m => m.platform === 'twitch' && m.id === t['target-msg-id']);
+    else if (x.cmd === 'CLEARCHAT') { const uid = t['target-user-id']; removeWhere(m => m.platform === 'twitch' && (!uid || m.user.id === uid)); }
+  }
+  open();
+  // Viewer count: Twitch only gives it to registered apps, so it comes from the free DecAPI service
+  const vt = setInterval(getViewers, 60000); getViewers();
+  async function getViewers() { try { const r = await fetch('https://decapi.me/twitch/viewercount/' + chan); const s = (await r.text()).trim(); viewers.twitch = /^\d+$/.test(s) ? +s : 0; drawChips(); } catch { } }
+  return { stop() { stop = true; clearTimeout(timer); clearInterval(vt); if (ws) ws.close(); delete viewers.twitch; } };
+}
+
+/* ---------- Kick: read-only chat through Kick's public chat socket ---------- */
+function kickEmotes(text) {
+  return esc(text).replace(/\[emote:(\d+):([^\]]*)\]/g, (_, id, n) => `<img class="em" src="https://files.kick.com/emotes/${id}/fullsize" alt="${n}" title="${n}">`);
+}
+async function kickLookup(user) {
+  const r = await fetch('/api/multichat/kick/' + encodeURIComponent(user.trim().replace(/^.*kick\.com\//i, '').replace(/[^A-Za-z0-9_-]/g, '')));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Kick lookup failed');
+  return j;
+}
+function kickStart(cfg) {
+  let ws = null, stop = false, timer = 0, ping = 0, tries = 0;
+  const room = String(cfg.chatroomId || '').replace(/\D/g, '');
+  if (!room) { setStatus('kick', 'err', 'Kick needs your chatroom number: open Setup', 'setup'); return { stop() { } }; }
+  const open = () => {
+    setStatus('kick', 'wait', 'connecting…');
+    ws = new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false');
+    ws.onmessage = e => {
+      let j; try { j = JSON.parse(e.data); } catch { return; }
+      let d = j.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { } }
+      if (j.event === 'pusher:connection_established') { ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + room + '.v2' } })); ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatroom_' + room } })); return; }
+      if (j.event === 'pusher_internal:subscription_succeeded') { tries = 0; setStatus('kick', 'ok', 'connected to ' + (cfg.user || 'Kick')); return; }
+      if (j.event === 'pusher:ping') { ws.send(JSON.stringify({ event: 'pusher:pong', data: {} })); return; }
+      if (j.event === 'pusher:error') { setStatus('kick', 'err', 'Kick: ' + ((d && d.message) || 'error'), 'problem'); return; }
+      const ev = String(j.event || '');
+      if (/ChatMessageEvent$/.test(ev) && d) {
+        const s = d.sender || {}, id = s.identity || {};
+        add({ platform: 'kick', id: d.id, user: { id: String(s.id || s.username), name: s.username || 'viewer', color: id.color, badges: (id.badges || []).map(b => b.type) }, kind: 'chat', text: String(d.content || '').replace(/\[emote:\d+:([^\]]*)\]/g, '$1'), html: kickEmotes(String(d.content || '')) });
+      } else if (/MessageDeletedEvent$/.test(ev) && d && d.message) removeWhere(m => m.platform === 'kick' && m.id === d.message.id);
+      else if (/UserBannedEvent$/.test(ev) && d && d.user) removeWhere(m => m.platform === 'kick' && m.user.name === d.user.username);
+      else if (/GiftedSubscriptionsEvent$/.test(ev) && d) add({ platform: 'kick', id: 'g' + Date.now() + Math.random(), user: { id: d.gifter_username, name: d.gifter_username || 'Someone' }, kind: 'gift', gift: { text: ` gifted ${(d.gifted_usernames || []).length || 1} sub${(d.gifted_usernames || []).length === 1 ? '' : 's'}` }, html: '', text: '' });
+      else if (/SubscriptionEvent$/.test(ev) && d) add({ platform: 'kick', id: 's' + Date.now() + Math.random(), user: { id: d.username, name: d.username || 'Someone' }, kind: 'gift', gift: { text: d.months > 1 ? ` subscribed for ${d.months} months` : ' subscribed' }, html: '', text: '' });
+      else if (/Kicks?Gifted|GiftEvent/i.test(ev) && d) { const s = d.sender || d.user || {}; const g = d.gift || {}; add({ platform: 'kick', id: 'k' + Date.now() + Math.random(), user: { id: s.username, name: s.username || 'Someone' }, kind: 'gift', gift: { text: ` sent ${g.name || 'a gift'}${g.amount ? ' (' + g.amount + ' Kicks)' : ''}` }, html: esc(d.message || ''), text: d.message || '' }); }
+    };
+    ws.onclose = () => { ws = null; clearInterval(ping); if (stop) return; tries++; setStatus('kick', 'wait', 'reconnecting…'); timer = setTimeout(open, Math.min(30000, 2000 * tries)); };
+    ping = setInterval(() => { try { ws && ws.readyState === 1 && ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { } }, 60000);
+  };
+  open();
+  const vt = setInterval(getViewers, 90000); if (cfg.user) getViewers();
+  async function getViewers() { if (!cfg.user) return; try { const j = await kickLookup(cfg.user); viewers.kick = j.viewers || 0; drawChips(); } catch { } }
+  return { stop() { stop = true; clearTimeout(timer); clearInterval(ping); clearInterval(vt); if (ws) ws.close(); delete viewers.kick; } };
+}
+
+/* ---------- YouTube: official YouTube Data API with the streamer's own free key ---------- */
+const YT = 'https://www.googleapis.com/youtube/v3/';
+async function ytGet(path, key) {
+  const r = await fetch(YT + path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const reason = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason || ''; const e = new Error(ytWhy(reason, j.error && j.error.message)); e.reason = reason; throw e; }
+  return j;
+}
+function ytWhy(reason, msg) {
+  if (/quota/i.test(reason)) return "Your key's daily YouTube limit is used up. It resets at midnight Pacific time (9 or 10 am in South Africa).";
+  if (/keyInvalid|badRequest/i.test(reason) || /API key not valid/i.test(msg || '')) return "YouTube doesn't accept that key. Copy it again from Google Cloud, with no spaces.";
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason) || /has not been used|disabled/i.test(msg || '')) return 'Switch on "YouTube Data API v3" for your key in Google Cloud (step 3 in How to get a key).';
+  if (/liveChatEnded/i.test(reason)) return 'That live stream has ended.';
+  if (/liveChatDisabled|liveChatNotFound/i.test(reason)) return 'Chat is turned off on that stream.';
+  return 'YouTube: ' + (msg || reason || 'error');
+}
+const ytVideoId = s => { s = s.trim(); const m = s.match(/(?:v=|youtu\.be\/|\/live\/|\/shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(s) ? s : ''; };
+async function ytFindLive(target, key) {
+  const vid = ytVideoId(target);
+  if (vid) return vid;
+  let ch = target.trim().replace(/^.*youtube\.com\//i, '').replace(/\/.*$/, '');
+  let channelId = /^UC[\w-]{22}$/.test(ch) ? ch : '';
+  if (!channelId) { const j = await ytGet('channels?part=id&forHandle=' + encodeURIComponent(ch.startsWith('@') ? ch : '@' + ch), key); channelId = j.items && j.items[0] && j.items[0].id; if (!channelId) throw new Error(`There's no YouTube channel called ${ch}. Use your @handle from youtube.com/@handle.`); }
+  const s = await ytGet('search?part=id&type=video&eventType=live&maxResults=1&channelId=' + channelId, key);
+  return s.items && s.items[0] && s.items[0].id.videoId || '';
+}
+function youtubeStart(cfg) {
+  let stop = false, timer = 0, chatId = '', page = '', vid = '', firstPage = true;
+  const wait = (ms, fn) => { clearTimeout(timer); if (!stop) timer = setTimeout(fn, ms); };
+  async function find() {
+    setStatus('youtube', 'wait', 'looking for your live stream…');
+    try {
+      vid = await ytFindLive(cfg.target, cfg.key);
+      if (!vid) { setStatus('youtube', 'wait', 'not live yet: checking again in 5 minutes (paste your live link in Setup to connect at once)', 'not live'); return wait(300000, find); }
+      const v = await ytGet('videos?part=liveStreamingDetails&id=' + vid, cfg.key);
+      const d = v.items && v.items[0] && v.items[0].liveStreamingDetails;
+      chatId = d && d.activeLiveChatId;
+      if (!chatId) { setStatus('youtube', 'wait', 'that video has no live chat right now: checking again in 3 minutes', 'not live'); return wait(180000, find); }
+      viewers.youtube = +(d.concurrentViewers || 0); setStatus('youtube', 'ok', 'connected to your live chat'); poll();
+    } catch (e) { setStatus('youtube', 'err', e.message, 'problem'); if (!/key|Switch on/.test(e.message)) wait(300000, find); }
+  }
+  let lastViewers = 0;
+  async function poll() {
+    try {
+      const j = await ytGet('liveChat/messages?part=snippet,authorDetails&maxResults=200&liveChatId=' + encodeURIComponent(chatId) + (page ? '&pageToken=' + page : ''), cfg.key);
+      page = j.nextPageToken || page;
+      const items = j.items || [];
+      for (const it of (firstPage ? items.slice(-15) : items)) ytItem(it);
+      firstPage = false;
+      if (Date.now() - lastViewers > 90000) { lastViewers = Date.now(); ytGet('videos?part=liveStreamingDetails&id=' + vid, cfg.key).then(v => { const d = v.items && v.items[0] && v.items[0].liveStreamingDetails; if (d) { viewers.youtube = +(d.concurrentViewers || 0); drawChips(); } }).catch(() => { }); }
+      // Each check uses 5 of the key's 10,000 free daily units, so it checks at most every 8 seconds (about 4 hours of streaming a day)
+      wait(Math.max(8000, j.pollingIntervalMillis || 0), poll);
+    } catch (e) {
+      if (/ended/.test(e.message)) { chatId = ''; page = ''; delete viewers.youtube; setStatus('youtube', 'wait', 'stream ended: waiting for the next one', 'ended'); return wait(300000, find); }
+      setStatus('youtube', 'err', e.message, 'problem'); if (!/limit|key|Switch on/.test(e.message)) wait(20000, poll);
+    }
+  }
+  function ytItem(it) {
+    const s = it.snippet || {}, a = it.authorDetails || {};
+    const badges = [a.isChatOwner && 'owner', a.isChatModerator && 'moderator', a.isChatSponsor && 'member'].filter(Boolean);
+    const user = { id: a.channelId || a.displayName, name: a.displayName || 'viewer', avatar: a.profileImageUrl, badges, color: '' };
+    const t = s.type;
+    if (t === 'textMessageEvent') add({ platform: 'youtube', id: it.id, user, kind: 'chat', text: s.displayMessage || '', html: esc(s.displayMessage || '') });
+    else if (t === 'superChatEvent') { const d = s.superChatDetails || {}; add({ platform: 'youtube', id: it.id, user, kind: 'gift', gift: { text: ' sent a Super Chat: ' + (d.amountDisplayString || '') }, html: esc(d.userComment || ''), text: d.userComment || '' }); }
+    else if (t === 'superStickerEvent') { const d = s.superStickerDetails || {}; add({ platform: 'youtube', id: it.id, user, kind: 'gift', gift: { text: ' sent a Super Sticker: ' + (d.amountDisplayString || '') }, html: '', text: '' }); }
+    else if (t === 'newSponsorEvent') add({ platform: 'youtube', id: it.id, user, kind: 'gift', gift: { text: ' became a member' }, html: '', text: '' });
+    else if (t === 'memberMilestoneChatEvent') { const d = s.memberMilestoneChatDetails || {}; add({ platform: 'youtube', id: it.id, user, kind: 'gift', gift: { text: ` has been a member for ${d.memberMonth || 'some'} months` }, html: esc(d.userComment || ''), text: d.userComment || '' }); }
+    else if (t === 'membershipGiftingEvent') { const d = s.membershipGiftingDetails || {}; add({ platform: 'youtube', id: it.id, user, kind: 'gift', gift: { text: ` gifted ${d.giftMembershipsCount || 1} membership${d.giftMembershipsCount === 1 ? '' : 's'}` }, html: '', text: '' }); }
+    else if (t === 'messageDeletedEvent') { const d = s.messageDeletedDetails || {}; removeWhere(m => m.platform === 'youtube' && m.id === d.deletedMessageId); }
+  }
+  find();
+  return { stop() { stop = true; clearTimeout(timer); delete viewers.youtube; } };
+}
+
+/* ---------- TikTok: through HQ Live's TikTok LIVE connection (tester code) ---------- */
+function tiktokStart(cfg) {
+  const user = cfg.user.trim().replace(/^.*tiktok\.com\/@?/i, '').replace(/^@/, '').replace(/[/?].*$/, '');
+  const h = window.TikTokCloud.start(user, ev => {
+    if (ev.type === 'status') { ev.connected ? setStatus('tiktok', 'ok', 'connected to @' + user + "'s LIVE") : setStatus('tiktok', /not accepted|allowed|bad username|not set up|code/i.test(ev.note || '') ? 'err' : 'wait', ttWhy(ev.note), ev.note && /waiting|ended/.test(ev.note) ? 'not live' : undefined); if (!ev.connected) { delete viewers.tiktok; drawChips(); } return; }
+    if (ev.type === 'viewers') { viewers.tiktok = ev.count; drawChips(); return; }
+    const u = ev.user ? { id: ev.user.id, name: ev.user.name, avatar: ev.user.avatar, badges: [] } : null;
+    if (ev.type === 'comment' && u) add({ platform: 'tiktok', id: ev.id || '', user: u, kind: 'chat', text: ev.text, html: esc(ev.text) });
+    else if (ev.type === 'gift' && u) add({ platform: 'tiktok', id: '', user: u, kind: 'gift', gift: { text: ` sent ${ev.count > 1 ? ev.count + '× ' : ''}${ev.gift}${ev.diamonds ? ' (' + ev.diamonds + ' 💎)' : ''}`, image: ev.image }, html: '', text: '' });
+  }, { game: 'multichat', code: cfg.code });
+  return { stop() { h.stop(); delete viewers.tiktok; } };
+}
+function ttWhy(note) {
+  note = note || '';
+  if (/username not set up|not allowed/i.test(note)) return 'Your tester code is missing or not valid. Open Setup and paste the code from your signup.';
+  if (/waiting for LIVE/i.test(note)) return "You're not LIVE on TikTok yet. It connects by itself when you go LIVE.";
+  if (/LIVE ended/i.test(note)) return 'Your TikTok LIVE ended. It connects again when you go LIVE.';
+  if (/too many/i.test(note)) return 'Too many connections at once. It tries again by itself.';
+  return note || 'connecting…';
+}
+
+/* ---------- connect everything ---------- */
+const running = {};
+function connectAll() {
+  for (const p of ORDER) { if (running[p]) { running[p].stop(); delete running[p]; } delete status[p]; }
+  if (S.tiktok.on && S.tiktok.user) running.tiktok = tiktokStart(S.tiktok);
+  if (S.twitch.on && S.twitch.user) running.twitch = twitchStart(S.twitch.user);
+  if (S.youtube.on && S.youtube.key && S.youtube.target) running.youtube = youtubeStart(S.youtube);
+  if (S.kick.on && (S.kick.chatroomId || S.kick.user)) running.kick = kickStart(S.kick);
+  drawChips(); if (!msgs.length) redraw();
+}
+
+/* ---------- setup, one step at a time, checked as you go ---------- */
+let step = 0, draft = null;
+function openSetup(at) { draft = JSON.parse(JSON.stringify(S)); step = at || 0; $('#setup').classList.add('on'); drawStep(); }
+$('#bSetup').addEventListener('click', () => openSetup(0));
+function drawStep() {
+  document.querySelectorAll('#sBar span').forEach((s, i) => s.classList.toggle('on', i <= step));
+  $('#sBack').textContent = step === 0 ? (fresh && !ORDER.some(p => S[p].on) ? 'Close' : 'Cancel') : 'Back';
+  $('#sNext').textContent = step === 3 ? 'Start chat' : 'Next';
+  $('#sNext').disabled = false;
+  const b = $('#sBody');
+  if (step === 0) {
+    b.innerHTML = `<h2>1. Where do you stream?</h2><p class="note">Tick every platform. You can change this any time.</p><div class="picks">${ORDER.map(p => `<label class="pick" style="--c:var(--${p})"><input type="checkbox" data-p="${p}" ${draft[p].on ? 'checked' : ''}><i></i>${P[p].name}</label>`).join('')}</div>`;
+  } else if (step === 1) {
+    const on = ORDER.filter(p => draft[p].on);
+    b.innerHTML = `<h2>2. Your accounts</h2><p class="note">Fill in each one and press <b>Check</b>. Multi-chat tests it and tells you exactly what to fix.</p>` + on.map(boxFor).join('');
+  } else if (step === 2) {
+    const link = location.origin + '/plugins/multichat/overlay.html?room=' + draft.room;
+    b.innerHTML = `<h2>3. Messages on your stream</h2><p class="note">Click any message in Multi-chat and press <b>Show on stream</b>: it pops up on your stream. Add this link to your streaming app once:</p>
+      <div class="copyrow"><input type="text" readonly value="${esc(link)}" id="ovl"><button class="btn" id="ovc">Copy</button></div>
+      <ol class="note"><li><b>OBS / Streamlabs:</b> Sources → + → <i>Browser</i> → paste the link → width 1920, height 1080 (1080 × 1920 for a vertical stream).</li><li><b>TikTok LIVE Studio:</b> Add source → <i>Link</i> → paste the link.</li><li>The background is see-through, so only the pop-up shows.</li></ol>
+      <div class="row"><button class="btn" id="ovt">Send a test pop-up</button><span class="note" id="ovr"></span></div>
+      <p class="note" style="margin-top:14px">Keep this link to yourself: anyone with it sees what you pop up.</p>`;
+    $('#ovc').onclick = () => { navigator.clipboard.writeText(link).then(() => toast('Copied'), () => { $('#ovl').select(); }); };
+    $('#ovt').onclick = async () => { S.room = draft.room; const ok = await pin({ platform: 'twitch', user: { name: 'Multi-chat', color: '#c9b8ff' }, kind: 'chat', text: 'This is a test pop-up. If you can see me on your stream, it works!' }); $('#ovr').textContent = ok ? 'Sent: check your stream preview.' : ''; };
+  } else {
+    const dock = location.origin + '/plugins/multichat/';
+    b.innerHTML = `<h2>4. Put Multi-chat where you stream</h2>
+      <div class="pbox" style="--c:#7c3aed"><h3>OBS dock (recommended)</h3><ol class="note" style="margin:0;padding-left:18px"><li>In OBS: <b>Docks → Custom Browser Docks…</b></li><li>Name: <i>Multi-chat</i>. URL: <span class="copyrow" style="display:inline-flex;width:100%;margin-top:4px"><input type="text" readonly value="${esc(dock)}" id="dockl"><button class="btn" id="dockc">Copy</button></span></li><li>Press Apply, then drag the dock where you want it.</li></ol></div>
+      <div class="pbox" style="--c:#7c3aed"><h3>Any other app, or no app</h3><p class="note" style="margin:0">Keep this page open in a browser tab or window next to your streaming app. Your settings, notes and saved messages stay in this browser: an OBS dock and a normal browser tab each keep their own.</p></div>
+      <p class="note">Press <b>Start chat</b> and go live. The coloured dots at the top show each platform: green dot and a number means connected; tap one to see what's wrong if it isn't.</p>`;
+    $('#dockc').onclick = () => navigator.clipboard.writeText(dock).then(() => toast('Copied'));
+  }
+}
+function boxFor(p) {
+  const d = draft[p];
+  const res = `<div class="res" id="r-${p}"></div>`;
+  if (p === 'tiktok') return `<div class="pbox" style="--c:var(--tiktok)"><h3><i></i>TikTok</h3>
+    <label class="f" for="tt-u">Your TikTok username</label><input type="text" id="tt-u" value="${esc(d.user)}" placeholder="@yourname" autocomplete="off">
+    <label class="f" for="tt-c">Tester code</label><input type="text" id="tt-c" value="${esc(d.code)}" placeholder="MC-XXXXXXXX" autocomplete="off">
+    <p class="note">The code you got when you signed up for the beta on HQ Live Games → Plugins.</p>
+    <div class="row"><button class="btn" data-check="tiktok">Check</button></div>${res}</div>`;
+  if (p === 'twitch') return `<div class="pbox" style="--c:var(--twitch)"><h3><i></i>Twitch</h3>
+    <label class="f" for="tw-u">Your Twitch channel name</label><input type="text" id="tw-u" value="${esc(d.user)}" placeholder="the name in twitch.tv/NAME" autocomplete="off">
+    <div class="row" style="margin-top:8px"><button class="btn" data-check="twitch">Check</button></div>${res}</div>`;
+  if (p === 'kick') return `<div class="pbox" style="--c:var(--kick)"><h3><i></i>Kick</h3>
+    <label class="f" for="k-u">Your Kick username</label><input type="text" id="k-u" value="${esc(d.user)}" placeholder="the name in kick.com/NAME" autocomplete="off">
+    <div id="k-man" style="${d.chatroomId && !d.autoRoom ? '' : 'display:none'}"><label class="f" for="k-r">Chatroom number</label><input type="text" id="k-r" value="${esc(d.chatroomId)}" placeholder="for example 1234567" inputmode="numeric">
+    <details class="how" open><summary>How to find your chatroom number</summary><ol><li>Open <a id="k-link" href="https://kick.com/api/v2/channels/${esc(d.user || 'yourname')}" target="_blank" rel="noopener">kick.com/api/v2/channels/${esc(d.user || 'yourname')}</a> in your browser.</li><li>Press Ctrl+F (Cmd+F on a Mac) and search for <b>"chatroom":{"id":</b></li><li>Copy the number right after it and paste it above.</li></ol></details></div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-check="kick">Check</button></div>${res}</div>`;
+  return `<div class="pbox" style="--c:var(--youtube)"><h3><i></i>YouTube</h3>
+    <label class="f" for="yt-t">Your channel @handle, or the link to your live stream</label><input type="text" id="yt-t" value="${esc(d.target)}" placeholder="@yourchannel or youtube.com/live/…" autocomplete="off">
+    <label class="f" for="yt-k">Your YouTube API key</label><input type="password" id="yt-k" value="${esc(d.key)}" placeholder="AIza…" autocomplete="off">
+    <details class="how"><summary>How to get a free key (5 minutes, once)</summary><ol>
+      <li>Go to <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> and make a project (any name).</li>
+      <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> and press <b>Enable</b>.</li>
+      <li>Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> → <b>Create credentials → API key</b>, and copy it here.</li>
+    </ol><p>The key is free and stays in this browser only. It covers about 4 hours of live chat a day. Paste your live link (not your handle) on stream day to save some of it.</p></details>
+    <div class="row" style="margin-top:8px"><button class="btn" data-check="youtube">Check</button></div>${res}</div>`;
+}
+function readStep() {
+  if (step === 0) document.querySelectorAll('#sBody [data-p]').forEach(c => { draft[c.dataset.p].on = c.checked; });
+  if (step === 1) {
+    const v = id => { const e = document.getElementById(id); return e ? e.value.trim() : null; };
+    if (v('tt-u') != null) { draft.tiktok.user = v('tt-u').replace(/^@/, ''); draft.tiktok.code = v('tt-c').toUpperCase(); }
+    if (v('tw-u') != null) draft.twitch.user = v('tw-u').replace(/^.*twitch\.tv\//i, '').replace(/[^A-Za-z0-9_]/g, '');
+    if (v('k-u') != null) { const u = v('k-u').replace(/^.*kick\.com\//i, '').replace(/[^A-Za-z0-9_-]/g, ''); if (u !== draft.kick.user) { draft.kick.chatroomId = ''; } draft.kick.user = u; const r = v('k-r'); if (r && /^\d+$/.test(r)) { draft.kick.chatroomId = r; draft.kick.autoRoom = false; } }
+    if (v('yt-t') != null) { draft.youtube.target = v('yt-t'); draft.youtube.key = v('yt-k'); }
+  }
+}
+function res(p, cls, html) { const r = document.getElementById('r-' + p); if (!r) return; r.className = 'res on ' + cls; r.innerHTML = html; }
+const checked = {};
+async function check(p) {
+  readStep(); const d = draft[p]; checked[p] = false;
+  res(p, 'wait', 'Checking…');
+  try {
+    if (p === 'tiktok') {
+      if (!/^[\w.]{2,24}$/.test(d.user)) throw new Error('Add your TikTok username: the part after tiktok.com/@.');
+      if (!d.code) throw new Error('Add your tester code. Sign up on HQ Live Games → Plugins to get one.');
+      const r = await fetch('/api/multichat/check?code=' + encodeURIComponent(d.code)); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'That code didn\'t work.');
+      res(p, 'ok', `✓ Code accepted, ${esc(j.name)}. TikTok connects by itself when <b>@${esc(d.user)}</b> goes LIVE.`);
+    } else if (p === 'twitch') {
+      if (!/^\w{3,25}$/.test(d.user)) throw new Error('Add your Twitch channel name: the part after twitch.tv/.');
+      await new Promise((ok, no) => {
+        const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443'); const t = setTimeout(() => { ws.close(); no(new Error(`Twitch didn't let us into #${d.user}. Check the spelling: it's the name in your twitch.tv/NAME link.`)); }, 8000);
+        ws.onopen = () => { ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); ws.send('PASS SCHMOOPIIE'); ws.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); ws.send('JOIN #' + d.user.toLowerCase()); };
+        ws.onmessage = e => { const s = String(e.data); if (/ROOMSTATE/.test(s)) { clearTimeout(t); ws.close(); ok(); } else if (/NOTICE.*(suspended|does not exist)/i.test(s)) { clearTimeout(t); ws.close(); no(new Error('Twitch says that channel is suspended or doesn\'t exist.')); } };
+        ws.onerror = () => { clearTimeout(t); no(new Error("Couldn't reach Twitch. Check your internet connection.")); };
+      });
+      res(p, 'ok', `✓ Connected to <b>#${esc(d.user.toLowerCase())}</b>'s chat.`);
+    } else if (p === 'kick') {
+      if (!d.user && !d.chatroomId) throw new Error('Add your Kick username: the part after kick.com/.');
+      if (d.user && !d.chatroomId) {
+        try { const j = await kickLookup(d.user); d.chatroomId = String(j.chatroomId); d.autoRoom = true; }
+        catch (e) {
+          document.getElementById('k-man').style.display = ''; const l = document.getElementById('k-link'); l.href = 'https://kick.com/api/v2/channels/' + encodeURIComponent(d.user); l.textContent = 'kick.com/api/v2/channels/' + d.user;
+          if (/no Kick channel/.test(e.message)) throw e;
+          throw new Error("Kick didn't answer our lookup, so copy your chatroom number by hand: follow the 3 steps above, then press Check again.");
+        }
+      }
+      await new Promise((ok, no) => {
+        const ws = new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false'); const t = setTimeout(() => { ws.close(); no(new Error("Kick's chat didn't answer. Try again in a minute.")); }, 8000);
+        ws.onmessage = e => { const j = JSON.parse(e.data); if (j.event === 'pusher:connection_established') ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + d.chatroomId + '.v2' } })); else if (j.event === 'pusher_internal:subscription_succeeded') { clearTimeout(t); ws.close(); ok(); } };
+        ws.onerror = () => { clearTimeout(t); no(new Error("Couldn't reach Kick's chat. Check your internet connection.")); };
+      });
+      res(p, 'ok', `✓ Connected to ${d.user ? '<b>' + esc(d.user) + '</b>\'s' : 'your'} Kick chat (chatroom ${esc(d.chatroomId)}).`);
+    } else {
+      if (!d.key) throw new Error('Add your YouTube API key. Open "How to get a free key" for the 3 steps.');
+      if (!d.target) throw new Error('Add your channel @handle or your live stream link.');
+      const vid = ytVideoId(d.target);
+      if (vid) { const v = await ytGet('videos?part=liveStreamingDetails,snippet&id=' + vid, d.key); const it = v.items && v.items[0]; if (!it) throw new Error("YouTube can't find that video. Copy the link from your live stream's page."); res(p, it.liveStreamingDetails && it.liveStreamingDetails.activeLiveChatId ? 'ok' : 'ok', `✓ Key works. ${it.liveStreamingDetails && it.liveStreamingDetails.activeLiveChatId ? 'That stream\'s chat is live now.' : 'Found "' + esc(it.snippet.title) + '": chat connects when it goes live.'}`); }
+      else { const h = d.target.replace(/^.*youtube\.com\//i, '').replace(/\/.*$/, ''); if (!/^UC[\w-]{22}$/.test(h)) { const j = await ytGet('channels?part=snippet&forHandle=' + encodeURIComponent(h.startsWith('@') ? h : '@' + h), d.key); if (!j.items || !j.items.length) throw new Error(`There's no YouTube channel called ${h}. Use your @handle from youtube.com/@handle.`); res(p, 'ok', `✓ Key works and found <b>${esc(j.items[0].snippet.title)}</b>. Chat connects when you go live.`); } else res(p, 'ok', '✓ Key works.'); }
+    }
+    checked[p] = true;
+  } catch (e) { res(p, 'bad', '✗ ' + esc(e.message)); }
+}
+$('#sBody').addEventListener('click', e => { const b = e.target.closest('[data-check]'); if (b) check(b.dataset.check); });
+$('#sBack').addEventListener('click', () => { if (step === 0) { $('#setup').classList.remove('on'); return; } readStep(); step--; drawStep(); });
+$('#sNext').addEventListener('click', async () => {
+  readStep();
+  if (step === 0 && !ORDER.some(p => draft[p].on)) { toast('Tick at least one platform'); return; }
+  if (step === 1) {
+    const on = ORDER.filter(p => draft[p].on), bad = [];
+    $('#sNext').disabled = true;
+    for (const p of on) { if (!checked[p]) await check(p); if (!checked[p]) bad.push(P[p].name); }
+    $('#sNext').disabled = false;
+    if (bad.length) { toast('Fix ' + bad.join(' and ') + ' first, or untick it in step 1'); return; }
+  }
+  if (step === 3) { S = draft; store.set('settings', S); $('#setup').classList.remove('on'); connectAll(); toast('Connecting…'); return; }
+  step++; drawStep();
+});
+
+/* ---------- recap for Discord ---------- */
+function recapText() {
+  const mins = Math.round((Date.now() - R.start) / 60000), dur = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
+  const total = Object.values(R.count).reduce((a, b) => a + b, 0), people = Object.keys(R.chatters).length;
+  const name = k => { const m = msgs.find(x => x.key === k); return m ? m.user.name : k.split(':').slice(1).join(':'); };
+  const top = Object.entries(R.chatters).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const day = new Date(R.start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  const lines = [`**Stream recap** · ${day} · ${dur}`];
+  if (R.peak) lines.push(`👀 Peak viewers: ${R.peak.toLocaleString()} (${ORDER.filter(p => R.peakBy[p] != null).map(p => P[p].name + ' ' + R.peakBy[p].toLocaleString()).join(' · ')})`);
+  lines.push(`💬 ${total.toLocaleString()} messages from ${people.toLocaleString()} chatters${total ? ' (' + ORDER.filter(p => R.count[p]).map(p => P[p].name + ' ' + R.count[p].toLocaleString()).join(' · ') + ')' : ''}`);
+  if (top.length) lines.push('🏆 Top chatters: ' + top.map(([k, n], i) => `${i + 1}. ${name(k)} (${n})`).join('  '));
+  if (R.first.length) lines.push(`🆕 First-time chatters (${R.first.length}): ` + R.first.slice(0, 40).map(f => f.name).join(', ') + (R.first.length > 40 ? ` and ${R.first.length - 40} more` : '') + '. Welcome!');
+  if (R.gifts.length) { lines.push('🎁 Thank you to our supporters:'); R.gifts.slice(0, 25).forEach(g => lines.push(`• ${g.name}${g.text} (${P[g.platform].name})`)); if (R.gifts.length > 25) lines.push(`• and ${R.gifts.length - 25} more`); }
+  const sv = saved.filter(s => s.at >= R.start).slice(0, 8);
+  if (sv.length) { lines.push('📌 Best of chat:'); sv.forEach(s => lines.push(`> ${s.user.name}: ${(s.kind === 'gift' ? s.gift.text : s.text).slice(0, 140)}`)); }
+  return lines.join('\n');
+}
+function showRecap() { const t = recapText(); $('#rText').textContent = t; $('#rLen').textContent = t.length > 2000 ? `This is ${t.length} characters: Discord allows 2000 in one message, so paste it in two parts.` : `${t.length} of 2000 characters Discord allows.`; }
+$('#bRecap').addEventListener('click', () => { showRecap(); $('#recap').classList.add('on'); });
+$('#rClose').addEventListener('click', () => $('#recap').classList.remove('on'));
+$('#rCopy').addEventListener('click', () => navigator.clipboard.writeText($('#rText').textContent).then(() => toast('Copied: paste it in Discord'), () => toast("Couldn't copy: select the text instead")));
+$('#rReset').addEventListener('click', () => { if (!confirm('Start a new recap from now? The current one is cleared.')) return; R = resetRecap(); showRecap(); });
+
+/* ---------- go ---------- */
+if (fresh || !ORDER.some(p => S[p].on)) { redraw(); openSetup(0); } else connectAll();
+</script>
+</body>
+</html>

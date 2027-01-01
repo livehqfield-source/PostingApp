@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-chat pop-up</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--tiktok:#fe2c55;--twitch:#9146ff;--youtube:#ff3b3b;--kick:#53fc18}
+html,body{margin:0;background:transparent;overflow:hidden;height:100%}
+body{font:600 30px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:flex-end;justify-content:center;padding:0 4vw 7vh;box-sizing:border-box}
+body.top{align-items:flex-start;padding-top:7vh}
+.card{max-width:min(900px,92vw);background:rgba(16,13,30,.92);color:#fff;border-radius:22px;border-left:10px solid var(--c);padding:20px 26px;box-shadow:0 14px 50px rgba(0,0,0,.45);display:flex;gap:18px;align-items:flex-start;transform:translateY(30px) scale(.96);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.3),opacity .25s}
+.card.on{transform:none;opacity:1}
+.card.gift{background:linear-gradient(120deg,color-mix(in srgb,var(--c) 55%,#100d1e),rgba(16,13,30,.94) 70%)}
+.av{width:64px;height:64px;border-radius:50%;flex:none;object-fit:cover;background:#2a2446}
+.who{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800}
+.tag{font-size:14px;font-weight:900;letter-spacing:.04em;color:#100d1e;background:var(--c);border-radius:6px;padding:2px 7px}
+.txt{margin-top:4px;word-wrap:break-word;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="card" id="card" style="--c:var(--twitch)"><img class="av" id="av" alt="" referrerpolicy="no-referrer" hidden><div><div class="who"><span class="tag" id="tag"></span><span id="nm"></span></div><div class="txt" id="tx"></div></div></div>
+<script>
+// Shows the message the streamer clicks in Multi-chat. Add as a Browser source; the background is see-through.
+// ?room= comes from Multi-chat's setup. Optional: &secs=12 (how long it stays), &pos=top
+const q = new URLSearchParams(location.search), room = (q.get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const secs = Math.min(120, Math.max(3, +q.get('secs') || 12));
+if (q.get('pos') === 'top') document.body.classList.add('top');
+const TAG = { tiktok: 'TIKTOK', twitch: 'TWITCH', youtube: 'YOUTUBE', kick: 'KICK' };
+const card = document.getElementById('card');
+let last = null, hideT = 0, first = true;
+function show(m) {
+  if (!m || !m.id || m.id === last) return; last = m.id;
+  if (m.clear) { card.classList.remove('on'); return; }
+  const c = document.getElementById('card');
+  c.style.setProperty('--c', `var(--${TAG[m.platform] ? m.platform : 'twitch'})`);
+  c.classList.toggle('gift', m.kind === 'gift');
+  document.getElementById('tag').textContent = TAG[m.platform] || '';
+  const nm = document.getElementById('nm'); nm.textContent = m.name || ''; nm.style.color = /^#[0-9a-f]{3,8}$/i.test(m.color || '') && m.color.toLowerCase() !== '#000000' ? m.color : '#fff';
+  document.getElementById('tx').textContent = m.text || '';
+  const av = document.getElementById('av'); if (m.avatar && /^https:\/\//.test(m.avatar)) { av.src = m.avatar; av.hidden = false; } else av.hidden = true;
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  clearTimeout(hideT); hideT = setTimeout(() => c.classList.remove('on'), secs * 1000);
+}
+if (room) {
+  try { new BroadcastChannel('mc-' + room).onmessage = e => show(e.data); } catch { }
+  // A pop-up sent before this page opened isn't replayed: only ones from the last few seconds show
+  const poll = async () => {
+    try {
+      const r = await fetch('/api/multichat/pin/' + room, { cache: 'no-store' }); const m = await r.json();
+      if (first) { first = false; if (m.at && Date.now() - Date.parse(m.at) > 8000) last = m.id; }
+      show(m);
+    } catch { }
+    setTimeout(poll, 1200);
+  };
+  poll();
+} else document.body.innerHTML = '<p style="color:#fff;background:#000a;padding:20px;border-radius:12px;font-size:22px">This pop-up link is missing its room. Copy it again from Multi-chat → Setup → step 3.</p>';
+</script>
+</body>
+</html>

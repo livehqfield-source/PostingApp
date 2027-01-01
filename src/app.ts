@@ -23,6 +23,7 @@ import { later, runtime, serveFile } from "./runtime.js";
 import { home } from "./stocklyHome.js";
 import { ringza, ringzaAdmin, hooks, twilioConfigured } from "./ringza.js";
 import { slotza, szPublic } from "./slotza.js";
+import { mcOwner, mcPublic, testerByCode } from "./multichat.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
@@ -156,7 +157,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || p.startsWith("/api/ringza/") || p.startsWith("/api/slotza/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || p.startsWith("/api/ringza/") || p.startsWith("/api/slotza/") || p.startsWith("/api/multichat/") || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -1137,6 +1138,8 @@ async function saveProduct(p: Product): Promise<Product & { id: string }> {
 }
 const clean = (max: number) => z.string().trim().max(max).refine((v) => !/https?:|www\.|[<>{}]/i.test(v), "Just the product name, please (no links).");
 app.route("/api/stockly/home", home);
+app.route("/api/multichat", mcPublic);
+app.route("/api/mc-testers", mcOwner);
 app.route("/api/slotza/public", szPublic);
 app.route("/api/slotza", slotza);
 app.route("/api/ringza", ringza);
@@ -1243,7 +1246,9 @@ app.get("/api/tiktok/token", async (c) => {
     // A paid Advanced theme key (from us or Gumroad) also switches on live events, signup or not.
     const key = (c.req.query("key") ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
     const paid = !s && game.startsWith("overlay-") && key ? await get<{ revoked: number }>("SELECT revoked FROM overlay_keys WHERE code=? AND revoked=0", key) : undefined;
-    if (s || paid) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
+    // A Multi-chat beta tester (public/plugins/multichat) reads their TikTok chat with their tester code.
+    const tester = !s && !paid && game === "multichat" ? await testerByCode(c.req.query("code") ?? "") : undefined;
+    if (s || paid || tester) r = await get<TikTokLiveRow>("SELECT username, euler_key_enc, euler_account, updated_at FROM tiktok_live WHERE euler_key_enc IS NOT NULL ORDER BY updated_at LIMIT 1");
   }
   if (!user || !r) return c.json({ error: "username not set up in HQ" }, 404);
   if (!r.euler_key_enc || !r.euler_account) return c.json({ error: "no Euler Stream key in HQ" }, 409);
