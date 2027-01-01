@@ -436,7 +436,7 @@ ${netChips}
   <div class="wrap">
     <a class="gamesband reveal" href="/hub/#games">
       <img src="/img/games/zombie-party.webp" width="540" height="960" alt="Zombie Block Party running on a TikTok LIVE" loading="lazy">
-      <div><small>New · HQ Live Games</small><h2>Interactive games for TikTok LIVE streamers</h2><p>Viewers play with likes, comments and gifts, with their name on screen. Four games, free for 7 days.</p><span class="btn acc">See the games ${ARROW}</span></div>
+      <div><small>New · HQ Live Games</small><h2>Interactive games for TikTok LIVE streamers</h2><p>Viewers play with likes, comments and gifts, with their name on screen. Five games, free for 7 days.</p><span class="btn acc">See the games ${ARROW}</span></div>
     </a>
   </div>
 </section>
@@ -899,7 +899,7 @@ const GAMES = [
   ["zombie-party", "Zombie Block Party", "Likes send zombies with the viewer's name, gifts buy weapons and medkits, and the chat votes on the next night. Bosses, revives and a top-fans recap."],
   ["snow-day", "Snow Day Stadium", "The whole LIVE clears a snowed-in pitch before kick-off. Likes and comments grab shovels, gifts bring snowblowers, saboteurs make it snow again."],
   ["bomb-run", "Bomb Run", "A runner dodges bombs level by level. Viewers help or sabotage with gifts: shields, speed boosts, skips and mega gifts with their name on screen."],
-  ["goal-rush", "Goal Rush", "Viewers comment 1 to 4 to join a team, likes push the ball, gifts fire power shots. First team to 3 goals wins, with a live table of top fans."],
+  ["goal-rush", "Goal Rush", "Viewers comment 1 to 4 to join a team, likes push the ball, gifts fire power shots. First team to 3 goals wins, with a live table of top fans."],  ["last-stand", "Last Stand Arena", "Viewers comment to spawn into the arena as fighters. Likes heal, gifts upgrade weapons and bring fighters back, and the last one standing wins the round."],
 ];
 // The TikTok LIVE games have their own look: a standalone page for streamers, not the agency layout.
 const gamesUrl = `${SITE_URL}/tiktok-games`;
@@ -970,7 +970,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
     <h1>Your viewers play.<br><em>Your LIVE grows.</em></h1>
     <p class="lead">Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p>
     <div class="ctas"><a class="btn go" href="#trial">Start your free 7-day trial</a><a class="btn" href="/tiktok/zombie-party/">Watch a demo</a></div>
-    <div class="stats"><div><b>4</b>games ready to go LIVE</div><div><b>0</b>downloads or apps</div><div><b>7 days</b>free, no card</div></div>
+    <div class="stats"><div><b>5</b>games ready to go LIVE</div><div><b>0</b>downloads or apps</div><div><b>7 days</b>free, no card</div></div>
   </div>
   <div class="phones" aria-hidden="true">
     <div class="ph"><img src="/img/games/goal-rush.webp" alt=""></div>
@@ -1009,8 +1009,8 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
 <section id="pricing"><div class="w">
   <div class="sh"><h2>Simple pricing</h2><p>Try everything free for 7 days, then keep playing monthly. No contract, so you can stop any month.</p></div>
   <div class="plans">
-    <div class="pl"><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 4 games</li><li>Your own game links</li><li>No card, no download</li></ul><a class="btn" href="#trial">Start free</a></div>
-    <div class="pl hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 4 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul>${ppBtn(299, "Pay R299 with PayPal", "btn go")}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
+    <div class="pl"><h3>Free trial</h3><div class="pr">Free <small>for 7 days</small></div><ul><li>All 5 games</li><li>Your own game links</li><li>No card, no download</li></ul><a class="btn" href="#trial">Start free</a></div>
+    <div class="pl hot"><h3>Streamer</h3><div class="pr">R299 <small>/ month</small></div><ul><li>All 5 games on your LIVE</li><li>New games as we release them</li><li>Help on WhatsApp</li></ul>${ppBtn(299, "Pay R299 with PayPal", "btn go")}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like the Streamer plan for the TikTok LIVE games.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
     <div class="pl"><h3>Agency</h3><div class="pr">R1,900 <small>/ month</small></div><ul><li>Up to 10 creators</li><li>All games for every creator</li><li>We set it up for your team</li></ul>${ppBtn(1900, "Pay R1,900 with PayPal")}<a class="btn" href="${waLink(`Hi ${NAME}, I run a TikTok LIVE agency and I'd like the Agency plan for the games.`)}" target="_blank" rel="noopener">Talk to us</a></div>
   </div>
   <div class="pl" style="margin-top:18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:18px"><div style="flex:1;min-width:260px"><h3>Your own branded game</h3><p style="margin:6px 0 0;color:var(--mute)">Pick one of our games and we make it yours: your name and logo on the title screen, your colours, your own gift and like actions. Ready in about 5 working days, with 3 months of the Streamer plan included.</p></div><div class="pr">R2,500 <small>once-off</small></div>${ppBtn(2500, "Pay R2,500 with PayPal")}<a class="btn" href="${waLink(`Hi ${NAME}, I'd like my own branded TikTok LIVE game.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
@@ -1018,7 +1018,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
 </div></section>
 
 <section id="trial"><div class="w"><div class="trial">
-  <div><h2 style="font-size:clamp(30px,4vw,46px)" id="trialH">Start your free 7-day trial</h2><p style="color:var(--mute)" id="trialP">Enter your TikTok username and you'll get links to all four games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
+  <div><h2 style="font-size:clamp(30px,4vw,46px)" id="trialH">Start your free 7-day trial</h2><p style="color:var(--mute)" id="trialP">Enter your TikTok username and you'll get links to all five games, ready to add to your LIVE. No card needed.</p><div id="inviteBox" class="tlinks" hidden></div></div>
   <div>
     <form id="trialForm" novalidate>
       <div><label for="t-user">TikTok username</label><input id="t-user" name="username" required maxlength="60" placeholder="@yourname" autocomplete="off"></div>
