@@ -18,7 +18,7 @@ import { claudeConfigured, draftPosts, explainAnalytics, basicDraft, fridgeScan,
 import { BREAKDOWN_GUIDE, buildPromptOf, helperUrls, parseGameUrl, parseRobloxLink, placeFileName, robloxPromptOf, rootPlaceOf, starterPlace, titleOf, universeOf } from "./games.js";
 import { analytics, basicInsights, bestTimes } from "./analytics.js";
 import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tiktokLive.js";
-import { importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
+import { checkTiktokPost, importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
 import { home } from "./stocklyHome.js";
 import { ringza, ringzaAdmin, hooks } from "./ringza.js";
@@ -799,6 +799,13 @@ app.post("/api/posts/:id/publish-now", async (c) => {
   if (!["scheduled", "draft", "failed", "partial", "approval", "changes"].includes(p.status)) throw new HttpError(409, "This post is already published.");
   await run("UPDATE posts SET status='scheduled' WHERE id=?", p.id);
   await publishPost({ ...p, status: "scheduled" });
+  return c.json(await postJson(await postOf(c, p.id)));
+});
+
+/** The post again, after asking TikTok whether its video has finished processing. The post's screen asks every few seconds. */
+app.get("/api/posts/:id/tiktok-status", async (c) => {
+  const p = await postOf(c, c.req.param("id"));
+  try { await checkTiktokPost(p); } catch (e) { throw new HttpError(502, e instanceof Error ? e.message : "TikTok didn't answer. Try again."); }
   return c.json(await postJson(await postOf(c, p.id)));
 });
 

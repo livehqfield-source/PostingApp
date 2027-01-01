@@ -45,7 +45,7 @@ async function call<T>(name: string, url: string, init: RequestInit & { token?: 
     const code = typeof err === "object" ? err?.code : null;
     if (res.status === 401 || code === 190 || /access token|expired|invalid_token|revoked/i.test(String(msg)))
       throw new Error(`${name}: the sign-in expired or was removed. Click Reconnect on this account.`);
-    throw new Error(`${name}: ${msg || "request failed"} (${res.status})`);
+    throw Object.assign(new Error(`${name}: ${msg || "request failed"} (${res.status})`), { code });
   }
   return { json: json as T, headers: res.headers };
 }
@@ -412,13 +412,25 @@ export interface TtCreator { nickname: string; username: string; avatar: string 
 export async function tiktokCreatorInfo(secret: string): Promise<TtCreator> {
   const token = await ttToken(ttParse(secret));
   const { json } = await call<{ data: { creator_avatar_url?: string; creator_username?: string; creator_nickname?: string; privacy_level_options?: string[]; comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean; max_video_post_duration_sec?: number } }>(
-    "TikTok", `${TT}/post/publish/creator_info/query/`, { method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: "{}" });
+    "TikTok", `${TT}/post/publish/creator_info/query/`, { method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: "{}" })
+    .catch((e) => { throw /^(spam_risk|reached_active_user_cap)/.test(String(e?.code)) ? new Error("TikTok isn't letting this account post any more right now. Please try again later.") : e; });
   const d = json.data;
   return { nickname: d.creator_nickname || d.creator_username || "TikTok account", username: d.creator_username ?? "", avatar: d.creator_avatar_url ?? null,
     privacyOptions: d.privacy_level_options ?? [], commentOff: !!d.comment_disabled, duetOff: !!d.duet_disabled, stitchOff: !!d.stitch_disabled, maxSeconds: d.max_video_post_duration_sec ?? 600 };
 }
 /** The TikTok choices saved on a post (Direct Post). */
-export interface TtSettings { mode: "inbox" | "direct"; privacy?: string; comment?: boolean; duet?: boolean; stitch?: boolean; disclose?: boolean; yourBrand?: boolean; branded?: boolean }
+export interface TtSettings { mode: "inbox" | "direct"; privacy?: string; comment?: boolean; duet?: boolean; stitch?: boolean; disclose?: boolean; yourBrand?: boolean; branded?: boolean;
+  /** What TikTok finally said about the video, once it finished processing it. */
+  result?: "live" | "failed" }
+/** Where TikTok is with a posted video. "processing" can take a few minutes. */
+export async function tiktokPostStatus(secret: string, publishId: string): Promise<{ state: "processing" | "live" | "failed"; error?: string }> {
+  const token = await ttToken(ttParse(secret));
+  const { json } = await call<{ data: { status?: string; fail_reason?: string } }>("TikTok", `${TT}/post/publish/status/fetch/`, {
+    method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: JSON.stringify({ publish_id: publishId }) });
+  if (json.data.status === "PUBLISH_COMPLETE") return { state: "live" };
+  if (json.data.status === "FAILED") return { state: "failed", error: `TikTok couldn't post this video${json.data.fail_reason ? ` (${json.data.fail_reason.replace(/_/g, " ")})` : ""}.` };
+  return { state: "processing" };
+}
 const ttSettingsOf = (post?: PostRow): TtSettings | undefined => { try { return post?.media ? JSON.parse(post.media)?.tiktok : undefined; } catch { return undefined; } };
 
 async function ttVideoBytes(post?: PostRow) {

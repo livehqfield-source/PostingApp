@@ -1,5 +1,6 @@
 import { all, get, localMedia, logActivity, newId, now, run, tx, type AccountRow, type PostRow, type Stmt, type TargetRow } from "./db.js";
 import { platform } from "./platforms/index.js";
+import { tiktokPostStatus } from "./platforms/social.js";
 import { decrypt } from "./security.js";
 
 const short = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
@@ -13,6 +14,9 @@ export async function publishPost(post: PostRow): Promise<string> {
   const platforms: string[] = JSON.parse(post.platforms);
   const done = new Set((await all<TargetRow>("SELECT * FROM post_targets WHERE post_id=? AND status='published'", post.id)).map((t) => t.platform));
   await run("DELETE FROM post_targets WHERE post_id=? AND status!='published'", post.id);
+  // Trying again after TikTok turned the video down: this try gets its own answer
+  const again = post.media ? JSON.parse(post.media) : {};
+  if (again.tiktok?.result && !done.has("tt")) { delete again.tiktok.result; await run("UPDATE posts SET media=? WHERE id=?", JSON.stringify(again), post.id); }
   let ok = done.size, failed = 0;
   for (const pid of platforms) {
     if (done.has(pid)) continue;
@@ -40,6 +44,33 @@ export async function publishPost(post: PostRow): Promise<string> {
   return final;
 }
 
+/** Asks TikTok how a Direct Post is getting on, and saves the answer once it's final. */
+export async function checkTiktokPost(post: PostRow): Promise<"processing" | "live" | "failed"> {
+  const media = post.media ? JSON.parse(post.media) : {};
+  if (media.tiktok?.result) return media.tiktok.result;
+  const t = await get<{ id: string; external_id: string; secret_enc: string }>("SELECT t.id, t.external_id, a.secret_enc FROM post_targets t JOIN accounts a ON a.id=t.account_id WHERE t.post_id=? AND t.platform='tt' AND t.status='published' AND t.external_id IS NOT NULL", post.id);
+  if (media.tiktok?.mode !== "direct" || !t?.secret_enc) return "processing";
+  const r = await tiktokPostStatus(decrypt(t.secret_enc), t.external_id);
+  if (r.state === "processing") return r.state;
+  media.tiktok.result = r.state;
+  const stmts: Stmt[] = [["UPDATE posts SET media=?, updated_at=? WHERE id=?", JSON.stringify(media), now(), post.id]];
+  if (r.state === "failed") {
+    const others = await get("SELECT 1 FROM post_targets WHERE post_id=? AND platform!='tt' AND status='published'", post.id);
+    stmts.push(["UPDATE post_targets SET status='failed', error=? WHERE id=?", r.error ?? "TikTok couldn't post this video.", t.id], ["UPDATE posts SET status=? WHERE id=?", others ? "partial" : "failed", post.id]);
+  }
+  await tx(stmts);
+  if (r.state === "failed") await logActivity(post.workspace_id, `TikTok couldn't post "${short(post.text)}". Open it in the calendar to see why.`);
+  return r.state;
+}
+/** Direct Posts from the last hour that TikTok hadn't finished with, a couple per run. */
+async function checkTiktokPosts(limit = 2) {
+  const rows = await all<PostRow>(`SELECT * FROM posts WHERE status IN ('published','partial') AND source IS NULL AND demo=0 AND published_at > ? AND media LIKE '%"mode":"direct"%' AND media NOT LIKE '%"result":%' AND platforms LIKE '%"tt"%' ORDER BY updated_at LIMIT ?`, new Date(Date.now() - 36e5).toISOString(), limit);
+  for (const p of rows) {
+    try { if (await checkTiktokPost(p) === "processing") await run("UPDATE posts SET updated_at=? WHERE id=?", now(), p.id); } // to the back of the line
+    catch (e) { console.error("tiktok status", e); }
+  }
+}
+
 /** Publishes what's due, oldest first, at most `limit` posts per run. */
 export async function publishDue(limit = 20) {
   // A post left half-way (the run was stopped while publishing) is marked failed after 15 minutes, so it
@@ -55,6 +86,7 @@ export async function publishDue(limit = 20) {
   }
   const due = await all<PostRow>("SELECT * FROM posts WHERE status='scheduled' AND demo=0 AND source IS NULL AND scheduled_at <= ? ORDER BY scheduled_at LIMIT ?", now(), limit);
   for (const p of due) await publishPost(p);
+  await checkTiktokPosts();
 }
 
 /**

@@ -11,6 +11,7 @@ process.env.THREADS_APP_ID = "th-id"; process.env.THREADS_APP_SECRET = "th-secre
 process.env.TIKTOK_CLIENT_KEY = "tt-key"; process.env.TIKTOK_CLIENT_SECRET = "tt-secret";
 // LinkedIn keys are added in its own test, to check the setup guide first.
 
+let ttFull = false, ttStatus: { status: string; fail_reason?: string } = { status: "PROCESSING_UPLOAD" };
 // Pretend networks: record calls, answer like the real APIs.
 const calls: { method: string; url: string; headers: Headers; body: string }[] = [];
 const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
@@ -58,6 +59,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (path === "/v2/user/info/") return json({ data: { user: { open_id: "open1", display_name: "Midnight", username: "midnight", follower_count: 12000, likes_count: 99000, video_count: 45 } }, error: { code: "ok" } });
   if (path === "/v2/post/publish/inbox/video/init/" && method === "POST") return json({ data: { publish_id: "pub_1", upload_url: "https://open-upload.tiktokapis.com/upload/?id=1" }, error: { code: "ok" } });
   if (url.startsWith("https://open-upload.tiktokapis.com/upload/") && method === "PUT") return new Response(null, { status: 201 });
+  if (path === "/v2/post/publish/creator_info/query/") return ttFull ? json({ data: {}, error: { code: "spam_risk_too_many_posts", message: "Too many posts" } }, 403)
+    : json({ data: { creator_nickname: "Midnight", creator_username: "midnight", privacy_level_options: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], comment_disabled: false, duet_disabled: true, stitch_disabled: false, max_video_post_duration_sec: 60 }, error: { code: "ok" } });
+  if (path === "/v2/post/publish/video/init/" && method === "POST") return json({ data: { publish_id: "direct_1", upload_url: "https://open-upload.tiktokapis.com/upload/?id=2" }, error: { code: "ok" } });
+  if (path === "/v2/post/publish/status/fetch/") return json({ data: ttStatus, error: { code: "ok" } });
   if (path === "/v2/video/list/") return json({ data: { videos: [{ id: "v1", title: "Clip one", create_time: Math.floor(Date.now() / 1000) - 7200, share_url: "https://tiktok.com/v1", like_count: 500, comment_count: 20, share_count: 7 }] }, error: { code: "ok" } });
   // LinkedIn
   if (path === "/oauth/v2/accessToken") return json({ access_token: "li-at", expires_in: 5184000 });
@@ -67,6 +72,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch;
 
 const { app } = await import("../src/server.ts");
+const { publishDue } = await import("../src/scheduler.ts");
 
 function client() {
   const jar = new Map<string, string>();
@@ -224,6 +230,50 @@ test("Instagram, Threads and TikTok: one sign-in each connects the account to th
   const put = calls.findLast((x) => x.url.includes("open-upload.tiktokapis.com"))!;
   assert.equal(put.headers.get("content-range"), "bytes 0-2047/2048");
   delete process.env.TIKTOK_UPLOAD;
+});
+
+test("TikTok Direct Post: the creator's own choices are sent, and TikTok's final answer is shown", async () => {
+  const a = client();
+  await a("POST", "/api/auth/signup", { name: "Di", email: "di@example.com", password: "correct horse" });
+  const brand = (await a("POST", "/api/brands", { name: "Direct" })).json.id;
+  process.env.TIKTOK_DIRECT = "1";
+  assert.match((await signIn(a, "tt", brand)).cb.location, /connected=TikTok/);
+  const at = new Date(Date.now() + 3600e3).toISOString(), direct = { mode: "direct", privacy: "PUBLIC_TO_EVERYONE", comment: true, duet: true };
+  const make = async (tiktok: object, status = "scheduled") => a("POST", "/api/posts", { brandId: brand, text: "My title", platforms: ["tt"], scheduledAt: at, status, tiktok });
+  assert.match((await make({ mode: "direct" })).json.error, /who can see/);
+  assert.match((await make({ ...direct, disclose: true })).json.error, /disclosure/);
+  assert.match((await make({ ...direct, privacy: "SELF_ONLY", disclose: true, branded: true })).json.error, /can't be private/);
+  const send = async () => {
+    const p = (await make(direct)).json;
+    await a("PUT", `/api/posts/${p.id}/clip`, new Uint8Array(2048).fill(7), { "content-type": "video/mp4", "x-livehq-upload": "1" });
+    return (await a("POST", `/api/posts/${p.id}/publish-now`, {})).json;
+  };
+  const sent = await send();
+  assert.equal(sent.status, "published");
+  const info = JSON.parse(calls.findLast((x) => x.url.endsWith("/publish/video/init/"))!.body).post_info;
+  assert.deepEqual([info.title, info.privacy_level, info.disable_comment, info.disable_duet, info.disable_stitch], ["My title", "PUBLIC_TO_EVERYONE", false, true, true]);
+
+  const status = async (id: string) => (await a("GET", `/api/posts/${id}/tiktok-status`)).json;
+  assert.equal((await status(sent.id)).tiktok.result, undefined, "still processing");
+  ttStatus = { status: "PUBLISH_COMPLETE" };
+  assert.equal((await status(sent.id)).tiktok.result, "live");
+
+  // Turned down by TikTok later: shown as failed with the reason, and it can be tried again
+  ttStatus = { status: "FAILED", fail_reason: "duration_check_failed" };
+  const bad = await send(), after = await status(bad.id);
+  assert.equal(after.status, "failed");
+  assert.match(after.targets[0].error, /duration check failed/);
+  ttStatus = { status: "PROCESSING_UPLOAD" };
+  const again = (await a("POST", `/api/posts/${bad.id}/publish-now`, {})).json;
+  assert.equal(again.status, "published");
+  assert.equal(again.tiktok.result, undefined);
+  ttStatus = { status: "PUBLISH_COMPLETE" };
+  await publishDue();
+  assert.equal((await a("GET", range)).json.find((p: any) => p.id === bad.id).tiktok.result, "live", "the scheduler checks as well");
+
+  ttFull = true;
+  assert.match((await a("GET", `/api/brands/${brand}/tiktok`)).json.error, /try again later/);
+  ttFull = false; delete process.env.TIKTOK_DIRECT;
 });
 
 test("LinkedIn: the setup guide shows the address to paste, then sign-in and posting work", async () => {
