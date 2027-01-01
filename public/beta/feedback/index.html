@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beta feedback · HQ Live</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Your HQ Live beta check-in: two quick questions about the product you are testing.">
+<link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@200;400&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/beta/beta.css">
+</head>
+<body>
+<header class="nav">
+  <div class="container">
+    <a class="mark" href="/beta/">HQ Live beta</a>
+    <nav class="nav-links" aria-label="Beta"><a class="btn" href="https://wa.me/27674072899?text=Beta%20feedback%3A%20" target="_blank" rel="noopener">WhatsApp us</a></nav>
+  </div>
+</header>
+<main class="container">
+  <div class="chat" id="chat" aria-live="polite">
+    <div class="bub"><small>HQ Live</small><noscript>This page needs JavaScript. You can send feedback on WhatsApp instead.</noscript><span id="hello">Loading your check-in…</span></div>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const code = new URLSearchParams(location.search).get("c") || "";
+  const chat = $("#chat");
+  const bub = (html, me) => { const d = document.createElement("div"); d.className = "bub" + (me ? " me" : ""); d.innerHTML = `<small>${me ? "You" : "HQ Live"}</small>${html}`; chat.append(d); return d; };
+
+  async function load() {
+    if (!code) { $("#hello").textContent = "This link is missing your tester code. Open the link we sent you again, or WhatsApp us."; return; }
+    const r = await fetch("/api/beta/feedback/" + encodeURIComponent(code), { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $("#hello").textContent = j.error || "We couldn’t load your check-in."; return; }
+    const open = j.checkins.filter((c) => !j.answered.includes(c.day) && (j.due == null ? c.day === 1 : c.day <= j.due));
+    const steps = j.checkins.map((c) => `<span class="${j.answered.includes(c.day) ? "on" : ""}">Day ${c.day}${j.answered.includes(c.day) ? ": done" : ""}</span>`).join("");
+    $("#hello").innerHTML = `Hi ${esc(j.name)}, thanks for testing ${esc(j.product)}. Three short check-ins, on separate days.<div class="steps" style="margin-top:12px">${steps}</div>`;
+    if (!open.length) {
+      bub(j.answered.length === j.checkins.length ? "That’s all three. Thank you: every answer goes straight to the person building it." : "You’re up to date. We’ll send the next check-in when it’s due.");
+      return;
+    }
+    ask(open[open.length - 1], j);
+  }
+
+  function ask(c, j) {
+    if (j.due == null) bub("It’s early: this is the day 1 check-in. Answer now if you’ve tried it already.");
+    const b = bub(`<b>${esc(c.title)}</b>
+      <form class="ask" id="af" novalidate>
+        <label for="a1">${esc(c.q[0])}</label><textarea id="a1" maxlength="1500"></textarea>
+        <label for="a2">${esc(c.q[1])}</label><textarea id="a2" maxlength="1500"></textarea>
+        <label for="a3">Anything else? (optional)</label><textarea id="a3" maxlength="1500"></textarea>
+        <button class="btn btn--primary" type="submit" id="ago">Send</button><p class="msg" id="amsg" role="alert"></p>
+      </form>`);
+    b.querySelector("#af").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const answers = [$("#a1").value.trim(), $("#a2").value.trim()], extra = $("#a3").value.trim();
+      if (!answers.some(Boolean)) { $("#amsg").textContent = "Write at least one answer."; return; }
+      const go = $("#ago"); go.disabled = true; go.setAttribute("aria-busy", "true");
+      try {
+        const r = await fetch("/api/beta/feedback/" + encodeURIComponent(code), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day: c.day, answers, extra }) });
+        const k = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(k.error || "That didn’t send. Try again.");
+        b.remove();
+        [c.q[0], c.q[1]].forEach((q, i) => { if (answers[i]) { bub(esc(q)); bub(esc(answers[i]), true); } });
+        if (extra) bub(esc(extra), true);
+        bub(c.day === 7 ? "Thank you. That’s the last one: we read every answer." : `Thank you. We’ll check in again on day ${c.day === 1 ? 3 : 7}.`);
+      } catch (err) { $("#amsg").textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); }
+    });
+  }
+  load().catch(() => ($("#hello").textContent = "We couldn’t load your check-in. Try again, or WhatsApp us."));
+})();
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 //   what's due, and every 5 and 15 minutes to refresh channels and numbers.
 // Keys (TURSO_*, RESEND_API_KEY, APP_SECRET, GOOGLE_*, META_*, ...) are set in Cloudflare under the
 // worker's Settings > Variables and Secrets, never in this file.
-import { app, commentHelperRun } from "../src/app.js";
+import { app, commentHelperRun, betaCheckinRun } from "../src/app.js";
 import { runtime } from "../src/runtime.js";
 import { makeRater, type Presence } from "../src/rateCore.js";
 import { refreshChannels, refreshMetrics, tick } from "../src/scheduler.js";
@@ -96,7 +96,7 @@ export default {
     assets = env.ASSETS; connectAi(env);
     if (!publishingOn(env)) return;
     const job = event.cron === "*/5 * * * *" ? nextAccounts("channels", 2).then((a) => refreshChannels(a))
-      : event.cron === "*/15 * * * *" ? nextAccounts("metrics", 2).then((a) => refreshMetrics(a)).then(() => commentHelperRun(3))
+      : event.cron === "*/15 * * * *" ? nextAccounts("metrics", 2).then((a) => refreshMetrics(a)).then(() => commentHelperRun(3)).then(() => betaCheckinRun())
       // Find clients: checks the websites of a few businesses found on OpenStreetMap and writes their emails.
       : event.cron === "*/2 * * * *" ? checkProspects(runtime.ratePresence!, 3, process.env.PUBLIC_URL || "https://hqlive.hq-live-639.workers.dev")
       : tick(2);

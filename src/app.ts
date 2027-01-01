@@ -24,6 +24,7 @@ import { home } from "./stocklyHome.js";
 import { ringza, ringzaAdmin, hooks, twilioConfigured } from "./ringza.js";
 import { slotza, szPublic } from "./slotza.js";
 import { mcOwner, mcPublic, testerByCode } from "./multichat.js";
+import { betaOwner, betaPublic, betaCheckins } from "./beta.js";
 import { linkPublic } from "./linkTicket.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
@@ -158,7 +159,7 @@ app.post("/api/hit", async (c) => {
 // Everything below /api except auth, health and review links needs a session.
 app.use("/api/*", async (c, next) => {
   const p = c.req.path;
-  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || p.startsWith("/api/ringza/") || p.startsWith("/api/slotza/") || p.startsWith("/api/multichat/") || p === "/api/link/ticket" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
+  if (p.startsWith("/api/auth/") || p.startsWith("/api/review/") || p === "/api/health" || p === "/api/ping" || p === "/api/hit" || p === "/api/tiktok/token" || p === "/api/tiktok/trial" || p === "/api/tiktok/invite/open" || p === "/api/tiktok/beat" || p === "/api/tiktok/feedback" || p === "/api/overlays/key" || p === "/api/overlays/store" || p === "/api/fridgee/scan" || p === "/api/fridgee/meals" || p.startsWith("/api/stockly/") || p.startsWith("/api/ringza/") || p.startsWith("/api/slotza/") || p.startsWith("/api/multichat/") || p.startsWith("/api/beta/") || p === "/api/link/ticket" || (p === "/api/leads" && c.req.method === "POST") || (p === "/api/rate" && c.req.method === "POST")) return next();
   const t = getCookie(c, "lhq");
   let u = t ? await get<User>("SELECT u.id, u.workspace_id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
   // Or an API key ("Authorization: Bearer lhq_..."), made in Settings, for helpers like Claude.
@@ -566,6 +567,10 @@ async function waitingComments(wsId: string): Promise<Waiting[]> {
   return out;
 }
 /** Every 15 minutes on Cloudflare: replies for new comments, where the owner let the helper work by itself. */
+/** Beta check-ins that fell due (src/beta.ts): emailed when the owner's Gmail script can send, else listed for WhatsApp. */
+export async function betaCheckinRun() {
+  await betaCheckins(gmailOn() ? (to, subject, html, text) => sendClientMail(to, subject, html, text) : null, process.env.PUBLIC_URL || "https://hqlive.hq-live-639.workers.dev");
+}
 export async function commentHelperRun(max = 3) {
   if (!textAiReady()) return;
   for (const w of await all<{ workspace_id: string }>("SELECT n.workspace_id FROM team_notes n JOIN workspaces w ON w.id=n.workspace_id WHERE n.role='comments_auto' AND n.notes='1' AND w.ai_enabled=1")) await writeReplies(w.workspace_id, await waitingComments(w.workspace_id), max);
@@ -1142,6 +1147,8 @@ app.route("/api/stockly/home", home);
 app.route("/api/multichat", mcPublic);
 app.route("/api/link", linkPublic);
 app.route("/api/mc-testers", mcOwner);
+app.route("/api/beta", betaPublic);
+app.route("/api/beta-testers", betaOwner);
 app.route("/api/slotza/public", szPublic);
 app.route("/api/slotza", slotza);
 app.route("/api/ringza", ringza);

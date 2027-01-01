@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+process.env.DATABASE_PATH = ":memory:";
+process.env.LIVEHQ_NO_LISTEN = "1";
+const { app } = await import("../src/server.ts");
+const { run, get } = await import("../src/db.ts");
+const { betaCheckins, dueCheckin } = await import("../src/beta.ts");
+
+const call = async (method: string, path: string, body?: unknown, ip = "10.1.0.1", cookie = "") => {
+  const res = await app.fetch(new Request("http://localhost" + path, { method, headers: { "content-type": "application/json", "cf-connecting-ip": ip, cookie }, body: body === undefined ? undefined : JSON.stringify(body) }));
+  return { status: res.status, json: (await res.json().catch(() => null)) as any };
+};
+const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString();
+
+test("beta check-ins fall on separate days", () => {
+  assert.equal(dueCheckin(ago(0.5)), undefined);
+  assert.equal(dueCheckin(ago(1.2))?.day, 1);
+  assert.equal(dueCheckin(ago(4))?.day, 3);
+  assert.equal(dueCheckin(ago(9))?.day, 7);
+});
+
+test("beta: signup per product, paid products wait for the owner, feedback by code", async () => {
+  assert.equal((await call("GET", "/api/beta/spots")).json.left.ringza, 10);
+  assert.equal((await call("POST", "/api/beta/join", { product: "nope", name: "A", contact: "a@example.com" })).status, 400);
+  assert.equal((await call("POST", "/api/beta/join", { product: "games", name: "A", contact: "a@example.com" })).status, 400); // needs a TikTok username
+
+  const rz = await call("POST", "/api/beta/join", { product: "ringza", name: "Ayesha Khan", contact: "ayesha@example.com" }, "10.2.0.1");
+  assert.equal(rz.json.status, "in"); assert.match(rz.json.code, /^BT-[A-Z0-9]{8}$/);
+  const again = await call("POST", "/api/beta/join", { product: "ringza", name: "Ayesha", contact: "AYESHA@example.com" }, "10.2.0.2");
+  assert.equal(again.json.code, rz.json.code);
+  const gm = await call("POST", "/api/beta/join", { product: "games", name: "Sipho", handle: "@Sipho.Live", contact: "0821234567" }, "10.2.0.3");
+  assert.equal(gm.json.status, "pending");
+  assert.equal((await call("GET", "/api/beta/spots")).json.left.ringza, 9);
+
+  // Feedback: day 1 once it's a day old
+  await run("UPDATE beta_testers SET created_at=? WHERE code=?", ago(1.5), rz.json.code);
+  const fb = await call("GET", "/api/beta/feedback/" + rz.json.code);
+  assert.equal(fb.json.due, 1); assert.equal(fb.json.product, "Ringza"); assert.equal(fb.json.name, "Ayesha");
+  assert.equal((await call("POST", "/api/beta/feedback/" + rz.json.code, { day: 1, answers: ["", ""] })).status, 400);
+  assert.equal((await call("POST", "/api/beta/feedback/" + rz.json.code, { day: 1, answers: ["Booked a test slot", "The menu was hard to find"] })).status, 200);
+  assert.deepEqual((await call("GET", "/api/beta/feedback/" + rz.json.code)).json.answered, [1]);
+  assert.equal((await call("GET", "/api/beta/feedback/BT-NOPE0000")).status, 404);
+
+  // Check-ins: a tester whose day 1 fell due shows for WhatsApp (no email sender), once
+  await run("INSERT INTO beta_testers (id, product, name, contact, code, status, created_at) VALUES ('bt_x','slotza','Lee','0831112222','BT-LEE00001','in',?)", ago(1.1));
+  await betaCheckins(null, "https://x.test");
+  await betaCheckins(null, "https://x.test");
+  assert.equal((await get<{ n: number }>("SELECT COUNT(*) AS n FROM beta_checkins WHERE tester_id='bt_x' AND day=1 AND channel='whatsapp'"))!.n, 1);
+
+  // Owner: list, let the games tester in (30 days on their username), take them back out
+  const su = await app.fetch(new Request("http://localhost/api/auth/signup", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "10.9.0.1" }, body: JSON.stringify({ name: "Owner", email: "owner@example.com", password: "correct horse battery" }) }));
+  const cookie = su.headers.get("set-cookie")!.split(";")[0];
+  const list = await call("GET", "/api/beta-testers", undefined, "10.9.0.1", cookie);
+  assert.equal(list.json.checkins.length, 1); assert.equal(list.json.feedback.length, 1);
+  const sipho = list.json.testers.find((t: any) => t.product === "games");
+  assert.equal((await call("GET", "/api/beta-testers")).status, 401);
+  const ok = await call("POST", `/api/beta-testers/${sipho.id}/accept`, {}, "10.9.0.1", cookie);
+  assert.match(ok.json.grant, /^@sipho\.live until /);
+  const s = await get<{ plan: string; expires_at: string }>("SELECT plan, expires_at FROM tiktok_streamers WHERE username='sipho.live'");
+  assert.equal(s!.plan, "beta"); assert.ok(s!.expires_at > ago(-29));
+  await call("POST", `/api/beta-testers/${sipho.id}/revoke`, {}, "10.9.0.1", cookie);
+  assert.ok((await get<{ expires_at: string }>("SELECT expires_at FROM tiktok_streamers WHERE username='sipho.live'"))!.expires_at <= new Date().toISOString());
+});
