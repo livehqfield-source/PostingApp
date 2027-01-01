@@ -81,18 +81,18 @@ const SERVICES = [
     gets: ["Monthly content calendar", "Captions and hashtags written for you", "Scheduling and posting", "Profile and bio set-up", "Highlights and pinned posts kept current", "Posting at the best times"],
     for: "Businesses that know they should be posting but never find the time." },
   { id: "content", value: "Content creation", label: "Content", icon: "cam", title: "Content creation",
-    short: "Content made for each platform and for your audience.",
-    long: "Good posts start with good content. We create photos, graphics and short videos that look like your brand and are made for the platform they go on.",
+    short: "Photos, graphics and short videos in your brand, sized for each platform.",
+    long: "We create photos, graphics and short videos that look like your brand and are made for the platform they go on.",
     gets: ["Branded graphics and carousels", "Reels, TikToks and Shorts", "Product and behind-the-scenes photos", "Video editing with captions", "Templates in your colours", "Your own photos and videos polished"],
     for: "Businesses whose pages look tired, or who have nothing to post." },
   { id: "ads", value: "Paid ads", label: "Ads", icon: "ads", title: "Paid ads",
-    short: "Ads that reach the right people, with every rand accounted for.",
+    short: "Ads on Facebook, Instagram and TikTok, with a report on what each rand got you.",
     long: "We plan, build and run ads on Facebook, Instagram and TikTok. You set the budget; we find the right people, test what works and show you exactly what you got for it.",
     gets: ["Facebook and Instagram ads", "TikTok ads", "Audience targeting", "Ad design and copy", "Testing and weekly tweaks", "Clear results in your report"],
     for: "Businesses that want more enquiries, bookings or sales, quickly." },
   { id: "community", value: "Community management", label: "Replies", icon: "chat", title: "Community management",
-    short: "No customer question goes unanswered.",
-    long: "Every comment is a customer talking to you. We reply in your voice, pass on anything that needs you, and handle complaints calmly before they grow.",
+    short: "We reply to comments and messages in your voice.",
+    long: "We reply in your voice, pass on anything that needs you, and handle complaints calmly before they grow.",
     gets: ["Replies to comments in your voice", "Messages answered or passed on", "Negative comments handled carefully", "Spam hidden", "Questions you get often, answered fast", "Leads passed straight to you"],
     for: "Businesses whose comments and messages pile up unanswered." },
   { id: "strategy", value: "Strategy", label: "Strategy", icon: "chart", title: "Strategy and reporting",
@@ -101,7 +101,7 @@ const SERVICES = [
     gets: ["Audience and competitor research", "Which platforms to focus on", "Content themes and tone of voice", "Monthly report in plain language", "What's working and what's next", "Strategy check-ins"],
     for: "Businesses that post but don't see results." },
   { id: "youtube", value: "YouTube", label: "YouTube", icon: "yt", title: "YouTube channel growth",
-    short: "Your channel run like a show, week after week.",
+    short: "Uploads, titles, thumbnails and comments handled every week.",
     long: "YouTube rewards channels that show up consistently. We handle uploads, titles, thumbnails and comments so every video has the best chance of being found.",
     gets: ["Uploads and scheduling", "Titles and descriptions that get found", "Thumbnails", "Shorts cut from long videos", "Comments tracked and answered", "Channel growth in your report"],
     for: "Creators and businesses with a channel, or planning one." },
@@ -111,7 +111,7 @@ const SERVICES = [
 SERVICES.splice(0, 0, { id: "websites", value: "Website design", label: "Website", icon: "web", title: "Website design",
   short: "A fast, modern website that turns visitors into customers.",
   long: "Your website is where people go after they find you on social media. We design and build a website that looks great on every phone, loads fast, and makes it easy for customers to contact you, book or buy.",
-  gets: ["Custom design in your brand", "Works perfectly on phones", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Linked to your social media", "Domain, hosting and email help", "Updates and changes when you need them", "Online bookings or shop, if you need them"],
+  gets: ["Custom design in your brand", "Easy to use on phones", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Linked to your social media", "Domain, hosting and email help", "Updates and changes when you need them", "Online bookings or shop, if you need them"],
   for: "Businesses with no website, or one that's slow, old or hard to use on a phone." });
 const SOCIAL = SERVICES.filter((x) => x.id !== "websites");
 
@@ -125,9 +125,9 @@ const FAQ = [
     ["Which platforms do you manage?", "Instagram, Facebook, TikTok, YouTube, LinkedIn and Threads. We'll recommend the ones that fit your customers, rather than being everywhere for the sake of it. We also build websites."],
   ]],
   ["Websites", [
-    ["Do you build websites?", "Yes. We design and build websites for businesses: fast, modern, made for phones and set up to be found on Google, with contact forms and WhatsApp buttons."],
+    ["Do you build websites?", "Yes. We design and build websites for businesses: quick to load, easy to use on a phone and set up to be found on Google, with contact forms and WhatsApp buttons."],
     ["Can I get a website without social media management?", "Yes. You can get a website on its own, add one to any package, or start with one and add the other later."],
-    ["How long does a website take, and what does it cost?", "It depends on how many pages and features you need. Tell us what you need and we'll send you a clear quote and timeline in writing."],
+    ["How long does a website take, and what does it cost?", "A one-page website is R1,500 once-off and live in 48 hours. If you need more pages, online bookings or a shop, tell us what you need and we'll send a quote and timeline in writing."],
     ["Can you help with my domain name and email?", "Yes. We can register your domain (like yourbusiness.co.za), set up hosting and business email, or work with what you already have."],
     ["Can I change my website later?", "Yes. Tell us what to change and we'll update it. If you'd like to make small changes yourself, we can set that up too."],
   ]],
@@ -311,7 +311,7 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African soci
 <div class="wrap hero">
   <div>
     <h1>Social media that <em>grows</em> your business.</h1>
-    <p class="lead">We plan, create and run social media for South African businesses, and build websites that turn visitors into customers. You approve, we do the rest, so you can get back to running your business.</p>
+    <p class="lead">We plan, create and run social media for South African businesses, and build websites that make it easy for customers to call, book or buy. You approve, we do the rest, so you can get back to running your business.</p>
     <div class="ctas">
       <a class="btn acc" href="/free-page-check">Get a free page check ${ARROW}</a>
       <a class="btn" href="/services">See what we do</a>
@@ -385,8 +385,8 @@ ${netChips}
   <div class="wrap">
     <div class="webf reveal">
       <div>
-        <h2>A website that works as hard as your socials</h2>
-        <p>Your posts bring people in. Your website turns them into customers. We design and build fast, modern websites that look great on every phone. <strong>A one-page website costs R1,500 once-off and is live in 48 hours.</strong></p>
+        <h2>A website for the people your posts bring in</h2>
+        <p>When someone finds you on Instagram or TikTok, your website is where they check your prices, hours and how to reach you. We build websites that load fast and are easy to use on a phone. <strong>A one-page website costs R1,500 once-off and is live in 48 hours.</strong></p>
         <ul>${ticks(["Custom design in your brand", "Contact forms and WhatsApp buttons", "Set up to be found on Google", "Domain, hosting and email help"])}</ul>
         <div class="ctas"><a class="btn acc" href="/contact?service=Website%20design">Get a website quote ${ARROW}</a><a class="btn" href="/services#websites">More about websites</a></div>
       </div>
@@ -456,7 +456,7 @@ ${netChips}
     <div class="tools reveal">
       <a href="/free-post-maker"><b>Free post maker</b><span>3 branded posts for Instagram, Facebook and WhatsApp Status in 30 seconds.</span></a>
       <a href="/qr-menu"><b>QR menu and price list</b><span>Your menu or prices on every customer's phone, with a print-ready QR card.</span></a>
-      <a href="/review-card"><b>Review card</b><span>A "Leave us a review" QR card for your counter. More Google reviews, more customers.</span></a>
+      <a href="/review-card"><b>Review card</b><span>A "Leave us a review" QR card for your counter. Customers scan it and land straight on your Google review page.</span></a>
       <a href="/rate"><b>Rate your business online</b><span>Score your website and social pages from 1 to 5 in 20 seconds.</span></a>
     </div>
   </div>
@@ -479,7 +479,7 @@ ${phero("Services", "Your social media and website, handled", "Pick one service 
         <h3>What you get</h3>
         <ul>${ticks(s.gets)}</ul>
         <p class="for"><b>Made for:</b> ${s.for}</p>
-        <a class="more" href="/contact?service=${encodeURIComponent(s.value)}">Ask about ${s.title.toLowerCase()}</a>
+        <a class="more" href="/contact?service=${encodeURIComponent(s.value)}">Ask about ${s.title.replace(/^(?!YouTube)./, (c) => c.toLowerCase())}</a>
       </div>
     </div>`).join("\n    ")}
   </div>
@@ -968,7 +968,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;color:var(--mute);font-si
   <div>
     <span class="tag">For TikTok LIVE streamers and agencies</span>
     <h1>Your viewers play.<br><em>Your LIVE grows.</em></h1>
-    <p class="lead">Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. People stay longer, tap more and send more gifts.</p>
+    <p class="lead">Put a game on your LIVE and every like, comment, follow, share and gift does something on screen, with the viewer's name on it. It gives viewers a reason to stay, tap and send gifts.</p>
     <div class="ctas"><a class="btn go" href="#trial">Start your free 7-day trial</a><a class="btn" href="/tiktok/zombie-party/">Watch a demo</a></div>
     <div class="stats"><div><b>5</b>games ready to go LIVE</div><div><b>0</b>downloads or apps</div><div><b>7 days</b>free, no card</div></div>
   </div>
