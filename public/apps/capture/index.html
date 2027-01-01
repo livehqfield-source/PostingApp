@@ -56,6 +56,20 @@ input:focus,select:focus{outline:none;border-color:var(--ink2)}
 .faq p{margin:4px 0 10px;font-size:14px;color:#374151}
 footer{text-align:center;font-size:12px;color:var(--mute);padding:10px 14px 30px}
 footer a{color:inherit}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:12px 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.tabbtn{width:100%;background:#fff8eb;border:1.5px solid #f3d9a4}
+.tabbtn:hover{background:#fff1d6}
+.rec{margin-top:12px;padding:14px;border-radius:14px;background:#16213a;color:#fff}
+.rec .top{display:flex;align-items:center;gap:10px;font-weight:700}
+.rec .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.rec .src{font-weight:400;color:#c9d0e0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.meter{height:8px;border-radius:99px;background:#2a3656;overflow:hidden;margin:10px 0}
+.meter span{display:block;height:100%;width:0;background:var(--amber);transition:width .1s}
+.rec .note{color:#c9d0e0}
+.rec .btn{min-height:42px}
+.tip{margin-top:8px;font-size:13px;padding:10px 12px;border-radius:10px;background:#fff4f4;color:var(--bad)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:480px){.opts{grid-template-columns:1fr}}
@@ -83,6 +97,18 @@ footer a{color:inherit}
     <b id="dropT">Choose a video</b>
     <small id="dropS">or drop it here · MP4, MOV, M4A, MP3, WAV</small>
   </label>
+  <div id="tabBox" class="hide">
+    <div class="or">or</div>
+    <button class="btn tabbtn" id="tabBtn" type="button">🔊 Listen to a tab</button>
+    <div class="note" style="margin-top:6px">No download needed. Open the video in another tab, then pick that tab: Capture writes down what it hears while it plays. Only that tab's sound is used, nothing else on your computer.</div>
+    <div id="tabTip" class="tip hide"></div>
+    <div id="rec" class="rec hide">
+      <div class="top"><span class="dot"></span><span id="recT">0:00</span><span class="src" id="recSrc"></span></div>
+      <div class="meter"><span id="lvl"></span></div>
+      <div class="note" id="recN">Now play the video in that tab, from the start. Come back here when it ends.</div>
+      <div class="row" style="margin-top:10px"><button class="btn amb" id="recStop" type="button" style="flex:1">Stop and get the text</button><button class="btn" id="recX" type="button">Cancel</button></div>
+    </div>
+  </div>
   <div class="opts">
     <div><label class="t" for="lang">Language spoken</label>
       <select id="lang">
@@ -117,7 +143,8 @@ footer a{color:inherit}
 </section>
 
 <section class="card faq">
-  <details><summary>Why do I have to save the video first?</summary><p>Capture doesn't pull videos off other apps' servers. In TikTok, tap <b>Share → Save video</b> (or use the download option in Instagram or YouTube), then choose the saved video above. If the creator turned saving off, the video can't be used.</p></details>
+  <details><summary>Do I have to save the video first?</summary><p>On a phone, yes: Capture doesn't pull videos off other apps' servers. In TikTok, tap <b>Share → Save video</b>, then choose the saved video above. On a computer you can skip that: use <b>Listen to a tab</b>, play the video in another tab, and Capture writes down what it hears.</p></details>
+  <details><summary>Listen to a tab: what sound does it hear?</summary><p>Only the one tab you pick in the sharing box. A movie in another tab, Spotify, a game or your microphone isn't recorded. Sound from that same tab is, so close other videos or ads in it first. It works in Chrome and Edge on a computer; tick <b>Also share tab audio</b> when you pick the tab. The recording stays on your computer and is thrown away when you close Capture.</p></details>
   <details><summary>Is my video uploaded anywhere?</summary><p>No. The speech is turned into text by a model that runs inside your browser. The only download is the model itself, the first time, from Hugging Face. After that it works from your phone's storage.</p></details>
   <details><summary>How accurate is it?</summary><p>Clear speech comes out very well. Loud music, many people talking at once or heavy slang lower the accuracy: try <b>Accurate</b> and set the language. Always read it over before you post it.</p></details>
   <details><summary>Can I use other people's words?</summary><p>Transcribe your own videos, or quote others with credit. Copying someone's content and posting it as your own can break copyright and the app's rules.</p></details>
@@ -179,7 +206,8 @@ async function toAudio(f){
 
 function progress(pct,text){$('#prog').classList.remove('hide');const b=$('#bar');if(pct==null){b.classList.add('busy')}else{b.classList.remove('busy');b.firstElementChild.style.width=Math.max(2,Math.min(100,pct))+'%'}$('#progT').innerHTML=text}
 
-$('#go').addEventListener('click',async()=>{
+$('#go').addEventListener('click',()=>run());
+async function run(){
   if(!file||busy)return;busy=true;$('#go').disabled=true;$('#res').classList.add('hide');
   try{
     progress(null,'Reading the sound…');
@@ -208,7 +236,67 @@ $('#go').addEventListener('click',async()=>{
     $('#prog').classList.add('hide');show('text');$('#res').classList.remove('hide');$('#res').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(e){console.warn('Capture failed:',e&&e.message);if(/load file|fetch|network/i.test(String(e.message)))e=Object.assign(new Error("Couldn't download the speech model. Check your connection and try again."),{kill:true});progress(0,'<span class="err">'+esc(e.message||e)+'</span>');if(worker&&(e.kill||/stopped|memory|fetch|download/i.test(String(e.message)))){worker.terminate();worker=null}}
   busy=false;$('#go').disabled=!file;
+}
+
+/* ---------- 2b. Listen to a tab (computer only): record one tab's sound while it plays, then transcribe it here ---------- */
+const canTab=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&window.MediaRecorder)&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+if(canTab)$('#tabBox').classList.remove('hide');
+let rec=null;
+function tabTip(h){const t=$('#tabTip');if(!h){t.classList.add('hide');return}t.innerHTML=h;t.classList.remove('hide')}
+$('#tabBtn').addEventListener('click',async()=>{
+  if(busy||rec)return;tabTip('');
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getDisplayMedia({
+      video:{displaySurface:'browser'},
+      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},
+      preferCurrentTab:false,selfBrowserSurface:'exclude',systemAudio:'exclude',surfaceSwitching:'include',monitorTypeSurfaces:'exclude'});
+  }catch(e){
+    if(e&&e.name==='NotAllowedError')return;
+    tabTip("Your browser can't share a tab's sound. Use Chrome or Edge on a computer, or choose a saved video above.");return;
+  }
+  const a=stream.getAudioTracks()[0],v=stream.getVideoTracks()[0];
+  const surface=v&&v.getSettings?v.getSettings().displaySurface:'';
+  if(!a){stream.getTracks().forEach(t=>t.stop());
+    tabTip(surface&&surface!=='browser'?'That was a window or your screen, which has no sound here. Click again and choose the <b>Chrome Tab</b> (or Edge tab) option, then the tab with the video.':'No sound came through. Click again, pick the tab, and make sure <b>Also share tab audio</b> is switched on.');return}
+  const only=new MediaStream([a]);
+  const type=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  let mr;try{mr=new MediaRecorder(only,type?{mimeType:type}:{})}catch{stream.getTracks().forEach(t=>t.stop());tabTip("Your browser can't record a tab. Use Chrome or Edge.");return}
+  const ctx=new AudioContext(),an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(only).connect(an);
+  const buf=new Float32Array(an.fftSize);
+  rec={stream,mr,ctx,parts:[],t0:Date.now(),heard:0,cancel:false};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)rec&&rec.parts.push(e.data)};
+  mr.onstop=()=>finishTab();
+  a.addEventListener('ended',()=>stopTab());if(v)v.addEventListener('ended',()=>stopTab());
+  mr.start(1000);
+  $('#recSrc').textContent=v&&v.label?'· '+v.label.replace(/^(web-contents-media-stream:\/\/|Tab: ?)/,''):'';
+  $('#rec').classList.remove('hide');$('#tabBtn').disabled=true;$('#go').disabled=true;$('#res').classList.add('hide');$('#prog').classList.add('hide');
+  rec.tick=setInterval(()=>{
+    if(!rec)return;const secs=(Date.now()-rec.t0)/1000;$('#recT').textContent=clock(secs);
+    an.getFloatTimeDomainData(buf);let sum=0;for(const x of buf)sum+=x*x;const rms=Math.sqrt(sum/buf.length);
+    $('#lvl').style.width=Math.min(100,rms*400)+'%';if(rms>.01)rec.heard=Date.now();
+    if(!rec.heard&&secs>6)$('#recN').textContent="No sound yet. Is the video playing, and is that tab's sound on (not muted)?";
+    else if(rec.heard)$('#recN').textContent='Hearing it. Click Stop when the video ends.';
+    if(secs>=20*60){$('#recN').textContent='20 minutes is the most: stopping now.';stopTab()}
+  },150);
 });
+function stopTab(cancel){if(!rec||rec.stopping)return;rec.stopping=true;rec.cancel=!!cancel;clearInterval(rec.tick);try{rec.mr.state!=='inactive'?rec.mr.stop():finishTab()}catch{finishTab()}}
+$('#recStop').addEventListener('click',()=>stopTab(false));
+$('#recX').addEventListener('click',()=>stopTab(true));
+function finishTab(){
+  if(!rec||rec.done)return;const r=rec;r.done=true;rec=null;
+  r.stream.getTracks().forEach(t=>t.stop());try{r.ctx.close()}catch{}
+  $('#rec').classList.add('hide');$('#tabBtn').disabled=false;$('#lvl').style.width='0';$('#recN').textContent='Now play the video in that tab, from the start. Come back here when it ends.';
+  if(r.cancel){$('#go').disabled=!file||busy;return}
+  const secs=(Date.now()-r.t0)/1000;
+  if(!r.heard){tabTip("Capture didn't hear any sound from that tab, so there's nothing to write down. Play the video with its sound on, then try again.");$('#go').disabled=!file||busy;return}
+  const blob=new Blob(r.parts,{type:(r.mr.mimeType||'audio/webm').split(';')[0]});
+  const d=new Date(),ext=/ogg/.test(blob.type)?'ogg':/mp4/.test(blob.type)?'m4a':'webm';
+  file=new File([blob],`tab-recording-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`,{type:blob.type});
+  $('#dropT').textContent='Tab recording';$('#dropS').textContent=fmtDur(secs)+' of sound · or choose a video instead';
+  run();
+}
+window.addEventListener('beforeunload',e=>{if(rec){e.preventDefault();e.returnValue=''}});
 
 /* ---------- 3. The result ---------- */
 const pad=n=>String(n).padStart(2,'0');
