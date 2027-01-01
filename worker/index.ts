@@ -14,7 +14,17 @@ import { nextAccounts } from "../src/db.js";
 import { checkProspects } from "../src/prospects.js";
 import "../src/presence-analyzer.cjs"; // sets globalThis.PRESENCE
 
-interface Env { ASSETS: { fetch: (req: Request) => Promise<Response> }; PUBLISHING?: string }
+interface Env { ASSETS: { fetch: (req: Request) => Promise<Response> }; PUBLISHING?: string; AI?: { run: (model: string, input: object) => Promise<{ response?: unknown }> } }
+// Cloudflare's own AI (the "ai" line in wrangler.jsonc). Free up to 10,000 units a day; after that it answers with an error until midnight UTC.
+const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+function connectAi(env: Env) {
+  if (!env.AI || runtime.textAi) return;
+  const ai = env.AI;
+  runtime.textAi = async ({ system, user, maxTokens }) => {
+    const r = await ai.run(process.env.CF_AI_MODEL || AI_MODEL, { messages: [{ role: "system", content: system }, { role: "user", content: user }], max_tokens: maxTokens, temperature: 0.2 });
+    return typeof r.response === "string" ? r.response : r.response ? JSON.stringify(r.response) : null; // JSON answers can come back already read
+  };
+}
 // Automatic publishing runs only when PUBLISHING is "on" (wrangler.jsonc). It starts paused after a move,
 // so posts that came due while the app was offline don't all go out at once before the owner has checked them.
 const publishingOn = (env: Env) => env.PUBLISHING === "on";
@@ -49,11 +59,28 @@ const plainFetch = globalThis.fetch.bind(globalThis);
 };
 runtime.ratePresence = makeRater(() => (globalThis as unknown as { PRESENCE: Presence }).PRESENCE, assertPublicUrl);
 
+runtime.readPage = async (raw) => {
+  let url = raw;
+  for (let hop = 0; hop < 5; hop++) {
+    await assertPublicUrl(url);
+    const r = await plainFetch(url, { redirect: "manual", signal: AbortSignal.timeout(15_000), headers: { "user-agent": "Mozilla/5.0 (compatible; HQLiveResearch/1.0)", accept: "text/html,*/*;q=0.8" } });
+    const loc = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && loc) { await r.body?.cancel(); url = new URL(loc, url).href; continue; }
+    if (!r.ok) throw new Error(`it answered ${r.status}`);
+    const reader = r.body?.getReader(), dec = new TextDecoder();
+    let html = "", size = 0;
+    while (reader && size < 1_000_000) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; html += dec.decode(value, { stream: true }); }
+    await reader?.cancel().catch(() => {});
+    return { url, html };
+  }
+  throw new Error("too many redirects");
+};
+
 const APP_PATHS = /^\/(api|app|login|review|m|models|hooks)(\/|$|\.)|^\/app\.js$/;
 
 export default {
   fetch(req: Request, env: Env, ctx: Ctx) {
-    assets = env.ASSETS;
+    assets = env.ASSETS; connectAi(env);
     const { pathname } = new URL(req.url);
     if (pathname === "/api/ping" && !publishingOn(env)) return Response.json({ ok: true, publishing: "paused" });
     if (APP_PATHS.test(pathname)) return app.fetch(req, env, ctx as never);
@@ -66,7 +93,7 @@ export default {
   //   every 15 minutes  follower counts and likes for the next 2 channels
 //   every 2 minutes   Find clients: check the next 3 businesses' websites
   async scheduled(event: { cron: string }, env: Env, ctx: Ctx) {
-    assets = env.ASSETS;
+    assets = env.ASSETS; connectAi(env);
     if (!publishingOn(env)) return;
     const job = event.cron === "*/5 * * * *" ? nextAccounts("channels", 2).then((a) => refreshChannels(a))
       : event.cron === "*/15 * * * *" ? nextAccounts("metrics", 2).then((a) => refreshMetrics(a))

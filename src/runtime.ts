@@ -7,6 +7,10 @@ export const runtime = {
   host: "node" as "node" | "worker",
   /** Answers with one of the files in public/ (app.html, login.html, ...). */
   serveFile: null as null | ((path: string) => Handler),
+  /** Cloudflare's own AI, where it's connected (textAi.ts decides when it's used). */
+  textAi: null as null | ((q: { system: string; user: string; maxTokens: number }) => Promise<string | null>),
+  /** Reads one public web page (public addresses only, at most 1 MB). */
+  readPage: null as null | ((url: string) => Promise<{ url: string; html: string }>),
   /** The website's rating checker (it loads differently on each host). */
   ratePresence: null as null | ((input: { name: string; website?: string; facebook?: string; instagram?: string; tiktok?: string }) => Promise<unknown>),
 };

@@ -320,3 +320,8 @@ button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}butt
 .gmd blockquote{margin:0 0 14px;padding:8px 14px;border-left:3px solid var(--line);color:var(--mute);font-size:17px}
 .gmd code{font-size:13px;background:var(--card);padding:1px 5px;border-radius:5px}
 .gtab{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:14px}.gtab th,.gtab td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}.gtab th{width:160px;background:var(--card);font-weight:600}
+
+/* Research briefs: two columns, one page on paper */
+.briefg{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}.bl{margin:8px 0 0;padding-left:20px}.bl li{margin:6px 0;overflow-wrap:anywhere}
+.bf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:8px 0 0}.bf dt{color:var(--mute)}.bf dd{margin:0;overflow-wrap:anywhere}
+@media print{:root{color-scheme:light}aside,.noprint,.toast,.scrim,.drawer,.only{display:none!important}.app{display:block}main{padding:0}.briefg{grid-template-columns:1fr 1fr}.brief .panel{break-inside:avoid}.brief{font-size:13px}@page{margin:14mm}}

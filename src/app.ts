@@ -26,7 +26,9 @@ import { slotza, szPublic } from "./slotza.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
 import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
-import { clientEmail, findLinks, rateLinks, ratingHtml, ratingText } from "./leadRating.js";
+import { clientEmail, findLinks, rateLinks, ratingHtml, ratingText, type Rating } from "./leadRating.js";
+import { DEFAULT_SELLING, getBrief, listBriefs, saveBrief, writeBrief, type Subject } from "./briefs.js";
+import { textAiReady } from "./textAi.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
 type Env = { Variables: { user: User; viaKey?: boolean } };
@@ -317,6 +319,33 @@ app.post("/api/prospects/find", async (c) => {
   const b = z.object({ town: z.string().max(60), kind: z.string().max(30), radius: z.number().min(2).max(20).default(6) }).parse(await c.req.json());
   throttle("find:" + ws(c));
   try { return c.json(await findProspects(ws(c), b.town, b.kind, b.radius)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+});
+/* ---------------- Lead research: one-page briefs (see briefs.ts) ---------------- */
+app.get("/api/briefs", async (c) => c.json({ ai: textAiReady(), selling: DEFAULT_SELLING, briefs: await listBriefs(ws(c)) }));
+app.get("/api/briefs/:id", async (c) => { const b = await getBrief(ws(c), c.req.param("id")); if (!b) throw new HttpError(404, "That brief isn't here."); return c.json(b); });
+app.delete("/api/briefs/:id", async (c) => { await run("DELETE FROM briefs WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c)); return c.json({ ok: true }); });
+app.post("/api/briefs", async (c) => {
+  const b = z.object({
+    name: z.string().trim().max(120).default(""), website: z.string().trim().max(300).default(""), selling: z.string().trim().max(400).default(""),
+    prospectId: z.string().max(60).optional(), leadId: z.string().max(60).optional(),
+  }).parse(await c.req.json());
+  if (await get("SELECT 1 FROM briefs WHERE workspace_id=? AND created_at > ? LIMIT 1 OFFSET 59", ws(c), new Date(Date.now() - 864e5).toISOString())) throw new HttpError(429, "That's 60 briefs in a day, the most the free AI can write. Try again tomorrow.");
+  const s: Subject = { name: b.name, website: b.website, selling: b.selling || DEFAULT_SELLING };
+  if (b.prospectId) {
+    const p = await get<ProspectRow>("SELECT * FROM prospects WHERE id=? AND workspace_id=?", b.prospectId, ws(c));
+    if (!p) throw new HttpError(404, "Business not found.");
+    Object.assign(s, { name: p.name, website: p.website, email: p.email, phone: p.phone, kind: KINDS[p.kind]?.[0], place: p.area && !p.area.includes(p.town) ? `${p.area}, ${p.town}` : p.area || p.town, rating: p.rating ? JSON.parse(p.rating) : null });
+  } else if (b.leadId) {
+    const l = await get<{ name: string; business: string; email: string; phone: string; message: string }>("SELECT name, business, email, phone, message FROM leads WHERE id=? AND workspace_id=?", b.leadId, ws(c));
+    if (!l) throw new HttpError(404, "Enquiry not found.");
+    Object.assign(s, { name: l.business || l.name, website: b.website || findLinks(l.message).website || "", email: l.email, phone: l.phone, message: l.message });
+  }
+  if (!s.name) throw new HttpError(400, "Enter the company's name.");
+  if (s.website && !/^https?:\/\//i.test(s.website)) s.website = "https://" + s.website;
+  if (s.website && !s.rating) s.rating = await (rater()({ name: s.name, website: s.website }) as Promise<Rating>).catch(() => null);
+  const saved = await saveBrief(ws(c), s, await writeBrief(s), b.prospectId ?? null);
+  await logActivity(ws(c), `Research brief: ${s.name}`);
+  return c.json(saved);
 });
 // Checks a couple now, so there's no wait for the timer.
 app.post("/api/prospects/check", async (c) => c.json({ checked: await checkProspects(rater(), 2, publicUrl(c)) }));

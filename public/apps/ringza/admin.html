@@ -1,23 +1,27 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Ringza numbers (HQ Live)</title>
-<style>body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#0b1324}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #e6e1d6;vertical-align:middle}input{font:inherit;padding:7px 9px;border:1.5px solid #ccc;border-radius:8px;width:170px}button{font:inherit;font-weight:700;padding:7px 12px;border:0;border-radius:8px;background:#0d9488;color:#fff;cursor:pointer}.note{color:#64748b;font-size:13px}.warn{background:#fef3c7;padding:10px 12px;border-radius:10px}</style></head>
-<body><h1>Ringza numbers</h1>
-<p class="note">HQ Live only (your LiveHQ login). Buy a South African number with voice and SMS in Twilio, point its webhooks here, then give it to a business below.<br>
-Twilio number settings: <b>A call comes in</b> → Webhook, HTTP POST, <code id="vu"></code><br><b>A message comes in</b> → Webhook, HTTP POST, <code id="su"></code></p>
-<div id="out">Loading…</div>
+<style>*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px 60px;color:#0b1324}h1{margin:0 0 4px}h2{font-size:19px;margin:28px 0 8px}.step,.biz{border:1px solid #e6e1d6;border-radius:14px;padding:14px 16px;margin:10px 0}.step.ok{border-color:#99d5cd;background:#f0fdfa}.step>b{display:block}.biz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center}.acts{display:flex;gap:8px;flex-wrap:wrap}input,select{font:inherit;padding:9px 10px;border:1.5px solid #ccc;border-radius:9px;min-width:0;max-width:100%;background:#fff;color:inherit}button{font:inherit;font-weight:700;padding:9px 14px;border:0;border-radius:9px;background:#0d9488;color:#fff;cursor:pointer}button.g{background:#e7efee;color:#0b1324}button:disabled{opacity:.5}.note{color:#5b6779;font-size:14px;margin:4px 0 0;overflow-wrap:anywhere}.warn{background:#fef3c7;padding:10px 12px;border-radius:10px}ol{padding-left:20px;margin:6px 0 0}@media(max-width:620px){.biz{grid-template-columns:1fr}}</style></head>
+<body><h1>Ringza numbers</h1><p class="note">Only for HQ Live. Connect a business's phone here, then they forward missed calls to it.</p>
+<div id="out"><p>Loading…</p></div>
 <script>
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-document.getElementById('vu').textContent=location.origin+'/hooks/ringza/voice';document.getElementById('su').textContent=location.origin+'/hooks/ringza/sms';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),$=s=>document.querySelector(s);
+const post=async(p,b)=>{const r=await fetch('/api/ringza-admin'+p,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'That didn\'t work. Try again.');return j};
+const step=(ok,t,h)=>`<div class="step${ok?' ok':''}"><b>${ok?'✅':'⬜'} ${t}</b>${h}</div>`;
 async function load(){
   const r=await fetch('/api/ringza-admin/businesses',{credentials:'same-origin'});
-  if(r.status===401){document.getElementById('out').innerHTML='<p>Log in to <a href="/login">LiveHQ</a> first, then come back.</p>';return}
-  const j=await r.json();
-  document.getElementById('out').innerHTML=(j.twilio?'':'<p class="warn">Twilio isn\'t set up yet: add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN as secrets on the hqlive worker. Until then calls can\'t be checked and texts aren\'t sent.</p>')+
-  `<table><tr><th>Business</th><th>Login</th><th>Owner mobile</th><th>Ringza number</th><th></th></tr>${j.businesses.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="note">${esc(b.created_at.slice(0,10))}</div></td><td>${esc(b.email)}</td><td>${esc(b.owner_phone)}</td><td><input data-id="${esc(b.id)}" value="${esc(b.number||'')}" placeholder="+27 21 555 0100"></td><td><button data-save="${esc(b.id)}">Save</button></td></tr>`).join('')||'<tr><td colspan="5">No businesses yet.</td></tr>'}</table>`;
-  document.querySelectorAll('[data-save]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.save,number=document.querySelector(`input[data-id="${id}"]`).value;
-    const r=await fetch('/api/ringza-admin/assign',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({id,number})});const j=await r.json().catch(()=>({}));
-    alert(r.ok?(j.number?'Saved: '+j.number:'Number removed'):(j.error||'Not saved'));load()});
+  if(r.status===401){$('#out').innerHTML='<p>Log in to <a href="/login">HQ Live</a> first, then come back.</p>';return}
+  if(!r.ok){$('#out').innerHTML='<p class="warn">This didn\'t load. Refresh to try again.</p>';return}
+  const j=await r.json(),good=j.numbers.filter(n=>n.sms&&n.voice),used=new Map(j.businesses.filter(b=>b.number).map(b=>[b.number,b.id]));
+  $('#out').innerHTML='<h2>Setup</h2>'+
+  step(j.ai,'AI answers',`<p class="note">${j.ai?'Connected. It answers questions from the business\'s own details and passes on anything it doesn\'t know.':'Not connected. Ringza still answers prices, hours and FAQs, and books people in.'}</p>`)+
+  step(j.twilio&&!j.twilioError,'Twilio account',j.twilioError?`<p class="warn">${esc(j.twilioError)}</p>`:j.twilio?'<p class="note">Connected.</p>':`<ol><li>Make an account at twilio.com and add some credit.</li><li>Copy the <b>Account SID</b> and <b>Auth Token</b> from its first page.</li><li>In Cloudflare: Workers &amp; Pages, hqlive, Settings, Variables and Secrets. Add them as <b>TWILIO_ACCOUNT_SID</b> and <b>TWILIO_AUTH_TOKEN</b>, then Deploy.</li></ol>`)+
+  step(good.length>0,'A phone number that takes calls and texts',good.length?`<p class="note">${good.map(n=>esc(n.number)+(used.has(n.number)?' (in use)':' (free)')).join(', ')}</p>`:'<p class="note">Buy one in Twilio under Phone Numbers. It must do both Voice and SMS. For a South African number, Twilio asks for ID and proof of address. Each business needs its own number.</p>')+
+  '<h2>Businesses</h2>'+(j.businesses.map(b=>{const opts=good.filter(n=>!used.has(n.number)||used.get(n.number)===b.id);
+    return `<div class="biz"><div><b>${esc(b.name)}</b><p class="note">${esc(b.email)}${b.owner_phone?' · '+esc(b.owner_phone):''} · joined ${esc(b.created_at.slice(0,10))}</p></div><div class="acts">${j.twilio?`<select data-n="${esc(b.id)}" aria-label="Number for ${esc(b.name)}"><option value="">No number</option>${b.number&&!opts.some(n=>n.number===b.number)?`<option selected>${esc(b.number)}</option>`:''}${opts.map(n=>`<option${n.number===b.number?' selected':''}>${esc(n.number)}</option>`).join('')}</select>`:`<input data-n="${esc(b.id)}" value="${esc(b.number||'')}" placeholder="+27 …" size="15" aria-label="Number for ${esc(b.name)}">`}<button data-save="${esc(b.id)}">Save</button>${b.number&&j.twilio?`<button class="g" data-test="${esc(b.id)}">Send a test text</button>`:''}</div></div>`}).join('')||'<p class="note">No businesses yet. They sign up at /apps/ringza/.</p>');
+  const act=(btn,fn)=>btn.onclick=async()=>{btn.disabled=true;try{const m=await fn();if(m)alert(m)}catch(e){alert(e.message)}finally{btn.disabled=false}};
+  document.querySelectorAll('[data-save]').forEach(x=>act(x,async()=>{const id=x.dataset.save,q=await post('/assign',{id,number:$(`[data-n="${id}"]`).value});await load();return q.number?'Saved. '+q.number+' now answers for this business. Next: they dial the code shown in Ringza under Setup.':'Number removed'}));
+  document.querySelectorAll('[data-test]').forEach(x=>act(x,async()=>{const to=prompt('Your cellphone number, for the test text:');if(!to)return'';await post('/test',{id:x.dataset.test,to});return'Sent. It should arrive within a minute.'}));
 }
 load();
 </script></body></html>

@@ -283,7 +283,7 @@ function vSetup(){
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:140px"><label class="f">Booking every</label><select name="slot_minutes">${[15,30,45,60,90,120,180,240].map(v=>`<option value="${v}" ${p.slot_minutes===v?'selected':''}>${v<60?v+' minutes':v/60+' hour'+(v>60?'s':'')}</option>`).join('')}</select></div>
     <div style="flex:1;min-width:140px"><label class="f">Earliest booking</label><select name="notice_hours">${[0,1,2,4,12,24,48].map(v=>`<option value="${v}" ${p.notice_hours===v?'selected':''}>${v?v+' hours from now':'Right away'}</option>`).join('')}</select></div>
     <div style="flex:1;min-width:140px"><label class="f">Book up to</label><select name="days_ahead">${[3,7,14,30,60].map(v=>`<option value="${v}" ${p.days_ahead===v?'selected':''}>${v} days ahead</option>`).join('')}</select></div></div>
-    <label class="f" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="ai_on" ${p.ai_on?'checked':''} style="width:auto;min-height:0"> Let AI answer other questions from these details${D.connected.ai?'':' <span class="note">(switches on when HQ Live adds the AI key)</span>'}</label>
+    <label class="f" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="ai_on" ${p.ai_on?'checked':''} style="width:auto;min-height:0"> Let AI answer other questions from these details${D.connected.ai?'':' <span class="note">(not connected right now: those questions go to you)</span>'}</label>
   </div>
   <div class="err hide" id="serr"></div>
   <div style="position:sticky;bottom:10px;margin:6px 0 30px"><button class="btn pri" style="width:100%;box-shadow:0 6px 20px rgba(13,148,136,.3)">Save</button></div>

@@ -8,13 +8,14 @@ import { readdirSync, statSync } from "node:fs";
 import { app, googleFile } from "./app.js";
 import { now } from "./db.js";
 import { runtime } from "./runtime.js";
-import { ratePresence } from "./rate.js";
+import { ratePresence, readPage } from "./rate.js";
 import { startScheduler } from "./scheduler.js";
 import { startKeepAlive } from "./keepalive.js";
 
 runtime.host = "node";
 runtime.serveFile = (path) => serveStatic({ path });
 runtime.ratePresence = ratePresence;
+runtime.readPage = readPage;
 export { app };
 
 // Tells Google which pages to list (the website) and which to leave out (the backend).

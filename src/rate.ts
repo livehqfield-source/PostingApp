@@ -40,6 +40,13 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   return u;
 }
 
+/** One page for the research briefs. */
+export async function readPage(url: string) {
+  const r = await safeFetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`it answered ${r.status}`);
+  return { url: r.url, html: await r.text() };
+}
+
 /** A fetch for the checker: public addresses only, redirects checked hop by hop, size-limited. */
 async function safeFetch(input: string, init: { signal?: AbortSignal } = {}) {
   let url = input;

@@ -176,3 +176,38 @@ test("only HQ Live (the main login) can give out Ringza numbers", async () => {
   const r = await app.fetch(new Request("http://localhost/api/ringza-admin/businesses"));
   assert.equal(r.status, 401);
 });
+
+test("the AI answers only from the business's facts, and everything else goes to the owner", async () => {
+  const { runtime } = await import("../src/runtime.ts"), { aiAnswer } = await import("../src/ringza.ts");
+  let says = ""; runtime.textAi = async () => says;
+  const biz = { name: "Sandy's Salon", profile: PROFILE } as Parameters<typeof aiAnswer>[0], ask = async (reply: string) => { says = reply; return aiAnswer(biz, [], "hello?"); };
+  assert.equal(await ask("You: Yes, a haircut is R150."), "Yes, a haircut is R150.");
+  assert.equal(await ask("A haircut is R99 today!"), null, "a price it made up");
+  assert.equal(await ask("You're booked for a haircut."), null, "it can't book");
+  assert.equal(await ask("PASS"), null);
+  assert.equal(await aiAnswer({ ...biz, profile: { ...PROFILE, ai_on: false } } as typeof biz, [], "hi"), null, "switched off by the owner");
+  runtime.textAi = null;
+});
+
+test("giving a business a number points it at Ringza, and only a number that can do calls and texts", async () => {
+  process.env.TWILIO_ACCOUNT_SID = "AC1"; process.env.TWILIO_AUTH_TOKEN = "tok";
+  const pointed: string[] = [];
+  deps.numbers = async () => [{ sid: "PN1", number: "+27600000001", sms: true, voice: true }, { sid: "PN2", number: "+27210000002", sms: false, voice: true }];
+  deps.point = async (sid, base) => { pointed.push(sid + " " + base); };
+  let cookie = "";
+  const hq = async (method: string, path: string, body?: unknown) => { const r = await app.fetch(new Request("http://localhost" + path, { method, headers: { "content-type": "application/json", cookie }, body: body ? JSON.stringify(body) : undefined })); for (const c of r.headers.getSetCookie()) if (c.startsWith("lhq=")) cookie = c.split(";")[0]; return { status: r.status, json: (await r.json()) as any }; };
+  assert.equal((await hq("GET", "/api/ringza-admin/businesses")).status, 401);
+  if ((await hq("POST", "/api/auth/signup", { name: "HQ", email: "hq@example.com", password: "correct horse" })).status !== 200) await hq("POST", "/api/auth/login", { email: "hq@example.com", password: "correct horse" });
+  const o = owner("10.9.9.9"); await o("POST", "/signup", { name: "Num", business: "Number Co", email: "num@example.com", password: "goodpassword" });
+  const id = (await hq("GET", "/api/ringza-admin/businesses")).json.businesses.find((b: any) => b.name === "Number Co").id;
+  const give = (number: string) => hq("POST", "/api/ringza-admin/assign", { id, number });
+  assert.match((await give("+27210000002")).json.error, /can't send texts/);
+  assert.match((await give("+27600000009")).json.error, /isn't in your Twilio/);
+  assert.equal((await give("060 000 0001")).status, 200);
+  assert.equal(pointed.length, 1);
+  assert.match(pointed[0], /^PN1 http/);
+  sent.length = 0;
+  assert.equal((await hq("POST", "/api/ringza-admin/test", { id, to: "082 123 4567" })).status, 200);
+  assert.equal(sent[0].from, "+27600000001");
+  delete process.env.TWILIO_ACCOUNT_SID; delete process.env.TWILIO_AUTH_TOKEN;
+});

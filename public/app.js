@@ -576,9 +576,10 @@ const mediaOf = p => p.platforms.includes('tt') && p.clip
   : p.image ? `<img class="pimg" src="${esc(p.image.url)}" alt="The post's photo">` : '';
 /* ---------- Leads: enquiries from the website ---------- */
 const LEAD_ST = { new: 'New', contacted: 'Contacted', won: 'Won', lost: 'Lost' };
-const leadTabs = () => { const t = ui.leadTab || 'enq'; return `<div class="seg" role="group" aria-label="Leads"><button class="btn${t === 'enq' ? ' on' : ''}" data-act="ltab" data-t="enq" aria-pressed="${t === 'enq'}">Enquiries</button><button class="btn${t === 'find' ? ' on' : ''}" data-act="ltab" data-t="find" aria-pressed="${t === 'find'}">Find clients</button></div>`; };
+const leadTabs = () => { const t = ui.leadTab || 'enq'; return `<div class="seg" role="group" aria-label="Leads"><button class="btn${t === 'enq' ? ' on' : ''}" data-act="ltab" data-t="enq" aria-pressed="${t === 'enq'}">Enquiries</button><button class="btn${t === 'find' ? ' on' : ''}" data-act="ltab" data-t="find" aria-pressed="${t === 'find'}">Find clients</button><button class="btn${t === 'research' ? ' on' : ''}" data-act="ltab" data-t="research" aria-pressed="${t === 'research'}">Research</button></div>`; };
 async function vLeads() {
   if (ui.leadTab === 'find') return vFind();
+  if (ui.leadTab === 'research') return vResearch();
   const [ls, al] = await Promise.all([api('GET', '/api/leads'), api('GET', '/api/leads/alerts')]);
   leadCount = ls.filter(l => l.status === 'new').length;
   const wa = p => { const d = (p || '').replace(/[^0-9]/g, '').replace(/^0/, '27'); return d.length >= 9 ? 'https://wa.me/' + d : null; };
@@ -590,7 +591,7 @@ async function vLeads() {
     <div class="lh"><div><h3>${esc(l.name)}${l.business ? ` <span>· ${esc(l.business)}</span>` : ''}</h3><p class="note" style="margin:2px 0 0">${esc(ago(l.created_at))}${l.services ? ' · ' + esc(l.services) : ''}</p></div>
       <label class="sr" for="ls-${esc(l.id)}">Status</label><select id="ls-${esc(l.id)}" class="lst" data-id="${esc(l.id)}">${Object.entries(LEAD_ST).map(([k, v]) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
     ${l.message ? `<p class="lm">${esc(l.message)}</p>` : ''}
-    <div class="row"><a class="btn sm pri" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Your enquiry')}">Email ${esc(l.email)}</a>${l.phone ? `<a class="btn sm" href="tel:${esc(l.phone)}">Call ${esc(l.phone)}</a>` : ''}${wa(l.phone) ? `<a class="btn sm" href="${esc(wa(l.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
+    <div class="row"><a class="btn sm pri" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Your enquiry')}">Email ${esc(l.email)}</a>${l.phone ? `<a class="btn sm" href="tel:${esc(l.phone)}">Call ${esc(l.phone)}</a>` : ''}${wa(l.phone) ? `<a class="btn sm" href="${esc(wa(l.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="btn sm" data-act="brief" data-lead="${esc(l.id)}">Research</button></div>
   </article>`).join('')}</div>` : '<div class="empty">No enquiries yet. When someone fills in the form on your website, it shows up here.</div>'}`;
 }
 
@@ -609,6 +610,7 @@ async function vFind() {
   const facts = p => [p.overall != null ? `<b style="color:${scoreTone(p.overall)}">${p.overall}/5</b> ${esc(p.verdict || '')}` : '',
     httpUrl(p.website) ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 40))}</a>` : 'No website',
     p.socials.length ? 'On ' + esc(p.socials.join(', ')) : '', p.email ? esc(p.email) : '', p.phone ? esc(p.phone) : ''].filter(Boolean).join(' · ');
+  const research = p => `<button class="btn sm" data-act="brief" data-prospect="${esc(p.id)}">Research</button>`;
   const card = p => {
     const head = `<div class="lh"><div><h3>${esc(p.name)} <span>· ${where(p)}</span></h3><p class="note" style="margin:2px 0 0">${facts(p)}</p></div>${FGROUP.sent.includes(p.status)
       ? `<label class="sr" for="pst-${esc(p.id)}">Status</label><select id="pst-${esc(p.id)}" class="pst" data-id="${esc(p.id)}">${FGROUP.sent.map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${FST[k]}</option>`).join('')}</select>`
@@ -617,10 +619,10 @@ async function vFind() {
       ${p.error ? `<div class="warn" style="margin-top:10px">${esc(p.error)}</div>` : ''}
       <label class="note" for="ps-${esc(p.id)}" style="display:block;margin-top:12px">Subject</label><input type="text" id="ps-${esc(p.id)}" class="pedit" data-id="${esc(p.id)}" data-f="subject" value="${esc(p.subject)}" style="width:100%">
       <label class="note" for="pb-${esc(p.id)}" style="display:block;margin-top:10px">Email to ${esc(p.email)}</label><textarea id="pb-${esc(p.id)}" class="pedit" data-id="${esc(p.id)}" data-f="body" rows="15">${esc(p.body)}</textarea>
-      <div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="psend" data-id="${esc(p.id)}"${d.sender === 'gmail' ? '' : ' disabled'}>Send to ${esc(p.email)}</button><button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="skipped">Skip</button></div></article>`;
-    if (FGROUP.sent.includes(p.status)) return `<article class="lead">${head}<p class="note">Sent ${esc(ago(p.sentAt))}: <b>${esc(p.subject)}</b></p><details><summary class="note" style="cursor:pointer">Show the email</summary><p class="lm">${esc(p.body)}</p></details></article>`;
+      <div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="psend" data-id="${esc(p.id)}"${d.sender === 'gmail' ? '' : ' disabled'}>Send to ${esc(p.email)}</button><button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="skipped">Skip</button>${research(p)}</div></article>`;
+    if (FGROUP.sent.includes(p.status)) return `<article class="lead">${head}<p class="note">Sent ${esc(ago(p.sentAt))}: <b>${esc(p.subject)}</b></p><details><summary class="note" style="cursor:pointer">Show the email</summary><p class="lm">${esc(p.body)}</p></details><div class="row" style="margin-top:10px">${research(p)}</div></article>`;
     const wa = waLink(p.phone);
-    return `<article class="lead">${head}${p.error ? `<p class="note">${esc(p.error)}</p>` : ''}<div class="row" style="margin-top:10px">${p.phone ? `<a class="btn sm" href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}">Call ${esc(p.phone)}</a>` : ''}${wa ? `<a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${httpUrl(p.website) ? `<a class="btn sm" href="${esc(p.website)}" target="_blank" rel="noopener">Open website</a>` : ''}${['strong', 'skipped', 'no_email'].includes(p.status) ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="new">Check again</button>` : ''}${p.status === 'skipped' && p.body && p.email ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="ready">Back to ready</button>` : ''}${p.status === 'no_email' ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="skipped">Skip</button>` : ''}</div></article>`;
+    return `<article class="lead">${head}${p.error ? `<p class="note">${esc(p.error)}</p>` : ''}<div class="row" style="margin-top:10px">${p.phone ? `<a class="btn sm" href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}">Call ${esc(p.phone)}</a>` : ''}${wa ? `<a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${httpUrl(p.website) ? `<a class="btn sm" href="${esc(p.website)}" target="_blank" rel="noopener">Open website</a>` : ''}${['strong', 'skipped', 'no_email'].includes(p.status) ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="new">Check again</button>` : ''}${p.status === 'skipped' && p.body && p.email ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="ready">Back to ready</button>` : ''}${p.status === 'no_email' ? `<button class="btn sm" data-act="pset" data-id="${esc(p.id)}" data-s="skipped">Skip</button>` : ''}${research(p)}</div></article>`;
   };
   return `<div class="head"><div><h1>${n('ready') ? `${n('ready')} email${n('ready') === 1 ? '' : 's'} ready to send` : 'Find clients'}</h1><p class="sub">Local businesses in South Africa, found on OpenStreetMap. Each one's website gets the free page check and an email is written from it. Nothing is sent until you press Send.</p></div><div class="row">${leadTabs()}</div></div>
   <form id="findf" class="alertbar" style="justify-content:flex-start"><label class="sr" for="fkind">Kind of business</label><select id="fkind">${d.kinds.map(k => `<option value="${esc(k.id)}"${k.id === kind ? ' selected' : ''}>${esc(k.label[0].toUpperCase() + k.label.slice(1))}</option>`).join('')}</select>
@@ -633,6 +635,41 @@ async function vFind() {
   ${waiting ? `<p class="note" style="margin:0 0 14px">Checking websites: ${waiting} left, about ${Math.max(2, Math.ceil(waiting / 3) * 2)} minutes. They're checked in the background, so you can close this page. <button class="link" data-act="pcheck">Check 2 now</button></p>` : ''}
   <div class="seg" role="group" aria-label="Show" style="margin-bottom:14px">${[['ready', 'Ready'], ['sent', 'Sent'], ['noemail', 'No email'], ['other', 'Other']].map(([k, l]) => `<button class="btn sm${f === k ? ' on' : ''}" data-act="pfilter" data-f="${k}" aria-pressed="${f === k}">${l} (${groupN(k)})</button>`).join('')}</div>
   ${list.length ? `<div class="leads">${list.map(card).join('')}</div>` : `<div class="empty">${f === 'ready' ? (waiting ? 'Emails appear here as the websites are checked.' : 'Nothing ready yet. Pick a kind of business and a town above, then press Find businesses.') : f === 'sent' ? 'Nothing sent yet.' : f === 'noemail' ? 'Every business checked so far has an email address.' : 'Nothing here.'}</div>`}`;
+}
+
+/* ---------- Leads: Research (a one-page brief about a business, before you call it) ---------- */
+async function vResearch() {
+  if (ui.brief) return briefPage(await api('GET', '/api/briefs/' + encodeURIComponent(ui.brief)));
+  const d = await api('GET', '/api/briefs'), selling = store.get('selling', d.selling);
+  return `<div class="head"><div><h1>Research</h1><p class="sub">A one-page brief before you pick up the phone: who they are, what they do and what they probably need. It reads the company's own website.</p></div><div class="row">${leadTabs()}</div></div>
+  <form id="brieff" class="panel" style="max-width:720px;margin-bottom:16px"><div class="g2"><div><label class="f" for="bfn" style="margin-top:0">Company</label><input type="text" id="bfn" maxlength="120" required style="width:100%" placeholder="e.g. Glow Hair Studio"></div>
+    <div><label class="f" for="bfw" style="margin-top:0">Website</label><input type="text" id="bfw" maxlength="300" inputmode="url" style="width:100%" placeholder="glowhair.co.za"></div></div>
+    <label class="f" for="bfs">What the seller offers</label><input type="text" id="bfs" maxlength="400" style="width:100%" value="${esc(selling)}">
+    <p class="note">Making this for a client? Put what <b>they</b> sell here, and the brief says how it fits each lead.</p>
+    <button class="btn pri" type="submit" style="margin-top:6px">Write the brief</button>${d.ai ? '' : '<p class="note">The AI isn\'t connected, so briefs only have the facts from the checks.</p>'}</form>
+  ${d.briefs.length ? `<div class="leads">${d.briefs.map(b => `<article class="lead"><div class="lh"><div><h3>${esc(b.name)}</h3><p class="note" style="margin:2px 0 0">${b.score != null ? `<b style="color:${scoreTone(b.score)}">${b.score}/5 online</b> · ` : ''}${esc(ago(b.createdAt))}</p></div><div class="row"><button class="btn sm pri" data-act="briefopen" data-id="${esc(b.id)}">Open</button><button class="btn sm" data-act="briefdel" data-id="${esc(b.id)}">Delete</button></div></div><p class="lm">${esc(b.summary)}</p></article>`).join('')}</div>` : '<div class="empty">No briefs yet. Write one above, or press Research on a business under Find clients.</div>'}`;
+}
+const briefText = b => [`${b.name}: call brief`, '', b.summary, b.customers, ...(b.opener ? ['', 'Start with: ' + b.opener] : []),
+  ...(b.needs.length ? ['', 'What they probably need'] : []), ...b.needs.map((n, i) => `${i + 1}. ${n.need}${n.why ? ` (${n.why})` : ''}`),
+  ...(b.questions.length ? ['', 'Ask them'] : []), ...b.questions.map(q => '- ' + q), ...(b.offers.length ? ['', 'What they offer: ' + b.offers.join(', ')] : []),
+  ...(b.people.length ? ['People: ' + b.people.join('; ')] : []), '', ...b.facts.map(f => `${f.label}: ${f.value}`),
+  ...(b.gaps.length ? ['', 'Seen in the online check'] : []), ...b.gaps.map(g => '- ' + g)].filter((x, i, a) => x || a[i - 1]).join('\n');
+function briefPage(b) {
+  ui.briefData = b;
+  const box = (t, inner) => inner ? `<section class="panel"><h3>${t}</h3>${inner}</section>` : '', ul = xs => xs.length ? `<ul class="bl">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  return `<div class="head noprint"><div><button class="link" data-act="briefback">‹ All briefs</button></div><div class="row"><button class="btn" data-act="briefcopy">Copy as text</button><button class="btn pri" data-act="briefprint">Print or save as PDF</button></div></div>
+  <div class="brief"><h1>${esc(b.name)}</h1><p class="sub">${esc(b.summary)}${b.customers ? ' ' + esc(b.customers) : ''}</p>
+  ${b.note ? `<div class="warn" style="margin:12px 0">${esc(b.note)}</div>` : ''}
+  ${b.opener ? `<div class="panel tint" style="margin:14px 0"><h3>Start the call with</h3><p style="margin:6px 0 0;font-size:17px">“${esc(b.opener)}”</p></div>` : ''}
+  <div class="briefg">${box('What they probably need', b.needs.length ? `<ol class="bl">${b.needs.map(n => `<li><b>${esc(n.need)}</b>${n.why ? `<span class="note" style="display:block;margin:2px 0 0">${esc(n.why)}</span>` : ''}</li>`).join('')}</ol>` : '')}
+  ${box('Ask them', ul(b.questions))}${box('What they offer', ul(b.offers))}${box('People', ul(b.people))}
+  ${box('Contact', b.facts.length ? `<dl class="bf">${b.facts.map(f => `<dt>${esc(f.label)}</dt><dd>${httpUrl(f.value) ? `<a href="${esc(f.value)}" target="_blank" rel="noopener">${esc(f.value)}</a>` : esc(f.value)}</dd>`).join('')}</dl>` : '')}
+  ${box(`Online check${b.score != null ? `: ${b.score}/5` : ''}`, ul(b.gaps))}</div>
+  <p class="note">${b.written === 'ai' ? 'Written by AI from ' + (b.pages.length ? `their website (${b.pages.length} page${b.pages.length === 1 ? '' : 's'})` : 'their message') + '. Check anything important before you say it.' : 'From the automatic checks.'} ${esc(fmtWhen(b.createdAt))}</p></div>`;
+}
+async function makeBrief(body) {
+  toast('Reading their website… about 20 seconds'); const b = await api('POST', '/api/briefs', { selling: store.get('selling', ''), ...body });
+  ui.brief = b.id; ui.leadTab = 'research'; store.set('leadTab', 'research'); await render(); window.scrollTo(0, 0); toast('Brief ready');
 }
 
 async function vAppr() {
@@ -774,7 +811,8 @@ function vApps() {
   <a href="/apps/capture/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">📝</span><span><b style="display:block">Capture</b><span class="note" style="display:block;margin-top:2px">Any TikTok, Reel or Short to text, in seconds.</span></span></a>
   <a href="/apps/ringza/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">☎️</span><span><b style="display:block">Ringza</b><span class="note" style="display:block;margin-top:2px">Missed a call? It texts back, answers and books them in.</span></span></a>
   <a href="/apps/slotza/" target="_blank" rel="noopener" class="panel tint" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;padding:14px;margin:0"><span style="font-size:30px;line-height:1" aria-hidden="true">📅</span><span><b style="display:block">Slotza</b><span class="note" style="display:block;margin-top:2px">Online bookings: customers pick a free time and book themselves. Links with Ringza.</span></span></a>
-  </div>`;
+  </div>
+  <p class="note" style="margin-top:16px"><a href="/apps/ringza/admin.html" target="_blank" rel="noopener" style="color:inherit">Ringza numbers</a>: connect a business's phone to Ringza.</p>`;
 }
 async function vGames() {
   if (ui.game) {
@@ -1118,7 +1156,11 @@ const handlers = {
   },
   gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
-  ltab(el) { ui.leadTab = el.dataset.t; store.set('leadTab', ui.leadTab); render(); },
+  brief(el) { return makeBrief(el.dataset.lead ? { leadId: el.dataset.lead } : { prospectId: el.dataset.prospect }); },
+  briefopen(el) { ui.brief = el.dataset.id; window.scrollTo(0, 0); return render(); }, briefback() { ui.brief = null; return render(); },
+  async briefdel(el) { if (!confirm('Delete this brief?')) return; await api('DELETE', '/api/briefs/' + encodeURIComponent(el.dataset.id)); await render(); toast('Brief deleted'); },
+  async briefcopy() { await navigator.clipboard.writeText(briefText(ui.briefData)); toast('Copied. Paste it in WhatsApp or an email.'); }, briefprint() { window.print(); },
+  ltab(el) { ui.brief = null; ui.leadTab = el.dataset.t; store.set('leadTab', ui.leadTab); render(); },
   pfilter(el) { ui.ff = el.dataset.f; render(); },
   async pcheck() { toast('Checking 2 websites…'); const r = await api('POST', '/api/prospects/check', {}); await render(); toast(r.checked ? 'Checked ' + r.checked : 'Nothing waiting'); },
   async pset(el) { await api('PATCH', '/api/prospects/' + encodeURIComponent(el.dataset.id), { status: el.dataset.s }); await render(); toast(el.dataset.s === 'skipped' ? 'Skipped' : el.dataset.s === 'new' ? 'It will be checked again in a few minutes' : 'Moved back to Ready'); },
@@ -1183,6 +1225,9 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'brieff') {
+      const selling = $('#bfs').value.trim(), btn = f.querySelector('[type=submit]'); store.set('selling', selling); btn.disabled = true;
+      try { await makeBrief({ name: $('#bfn').value.trim(), website: $('#bfw').value.trim(), selling }); } finally { btn.disabled = false; }
     } else if (f.id === 'findf') {
       const btn = f.querySelector('button[type=submit]'), town = $('#ftown').value, kindSel = $('#fkind');
       btn.disabled = true; btn.textContent = 'Searching…';
