@@ -45,3 +45,8 @@ export function verifyPassword(pw: string, stored: string): boolean {
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("base64url");
+
+/** The visitor's IP. On Cloudflare, cf-connecting-ip is set by Cloudflare and can't be faked; the first
+ *  x-forwarded-for entry can (a visitor sends their own), so it's only the fallback for local and Render. */
+export const clientIp = (c: { req: { header(name: string): string | undefined } }) =>
+  (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();

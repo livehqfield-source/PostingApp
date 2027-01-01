@@ -11,7 +11,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { all, get, newId, run } from "./db.js";
-import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
+import { hashPassword, verifyPassword, newToken, sha256, clientIp } from "./security.js";
 import { askAi, onlyKnownFacts, textAiReady } from "./textAi.js";
 import { szBusy, szBook, szCancel, szBookings, szRow, szProfileOf, szCreate, szDeps, szBump, clashes, SzError, type SzProfile } from "./slotza.js";
 import {
@@ -272,7 +272,7 @@ hooks.post("/sms", async (c) => {
 type Me = { id: string; name: string; email: string; business_id: string };
 export const ringza = new Hono<{ Variables: { me: Me } }>();
 ringza.onError(onError);
-const ipOf = (c: Context) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const ipOf = clientIp;
 const tries = new Map<string, { n: number; at: number }>();
 function limit(key: string, max: number, minutes: number, msg: string) {
   const t = tries.get(key);

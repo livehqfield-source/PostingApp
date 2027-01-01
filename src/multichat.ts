@@ -6,7 +6,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { all, get, newId, run } from "./db.js";
-import { newToken } from "./security.js";
+import { newToken, clientIp } from "./security.js";
 
 export const MULTICHAT_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mc_testers (id TEXT PRIMARY KEY, name TEXT NOT NULL, handle TEXT NOT NULL DEFAULT '', platforms TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', code TEXT UNIQUE, waitlist INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
@@ -25,7 +25,7 @@ const onError = (err: Error, c: Context) => {
   return c.json({ error: "Something went wrong on our side. Try again." }, 500);
 };
 const now = () => new Date().toISOString();
-const ipOf = (c: Context) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const ipOf = clientIp;
 const tries = new Map<string, { n: number; at: number }>();
 function limit(key: string, max: number, minutes: number, msg: string) {
   const t = tries.get(key);

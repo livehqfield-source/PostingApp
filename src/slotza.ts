@@ -9,7 +9,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, newId, run } from "./db.js";
-import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
+import { hashPassword, verifyPassword, newToken, sha256, clientIp } from "./security.js";
 import { DEFAULT_PROFILE, DAY_KEYS, freeSlots, fmtSlot, saNow, type Booked, type Profile } from "./ringzaEngine.js";
 
 const SESSION_DAYS = 120;
@@ -91,7 +91,7 @@ async function freeSlug(name: string) {
 const ringzaOf = (szId: string) => get<{ business_id: string; number: string | null }>("SELECT l.business_id, b.number FROM rz_links l JOIN rz_businesses b ON b.id=l.business_id WHERE l.slotza_id=?", szId).catch(() => undefined);
 
 /* ---------- shared bits ---------- */
-const ipOf = (c: Context) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const ipOf = clientIp;
 const tries = new Map<string, { n: number; at: number }>();
 function limit(key: string, max: number, minutes: number, msg: string) {
   const t = tries.get(key);

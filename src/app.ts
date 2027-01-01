@@ -6,7 +6,7 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, localMedia, logActivity, newId, now, nextAccounts, run, tx, type Stmt, type AccountRow, type PostRow, type TargetRow } from "./db.js";
-import { hashPassword, verifyPassword, newToken, sha256, encrypt } from "./security.js";
+import { hashPassword, verifyPassword, newToken, sha256, encrypt, clientIp } from "./security.js";
 import { PLATFORM_IDS, platform, platformList, type RemoteComment } from "./platforms/index.js";
 import { PROVIDERS, providerById, providerFor, providerReady, tiktokCreatorInfo, type Found, type TtSettings } from "./platforms/social.js";
 import { GUIDES } from "./platforms/setup.js";
@@ -104,7 +104,7 @@ const signupOpen = async () => process.env.ALLOW_SIGNUP === "1" || !(await get("
 app.get("/api/auth/status", async (c) => c.json({ signupOpen: await signupOpen() }));
 app.post("/api/auth/signup", async (c) => {
   const b = Signup.parse(await c.req.json());
-  throttle("signup:" + (c.req.header("x-forwarded-for") ?? "local"));
+  throttle("signup:" + clientIp(c));
   if (!(await signupOpen())) throw new HttpError(403, "This backend is private. Log in with the owner's account.");
   if (await get("SELECT 1 FROM users WHERE email=?", b.email)) throw new HttpError(409, "An account with that email already exists. Log in instead.");
   const ws = newId("ws"), uid = newId("us"), t = now();
@@ -117,7 +117,7 @@ app.post("/api/auth/signup", async (c) => {
 });
 app.post("/api/auth/login", async (c) => {
   const b = z.object({ email: z.string().trim().toLowerCase(), password: z.string() }).parse(await c.req.json());
-  throttle("login:" + b.email);
+  throttle("login:" + clientIp(c) + ":" + b.email);
   const u = await get<{ id: string; pw_hash: string }>("SELECT id, pw_hash FROM users WHERE email=?", b.email);
   if (!u || !verifyPassword(b.password, u.pw_hash)) throw new HttpError(401, "Wrong email or password.");
   attempts.delete("login:" + b.email);
@@ -145,7 +145,7 @@ app.post("/api/hit", async (c) => {
   if (isBot(ua) || getCookie(c, "lhq_dev") === "1") return c.body(null, 204);
   const b = Hit.safeParse(await c.req.json().catch(() => ({})));
   if (!b.success) return c.body(null, 204);
-  const ip = (c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const ip = clientIp(c);
   const r = hitsPerIp.get(ip);
   if (r && Date.now() - r.at < 60_000) { if (++r.n > 60) return c.body(null, 204); } else hitsPerIp.set(ip, { n: 1, at: Date.now() });
   if (hitsPerIp.size > 5000) hitsPerIp.clear();
@@ -224,7 +224,7 @@ const Lead = z.object({
 app.post("/api/leads", async (c) => {
   const b = Lead.parse(await c.req.json());
   if (b.website) return c.json({ ok: true }); // a bot: pretend it worked
-  throttle("lead:" + (c.req.header("x-forwarded-for") ?? "local"));
+  throttle("lead:" + clientIp(c));
   const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
   if (!owner) throw new HttpError(409, "Enquiries aren't open yet.");
   await run("INSERT INTO leads (id, workspace_id, name, business, email, phone, services, message, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -269,7 +269,7 @@ const RateReq = z.object({
 }).refine((b) => b.website || b.facebook || b.instagram || b.tiktok, { message: "Add your website or at least one social media link." });
 app.post("/api/rate", async (c) => {
   const b = RateReq.parse(await c.req.json());
-  throttle("rate:" + (c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim());
+  throttle("rate:" + clientIp(c));
   let result: { overall: number };
   try { result = (await rater()(b)) as { overall: number }; }
   catch (e) { throw new HttpError(400, (e as Error).message || "We couldn't check that. Check the links and try again."); }
@@ -1089,7 +1089,7 @@ async function fridgeAi(c: Context<Env>) {
   if (!claudeConfigured()) throw new HttpError(503, "Fridgee's AI isn't switched on yet. Check back soon; you can add food by hand in the meantime.");
   const t = getCookie(c, "lhq");
   const owner = t ? await get<{ id: string }>("SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?", sha256(t), now()) : undefined;
-  const ip = (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const ip = clientIp(c);
   throttle("fridgee:" + ip);
   if (owner) return;
   const day = now().slice(0, 10), who = "ip:" + sha256(ip).slice(0, 24);
@@ -1116,7 +1116,7 @@ app.post("/api/fridgee/meals", async (c) => {
 
 /* ---------------- Stockly: the shared product catalogue (public) ---------------- */
 const STOCKLY_COLS = "id, name, brand, size, category, barcode, image, source, uses";
-const visitorIp = (c: Context<Env>) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const visitorIp = clientIp;
 // Adding to the shared catalogue: 60 a day per visitor, so nobody can flood it.
 async function catalogueQuota(c: Context<Env>) {
   const day = now().slice(0, 10), who = "cat:" + sha256(visitorIp(c)).slice(0, 24);
@@ -1298,7 +1298,7 @@ app.post("/api/tiktok/invite/open", async (c) => {
 app.post("/api/tiktok/trial", async (c) => {
   const b = Trial.parse(await c.req.json());
   if (b.website) return c.json({ ok: true });
-  throttle("trial:" + (c.req.header("x-forwarded-for") ?? "local"));
+  throttle("trial:" + clientIp(c));
   const user = cleanTikTokUser(b.username);
   if (!user) throw new HttpError(400, "Please check your TikTok username.");
   const inv = b.invite ? await openInvite(inviteCode(b.invite)) : undefined;
@@ -1372,7 +1372,7 @@ const Feedback = z.object({ username: z.string().max(60), invite: z.string().max
 app.post("/api/tiktok/feedback", async (c) => {
   const b = Feedback.parse(await c.req.json());
   if (b.website) return c.json({ ok: true });
-  throttle("fb:" + (c.req.header("x-forwarded-for") ?? "local"));
+  throttle("fb:" + clientIp(c));
   const user = cleanTikTokUser(b.username);
   if (!user || !(await get("SELECT 1 FROM tiktok_streamers WHERE username=?", user))) throw new HttpError(404, "Start your pass first, then tell us what you think.");
   await run("INSERT INTO tiktok_feedback (id, invite, username, game, rating, liked, improve, would_pay, created_at) VALUES (?,?,?,?,?,?,?,?,?)",

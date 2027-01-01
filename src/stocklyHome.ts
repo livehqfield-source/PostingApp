@@ -6,7 +6,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { all, get, newId, now, run, tx, type Stmt } from "./db.js";
-import { hashPassword, verifyPassword, newToken, sha256 } from "./security.js";
+import { hashPassword, verifyPassword, newToken, sha256, clientIp } from "./security.js";
 import { CATEGORIES, OFF_IMAGE, offBarcode } from "./stockly.js";
 
 export const LOCATIONS = ["Fridge", "Freezer", "Pantry", "Kitchen", "Bathroom", "Laundry", "Cleaning Cupboard"] as const;
@@ -43,7 +43,7 @@ export async function migrateHome(execMany: (sql: string) => Promise<unknown>) {
 }
 
 /* ---------- small helpers ---------- */
-const ipOf = (c: Context) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const ipOf = clientIp;
 const tries = new Map<string, { n: number; at: number }>();
 function limit(key: string, max: number, minutes: number, msg: string) {
   const t = tries.get(key);

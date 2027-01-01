@@ -4,7 +4,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { get, run } from "./db.js";
-import { newToken } from "./security.js";
+import { newToken, clientIp } from "./security.js";
 
 export { LINK_SCHEMA } from "./linkSchema.js";
 
@@ -24,7 +24,7 @@ export function cleanLink(raw: string): string {
 }
 
 export class LinkError extends Error { constructor(public status: 400 | 404 | 409 | 410 | 413 | 429 | 502 | 503 | 504, msg: string) { super(msg); } }
-const ipOf = (c: Context) => (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local").split(",")[0].trim();
+const ipOf = clientIp;
 const tries = new Map<string, { n: number; at: number }>();
 
 export const linkPublic = new Hono();
