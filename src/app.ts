@@ -637,10 +637,13 @@ app.get("/api/oauth/start/:pid", async (c) => {
 
 /** Saves one account a sign-in found, on this client. Connecting it again just refreshes it. */
 async function connectFound(c: Context<Env>, brandId: string, f: Found) {
-  const there = await get<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND platform=? AND external_id=?", ws(c), f.platform, f.externalId);
+  let there = await get<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND platform=? AND external_id=?", ws(c), f.platform, f.externalId);
+  // TikTok gives the same person a new id for every TikTok app, also when going from Sandbox to Production: then the username tells it's them
+  if (!there && f.platform === "tt" && f.profile.handle)
+    there = (await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND platform='tt' AND demo=0 AND profile IS NOT NULL", ws(c))).find((a) => JSON.parse(a.profile!).handle === f.profile.handle);
   const secret = encrypt(JSON.stringify(f.secret)), profile = JSON.stringify(f.profile);
   let id = there?.id;
-  if (id) await run("UPDATE accounts SET brand_id=?, handle=?, secret_enc=?, profile=?, status='ok', last_error=NULL WHERE id=?", brandId, f.title, secret, profile, id);
+  if (id) await run("UPDATE accounts SET brand_id=?, handle=?, secret_enc=?, profile=?, external_id=?, status='ok', last_error=NULL WHERE id=?", brandId, f.title, secret, profile, f.externalId, id);
   else {
     id = newId("ac");
     await run("INSERT INTO accounts (id, workspace_id, brand_id, platform, handle, secret_enc, profile, external_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)", id, ws(c), brandId, f.platform, f.title, secret, profile, f.externalId, now());
