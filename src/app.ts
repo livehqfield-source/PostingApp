@@ -1,5 +1,5 @@
 // LiveHQ: the posting app and the website's forms (every /api route, /app, /login, /review).
-// Runs on Render through src/server.ts and on Cloudflare through worker/index.ts.
+// Runs locally through src/server.ts and on Cloudflare through worker/index.ts.
 import { Hono, type Context } from "hono";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
@@ -243,7 +243,7 @@ async function enquiryEmails(ownerId: string, b: z.infer<typeof Lead>, appUrl: s
     } catch (e) {
       const msg = (e as Error).message;
       clientNote = /\(403\)|verify a domain|testing emails/i.test(msg)
-        ? `Couldn't email ${b.email} their rating yet: Resend only sends to your own address. Set up the Gmail script (GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY in Render) so clients get it from your Gmail. Forward this rating to them for now.`
+        ? `Couldn't email ${b.email} their rating yet: Resend only sends to your own address. Set up the Gmail script (GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY in Cloudflare) so clients get it from your Gmail. Forward this rating to them for now.`
         : `Couldn't email ${b.email}: ${msg}`;
       console.error("Client email failed:", (e as Error).message);
     }
@@ -1559,7 +1559,7 @@ app.post("/api/demo", async (c) => {
 app.delete("/api/demo", async (c) => { await clearDemo(ws(c)); return c.json({ ok: true }); });
 
 /* ---------------- Pages ---------------- */
-// Google Search Console: set GOOGLE_SITE_VERIFICATION in Render to the file name Google gives you (google1234abcd.html).
+// Google Search Console: set GOOGLE_SITE_VERIFICATION in Cloudflare to the file name Google gives you (google1234abcd.html).
 // Also accepts it without ".html", with quotes, or the file's whole text ("google-site-verification: google1234abcd.html").
 const googleFile = () => {
   const m = /google[A-Za-z0-9_-]+/.exec((process.env.GOOGLE_SITE_VERIFICATION ?? "").replace(/google-site-verification:\s*/i, ""));

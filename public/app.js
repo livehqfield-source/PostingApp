@@ -585,7 +585,7 @@ async function vLeads() {
   return `<div class="head"><div><h1>${leadCount ? `${leadCount} new enquir${leadCount === 1 ? 'y' : 'ies'}` : 'Leads'}</h1><p class="sub">People who filled in the form on your website. Newest first.</p></div><div class="row">${leadTabs()}<a class="btn" href="/" target="_blank" rel="noopener">Open the website</a></div></div>
   <div class="alertbar ${al.on ? 'on' : ''}">${al.on
     ? `<span><b>Email alerts are on.</b> Each new enquiry is emailed to ${esc(al.to || 'you')}.</span><button class="btn sm" data-act="alerttest">Send a test email</button>`
-    : `<span><b>Email alerts are off.</b> Add RESEND_API_KEY in Render to get an email for every new enquiry.</span>`}</div>
+    : `<span><b>Email alerts are off.</b> Add RESEND_API_KEY in Cloudflare to get an email for every new enquiry.</span>`}</div>
   ${ls.length ? `<div class="leads">${ls.map(l => `<article class="lead${l.status === 'new' ? ' new' : ''}">
     <div class="lh"><div><h3>${esc(l.name)}${l.business ? ` <span>· ${esc(l.business)}</span>` : ''}</h3><p class="note" style="margin:2px 0 0">${esc(ago(l.created_at))}${l.services ? ' · ' + esc(l.services) : ''}</p></div>
       <label class="sr" for="ls-${esc(l.id)}">Status</label><select id="ls-${esc(l.id)}" class="lst" data-id="${esc(l.id)}">${Object.entries(LEAD_ST).map(([k, v]) => `<option value="${k}"${l.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>

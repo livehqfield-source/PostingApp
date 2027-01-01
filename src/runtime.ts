@@ -1,9 +1,9 @@
-// What differs between the two places LiveHQ runs: Render (a normal Node server, src/server.ts)
+// What differs between the two places LiveHQ runs: a normal Node server (src/server.ts, npm start)
 // and Cloudflare Workers (worker/index.ts). Each fills these in at start-up; src/app.ts uses them.
 import type { Context, Handler } from "hono";
 
 export const runtime = {
-  /** "node" on Render or locally, "worker" on Cloudflare. */
+  /** "node" locally, "worker" on Cloudflare. */
   host: "node" as "node" | "worker",
   /** Answers with one of the files in public/ (app.html, login.html, ...). */
   serveFile: null as null | ((path: string) => Handler),

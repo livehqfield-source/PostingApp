@@ -1,4 +1,4 @@
-// LiveHQ on a normal Node server (Render, or locally with npm start): the app from app.ts, plus the
+// LiveHQ on a normal Node server (locally with npm start): the app from app.ts, plus the
 // agency website's pages, the sitemap, the scheduler and the keep-alive. On Cloudflare, worker/index.ts does this job.
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -48,7 +48,18 @@ app.get("/work/:name{[a-z0-9-]+}", (c) => c.redirect(`/work/${c.req.param("name"
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 404));
 
-if (process.env.LIVEHQ_NO_LISTEN !== "1") {
+/** The old address on Render (Render sets RENDER itself): everything is at the new address now. */
+export const NEW_SITE = "https://hqlive.hq-live-639.workers.dev";
+export function movedFrom(req: Request): Response {
+  const u = new URL(req.url);
+  if (u.pathname === "/api/health" || u.pathname === "/api/ping") return Response.json({ ok: true, moved: NEW_SITE }); // Render's own check
+  return new Response(null, { status: 308, headers: { location: NEW_SITE + u.pathname + u.search } });
+}
+
+if (process.env.LIVEHQ_NO_LISTEN !== "1" && process.env.RENDER) {
+  // No scheduler here: it works on the same database as Cloudflare, with older keys, so it must not publish or refresh anything
+  serve({ fetch: movedFrom, port: Number(process.env.PORT ?? 3000) }, () => console.log(`Moved: sending visitors to ${NEW_SITE}`));
+} else if (process.env.LIVEHQ_NO_LISTEN !== "1") {
   const port = Number(process.env.PORT ?? 3000);
   serve({ fetch: app.fetch, port }, () => console.log(`LiveHQ running on http://localhost:${port}`));
   startScheduler();

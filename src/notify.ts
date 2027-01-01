@@ -12,8 +12,8 @@ const waNumber = (phone: string) => { const d = phone.replace(/\D/g, ""); return
 
 export async function sendMail(to: string, subject: string, html: string, text: string, replyTo?: string) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) throw new Error("Email alerts aren't switched on: RESEND_API_KEY is missing in Render.");
-  if (!to) throw new Error("No email address to send alerts to. Add LEADS_EMAIL in Render.");
+  if (!key) throw new Error("Email alerts aren't switched on: RESEND_API_KEY is missing in Cloudflare.");
+  if (!to) throw new Error("No email address to send alerts to. Add LEADS_EMAIL in Cloudflare.");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },

@@ -3,8 +3,8 @@
 
 export interface Guide { title: string; console: string; env: string[]; minutes: number; steps: string[]; after?: string; noSignIn?: boolean }
 
-const RENDER = (keys: string[]) =>
-  `In Render, open the livehq service, then Environment, then "+ Add Environment Variable". Add ${keys.map((k) => k).join(" and ")} with the values you copied. Click "Save, rebuild, and deploy". After about 3 minutes, come back here: the network will say "Sign in".`;
+const KEYS = (keys: string[]) =>
+  `In Cloudflare, open Workers & Pages, then hqlive, then Settings, then Variables and Secrets. Add ${keys.join(" and ")} with the values you copied, and click Deploy. It takes about a minute.`;
 
 export const GUIDES: Record<string, Guide> = {
   google: {
@@ -12,7 +12,7 @@ export const GUIDES: Record<string, Guide> = {
     steps: [
       "In Google Cloud Console, open your LiveHQ project, then APIs & Services, then Credentials.",
       "Open your OAuth client and make sure this is listed under Authorized redirect URIs: {REDIRECT}",
-      RENDER(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]),
+      KEYS(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]),
     ],
   },
   meta: {
@@ -23,10 +23,10 @@ export const GUIDES: Record<string, Guide> = {
       "In the left menu, click Use cases, then Customize next to \"Manage everything on your Page\". Click Add next to each of these permissions: pages_show_list, pages_read_engagement, pages_manage_posts, pages_read_user_content, pages_manage_engagement, business_management.",
       "In the left menu, open Facebook Login for Business (or Facebook Login), then Settings. Paste this into Valid OAuth Redirect URIs and click Save changes: {REDIRECT}",
       "In the left menu, open App settings, then Basic. Set Privacy Policy URL to {SITE}/privacy.html, pick a Category and click Save changes. Then copy the App ID and the App secret (click Show).",
-      RENDER(["META_APP_ID", "META_APP_SECRET"]),
+      KEYS(["META_APP_ID", "META_APP_SECRET"]),
       "Then click Facebook in LiveHQ and sign in. Facebook lists the Pages you manage: tick the client's Page. You need to be an admin (or have full control) of each client's Page.",
     ],
-    after: "If Facebook says \"Invalid Scopes\" when you sign in: in Facebook Login for Business, open Configurations, create one (User access token, with the permissions from step 3), and add its Configuration ID in Render as META_CONFIG_ID.",
+    after: "If Facebook says \"Invalid Scopes\" when you sign in: in Facebook Login for Business, open Configurations, create one (User access token, with the permissions from step 3), and add its Configuration ID in Cloudflare as META_CONFIG_ID.",
   },
   instagram: {
     title: "Switch on Instagram", console: "https://developers.facebook.com/apps/", env: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"], minutes: 15,
@@ -36,7 +36,7 @@ export const GUIDES: Record<string, Guide> = {
       "Open Use cases, then Customize next to Instagram, then \"API setup with Instagram login\". Under \"Set up Instagram business login\", click Business login settings and paste this as the OAuth redirect URI, then Save: {REDIRECT}",
       "On the same page, copy the Instagram app ID and the Instagram app secret.",
       "Until Meta reviews the app, only testers can sign in. In the left menu: App roles, then Roles, then Add People, then Instagram Tester. Add each client's Instagram username. Each account then accepts on instagram.com: Settings, Apps and websites, Tester invites.",
-      RENDER(["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"]),
+      KEYS(["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"]),
       "Then click Instagram in LiveHQ and sign in with the client's Instagram account.",
     ],
     after: "Instagram only accepts posts with a photo or video. Their posts, likes and comments come into LiveHQ, and you can reply to comments from the Comments page.",
@@ -49,7 +49,7 @@ export const GUIDES: Record<string, Guide> = {
       "Open Settings for the Threads use case. Paste this into Redirect Callback URLs: {REDIRECT}. For the Uninstall and Delete callback URLs, paste {SITE}/privacy.html. Save.",
       "Copy the Threads app ID and the Threads app secret from the same Settings page.",
       "Until Meta reviews the app, only testers can sign in. App roles, Roles, Add People, Threads Tester: add each client's Threads username. They accept in the Threads app: Settings, Account, Website permissions, Invites.",
-      RENDER(["THREADS_APP_ID", "THREADS_APP_SECRET"]),
+      KEYS(["THREADS_APP_ID", "THREADS_APP_SECRET"]),
     ],
   },
   tiktok: {
@@ -61,9 +61,9 @@ export const GUIDES: Record<string, Guide> = {
       "Under Scopes, tick: user.info.basic, user.info.profile, user.info.stats, video.list.",
       "At the top, switch to Sandbox and add Target users: your TikTok account and each client's. Sandbox works straight away, before TikTok reviews the app. (Later you can Submit for review.)",
       "Copy the Client key and Client secret (the Sandbox ones while you're in Sandbox).",
-      RENDER(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]),
+      KEYS(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]),
     ],
-    after: "TikTok videos, likes and followers come into LiveHQ. To send planned videos to your TikTok inbox, also add the Content Posting API product with the video.upload scope, set TIKTOK_UPLOAD=1 in Render, then click Reconnect on the TikTok account.",
+    after: "TikTok videos, likes and followers come into LiveHQ. To send planned videos to your TikTok inbox, also add the Content Posting API product with the video.upload scope, set TIKTOK_UPLOAD=1 in Cloudflare, then click Reconnect on the TikTok account.",
   },
   linkedin: {
     title: "Switch on LinkedIn", console: "https://www.linkedin.com/developers/apps", env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"], minutes: 10,
@@ -72,7 +72,7 @@ export const GUIDES: Record<string, Guide> = {
       "Open the Products tab. Click Request access for \"Sign In with LinkedIn using OpenID Connect\" and for \"Share on LinkedIn\". Both are approved straight away.",
       "Open the Auth tab. Under Authorized redirect URLs, click Add redirect URL, paste this and click Update: {REDIRECT}",
       "On the Auth tab, copy the Client ID and the Primary Client Secret.",
-      RENDER(["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]),
+      KEYS(["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]),
     ],
     after: "This posts to personal LinkedIn profiles. Posting to company pages needs LinkedIn's Community Management API approval, which LinkedIn gives to registered businesses.",
   },
