@@ -361,6 +361,17 @@ app.patch("/api/prospects/:id", async (c) => {
   await run("UPDATE prospects SET status=COALESCE(?, status), subject=COALESCE(?, subject), body=COALESCE(?, body) WHERE id=?", b.status ?? null, b.subject ?? null, b.body ?? null, p.id);
   return c.json({ ok: true });
 });
+// Checks the Gmail connection with an email to the owner's own address
+app.post("/api/prospects/test-email", async (c) => {
+  if (!gmailOn()) throw new HttpError(409, "Gmail isn't connected yet: add GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY in Cloudflare.");
+  throttle("testmail:" + ws(c));
+  const to = c.get("user").email, text = "This is a test from HQ Live.\n\nYour Gmail is connected, so the emails under Leads, Find clients will be sent from this address when you press Send.";
+  try { await sendClientMail(to, "HQ Live: your Gmail is connected", textToHtml(text), text); } catch (e) {
+    const m = (e as Error).message;
+    throw new HttpError(400, /wrong key/.test(m) ? "The password doesn't match. GMAIL_SCRIPT_KEY in Cloudflare must be exactly the same as KEY in the script." : /<|40[134]|302/.test(m) ? "Google didn't let HQ Live in. In the script, deploy again with Execute as: Me, and Who has access: Anyone. Then check GMAIL_SCRIPT_URL ends in /exec." : m);
+  }
+  return c.json({ ok: true, to });
+});
 app.post("/api/prospects/:id/send", async (c) => {
   const b = z.object({ subject: z.string().trim().min(3, "Add a subject.").max(200), body: z.string().trim().min(40, "The email is too short.").max(5000) }).parse(await c.req.json());
   const p = await get<ProspectRow>("SELECT * FROM prospects WHERE id=? AND workspace_id=?", c.req.param("id"), ws(c));

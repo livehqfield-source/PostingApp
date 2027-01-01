@@ -138,8 +138,8 @@ export function draftEmail(p: Pick<ProspectRow, "name" | "kind" | "town" | "area
     subject: `${p.name}: your online presence scored ${rating.overall}/5`,
     body: [`Hi ${p.name} team,`, "",
       `I came across ${p.name} while looking at ${kind} in ${where}, and ran our free online presence check on your business. It scored ${rating.overall} out of 5 (${rating.verdict.toLowerCase()}).`, "",
-      "What stood out:", ...fx.map((f, i) => `${i + 1}. ${f}`), "",
-      "These are quick wins. HQ Live helps local businesses with exactly this: our monthly posting service plans, writes and posts on your social pages every week, so they stay active and bring in customers.", "",
+      ...(fx.length ? ["What stood out:", ...fx.map((f, i) => `${i + 1}. ${f}`), ""] : []),
+      `${fx.length ? "These are quick wins. HQ Live helps local businesses with exactly this" : "HQ Live helps local businesses get more out of their social pages"}: our monthly posting service plans, writes and posts on your social pages every week, so they stay active and bring in customers.`, "",
       ...close].join("\n"),
   };
 }

@@ -102,3 +102,13 @@ test("a website the check couldn't read: no score and no claims about it", () =>
   assert.match(d.body, /monthly posting service/);
   assert.match(d.body, /no thanks/);
 });
+
+test("no empty list in an email when there's nothing to fix, and a test email goes to the owner only", async () => {
+  const fine = { overall: 3.8, verdict: "Decent", website: { score: 4, url: "x", checks: [] }, socials: [] };
+  const e = draftEmail({ name: "Fine Cafe", kind: "cafe", town: "Pretoria", area: "" }, fine, "https://hq.example");
+  assert.ok(!e.body.includes("What stood out") && !e.body.includes("quick wins") && e.body.includes("monthly posting service"));
+  const before = sent.length, r = await call("POST", "/api/prospects/test-email", {});
+  assert.equal(r.status, 200);
+  assert.equal(sent.length, before + 1);
+  assert.equal(sent.at(-1)!.to, r.json.to);
+});

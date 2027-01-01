@@ -630,7 +630,7 @@ async function vFind() {
     <span>within</span><label class="sr" for="frad">Distance</label><select id="frad">${[3, 6, 10, 15].map(r => `<option value="${r}"${r === rad ? ' selected' : ''}>${r} km</option>`).join('')}</select>
     <button class="btn sm pri" type="submit">Find businesses</button></form>
   <div class="alertbar ${d.sender === 'gmail' ? 'on' : ''}">${d.sender === 'gmail'
-    ? `<span><b>Sending from your Gmail.</b> ${d.sentToday} of ${d.cap} sent today. One email per business, never a follow-up, and never to anyone who said no.</span>`
+    ? `<span><b>Sending from your Gmail.</b> ${d.sentToday} of ${d.cap} sent today. One email per business, never a follow-up, and never to anyone who said no.</span><button class="btn sm" data-act="gmailtest">Send me a test</button>`
     : `<span><b>Sending isn't set up yet.</b> Add GMAIL_SCRIPT_URL and GMAIL_SCRIPT_KEY in Cloudflare (Settings, Variables and Secrets) to send from your Gmail. You can find businesses and read the emails already.</span>`}</div>
   ${waiting ? `<p class="note" style="margin:0 0 14px">Checking websites: ${waiting} left, about ${Math.max(2, Math.ceil(waiting / 3) * 2)} minutes. They're checked in the background, so you can close this page. <button class="link" data-act="pcheck">Check 2 now</button></p>` : ''}
   <div class="seg" role="group" aria-label="Show" style="margin-bottom:14px">${[['ready', 'Ready'], ['sent', 'Sent'], ['noemail', 'No email'], ['other', 'Other']].map(([k, l]) => `<button class="btn sm${f === k ? ' on' : ''}" data-act="pfilter" data-f="${k}" aria-pressed="${f === k}">${l} (${groupN(k)})</button>`).join('')}</div>
@@ -1208,6 +1208,7 @@ const handlers = {
   async briefcopy() { await navigator.clipboard.writeText(briefText(ui.briefData)); toast('Copied. Paste it in WhatsApp or an email.'); }, briefprint() { window.print(); },
   ltab(el) { ui.brief = null; ui.leadTab = el.dataset.t; store.set('leadTab', ui.leadTab); render(); },
   pfilter(el) { ui.ff = el.dataset.f; render(); },
+  async gmailtest() { const r = await api('POST', '/api/prospects/test-email', {}); toast('Sent to ' + r.to + '. Check your inbox.'); },
   async pcheck() { toast('Checking 2 websites…'); const r = await api('POST', '/api/prospects/check', {}); await render(); toast(r.checked ? 'Checked ' + r.checked : 'Nothing waiting'); },
   async pset(el) { await api('PATCH', '/api/prospects/' + encodeURIComponent(el.dataset.id), { status: el.dataset.s }); await render(); toast(el.dataset.s === 'skipped' ? 'Skipped' : el.dataset.s === 'new' ? 'It will be checked again in a few minutes' : 'Moved back to Ready'); },
   async psend(el) {
