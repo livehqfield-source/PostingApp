@@ -362,6 +362,8 @@ function twitchStart(chan, onJoin) {
 }
 
 /* ---------- Kick: read-only chat through Kick's public chat socket ---------- */
+// Kick rotated this key in October 2026; if it changes again, Kick answers with pusher:error 4001
+const KICK_WS = 'wss://ws-us2.pusher.com/app/34bf7a0ff419a2a775b9?protocol=7&client=js&version=8.4.0&flash=false';
 function kickEmotes(text) {
   return esc(text).replace(/\[emote:(\d+):([^\]]*)\]/g, (_, id, n) => `<img class="em" src="https://files.kick.com/emotes/${id}/fullsize" alt="${n}" title="${n}">`);
 }
@@ -377,14 +379,14 @@ function kickStart(cfg) {
   if (!room) { setStatus('kick', 'err', 'Kick needs your chatroom number: open Setup', 'setup'); return { stop() { } }; }
   const open = () => {
     setStatus('kick', 'wait', 'connecting…');
-    ws = new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false');
+    ws = new WebSocket(KICK_WS);
     ws.onmessage = e => {
       let j; try { j = JSON.parse(e.data); } catch { return; }
       let d = j.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { } }
       if (j.event === 'pusher:connection_established') { ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + room + '.v2' } })); ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatroom_' + room } })); return; }
       if (j.event === 'pusher_internal:subscription_succeeded') { tries = 0; setStatus('kick', 'ok', 'connected to ' + (cfg.user || 'Kick')); return; }
       if (j.event === 'pusher:ping') { ws.send(JSON.stringify({ event: 'pusher:pong', data: {} })); return; }
-      if (j.event === 'pusher:error') { setStatus('kick', 'err', 'Kick: ' + ((d && d.message) || 'error'), 'problem'); return; }
+      if (j.event === 'pusher:error') { const k = d && d.code === 4001; setStatus('kick', 'err', k ? 'Kick changed how its chat connects. Multi-chat needs an update: WhatsApp HQ Live on +27 67 407 2899.' : 'Kick: ' + ((d && d.message) || 'error'), k ? 'needs update' : 'problem'); if (k) { stop = true; } return; }
       const ev = String(j.event || '');
       if (/ChatMessageEvent$/.test(ev) && d) {
         const s = d.sender || {}, id = s.identity || {};
@@ -611,8 +613,8 @@ async function check(p) {
         }
       }
       await new Promise((ok, no) => {
-        const ws = new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false'); const t = setTimeout(() => { ws.close(); no(new Error("Kick's chat didn't answer. Try again in a minute.")); }, 8000);
-        ws.onmessage = e => { const j = JSON.parse(e.data); if (j.event === 'pusher:connection_established') ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + d.chatroomId + '.v2' } })); else if (j.event === 'pusher_internal:subscription_succeeded') { clearTimeout(t); ws.close(); ok(); } };
+        const ws = new WebSocket(KICK_WS); const t = setTimeout(() => { ws.close(); no(new Error("Kick's chat didn't answer. Try again in a minute.")); }, 8000);
+        ws.onmessage = e => { const j = JSON.parse(e.data); if (j.event === 'pusher:error') { clearTimeout(t); ws.close(); no(new Error(j.data && j.data.code === 4001 ? 'Kick changed how its chat connects, so Multi-chat needs an update. WhatsApp HQ Live on +27 67 407 2899.' : 'Kick: ' + ((j.data && j.data.message) || 'error'))); return; } if (j.event === 'pusher:connection_established') ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + d.chatroomId + '.v2' } })); else if (j.event === 'pusher_internal:subscription_succeeded') { clearTimeout(t); ws.close(); ok(); } };
         ws.onerror = () => { clearTimeout(t); no(new Error("Couldn't reach Kick's chat. Check your internet connection.")); };
       });
       res(p, 'ok', `✓ Connected to ${d.user ? '<b>' + esc(d.user) + '</b>\'s' : 'your'} Kick chat (chatroom ${esc(d.chatroomId)}).`);
