@@ -1,7 +1,7 @@
 // LiveHQ on a normal Node server (locally with npm start): the app from app.ts, plus the
 // agency website's pages, the sitemap, the scheduler and the keep-alive. On Cloudflare, worker/index.ts does this job.
 import { serve } from "@hono/node-server";
-import { linkFetch } from "./linkFetch.js";
+import { ensureYtdlp, linkFetch } from "./linkFetch.js";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Context } from "hono";
 import { readFile } from "node:fs/promises";
@@ -63,6 +63,7 @@ export async function movedFrom(req: Request): Promise<Response> {
 if (process.env.LIVEHQ_NO_LISTEN !== "1" && process.env.RENDER) {
   // No scheduler here: it works on the same database as Cloudflare, with older keys, so it must not publish or refresh anything
   serve({ fetch: movedFrom, port: Number(process.env.PORT ?? 3000) }, () => console.log(`Moved: sending visitors to ${NEW_SITE}`));
+  void ensureYtdlp(); // get Capture's link fetcher ready while nobody is waiting
 } else if (process.env.LIVEHQ_NO_LISTEN !== "1") {
   const port = Number(process.env.PORT ?? 3000);
   serve({ fetch: app.fetch, port }, () => console.log(`LiveHQ running on http://localhost:${port}`));

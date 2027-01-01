@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.YTDLP_PATH = "true"; // no yt-dlp download in tests
 const { app, movedFrom } = await import("../src/server.ts");
 const { fetchDeps, ytdlpArgs, explain } = await import("../src/linkFetch.ts");
 const { cleanLink } = await import("../src/linkTicket.ts");

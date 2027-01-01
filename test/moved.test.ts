@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.DATABASE_PATH = ":memory:";
 process.env.LIVEHQ_NO_LISTEN = "1";
+process.env.YTDLP_PATH = "true"; // no yt-dlp download in tests
 const { movedFrom, NEW_SITE } = await import("../src/server.ts");
 
 test("the old Render address only sends visitors on to the new one", async () => {

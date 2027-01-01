@@ -3,7 +3,7 @@
 // (or the smallest video that has sound) with yt-dlp, sends the file back and deletes it.
 // The speech-to-text still happens in the visitor's browser.
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LinkError, useTicket } from "./linkTicket.js";
@@ -15,12 +15,37 @@ let running = 0;
 const MAX_RUNNING = 2; // Render's small server: two downloads at once
 
 export type YtResult = { code: number; stderr: string };
+
+/** yt-dlp's official standalone build (no Python needed). Render may build without the Dockerfile, so the
+ *  server fetches it itself at start-up when it isn't installed, fresh on every start so it keeps up with sites. */
+const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux";
+const canRun = (bin: string) => new Promise<boolean>((ok) => { const p = spawn(bin, ["--version"], { stdio: "ignore" }); p.on("error", () => ok(false)); p.on("close", (c) => ok(c === 0)); });
+let ready: Promise<string> | null = null;
+export function ensureYtdlp(): Promise<string> {
+  ready ??= (async () => {
+    if (process.env.YTDLP_PATH) return process.env.YTDLP_PATH;
+    if (await canRun("yt-dlp")) return "yt-dlp";
+    const dest = join(tmpdir(), "yt-dlp");
+    try {
+      const r = await fetch(RELEASE, { redirect: "follow" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      await writeFile(dest + ".new", Buffer.from(await r.arrayBuffer()));
+      await chmod(dest + ".new", 0o755); await rename(dest + ".new", dest);
+      console.log("yt-dlp downloaded for Capture's link fetcher");
+    } catch (e) { console.error("Couldn't download yt-dlp:", e); }
+    if (await canRun(dest)) return dest;
+    ready = null; // try again on the next request
+    return "yt-dlp";
+  })();
+  return ready;
+}
 export const fetchDeps = {
   useTicket,
   /** Runs yt-dlp. Replaced in tests. */
-  ytdlp(args: string[], timeoutMs: number): Promise<YtResult> {
+  async ytdlp(args: string[], timeoutMs: number): Promise<YtResult> {
+    const bin = await ensureYtdlp();
     return new Promise((resolve) => {
-      const p = spawn(process.env.YTDLP_PATH || "yt-dlp", args, { stdio: ["ignore", "ignore", "pipe"] });
+      const p = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
       let stderr = "";
       p.stderr.on("data", (d) => { if (stderr.length < 20_000) stderr += String(d); });
       const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\nHQ_TIMEOUT"; }, timeoutMs);
@@ -66,7 +91,7 @@ export async function linkFetch(req: Request): Promise<Response | null> {
   const u = new URL(req.url);
   if (!u.pathname.startsWith("/link/")) return null;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
-  if (u.pathname === "/link/ping") return json(200, { ok: true, busy: running >= MAX_RUNNING });
+  if (u.pathname === "/link/ping") { const bin = await ensureYtdlp(); return json(200, { ok: true, busy: running >= MAX_RUNNING, ready: bin !== "yt-dlp" || await canRun("yt-dlp") }); }
   if (u.pathname !== "/link/audio" || req.method !== "GET") return json(404, { error: "Not found." });
   let dir = "";
   try {
