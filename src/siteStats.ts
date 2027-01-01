@@ -18,13 +18,20 @@ export async function pruneVisits() {
   await run("DELETE FROM site_visits WHERE at < ?", new Date(Date.now() - 400 * 864e5).toISOString());
 }
 
+/** Pages of the games and overlays site (HQ Live Games); everything else is the agency website. */
+export const isGamesPath = (p: string) => /^\/(hub|tiktok-games|tiktok)(\/|$)/.test(p);
+export type Site = "agency" | "games";
+const GAME_PAGES: Record<string, string> = { "/hub": "Store", "/hub/home": "Store", "/hub/games": "Games", "/hub/overlays": "Overlays", "/hub/theme": "Overlay themes", "/hub/library": "Library", "/hub/profile": "Profile", "/hub/play": "Playing a game", "/tiktok-games": "TikTok LIVE games page" };
+
 interface Row { at: string; kind: string; path: string; source: string; device: string; visitor: string }
 const PAGE_NAMES: Record<string, string> = { "/": "Home", "/services": "Services", "/how-we-work": "How we work", "/client-portal": "Client portal", "/packages": "Packages", "/faq": "FAQ", "/contact": "Contact", "/guides": "Guides", "/free-page-check": "Free page check", "/privacy": "Privacy policy", "/terms": "Terms" };
 
-export async function siteStats(workspaceId: string, days: number, tz: string) {
+export async function siteStats(workspaceId: string, days: number, tz: string, site: Site = "agency") {
   const end = Date.now(), start = end - days * 864e5, prevStart = start - days * 864e5;
-  const rows = await all<Row>("SELECT at, kind, path, source, device, visitor FROM site_visits WHERE at >= ? ORDER BY at", new Date(prevStart).toISOString());
-  const leadRows = await all<{ created_at: string }>("SELECT created_at FROM leads WHERE workspace_id=? AND created_at >= ?", workspaceId, new Date(prevStart).toISOString());
+  const ofSite = (path: string) => isGamesPath(path) === (site === "games");
+  const rows = (await all<Row>("SELECT at, kind, path, source, device, visitor FROM site_visits WHERE at >= ? ORDER BY at", new Date(prevStart).toISOString())).filter((r) => ofSite(r.path));
+  // Enquiries come through the agency website's form
+  const leadRows = site === "agency" ? await all<{ created_at: string }>("SELECT created_at FROM leads WHERE workspace_id=? AND created_at >= ?", workspaceId, new Date(prevStart).toISOString()) : [];
   let fmt: Intl.DateTimeFormat;
   try { fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }); } catch { fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }); }
   const dayOf = (iso: string) => fmt.format(new Date(iso));
@@ -64,13 +71,13 @@ export async function siteStats(workspaceId: string, days: number, tz: string) {
   const pages = (() => {
     const m = new Map<string, number>();
     for (const r of views) m.set(r.path, (m.get(r.path) ?? 0) + 1);
-    return [...m].map(([path, views]) => ({ path, name: PAGE_NAMES[path] ?? (path.startsWith("/guides/") ? "Guide: " + path.slice(8).replace(/-/g, " ") : path), views })).sort((a, b) => b.views - a.views).slice(0, 10);
+    return [...m].map(([path, views]) => ({ path, name: PAGE_NAMES[path] ?? GAME_PAGES[path] ?? (path.startsWith("/tiktok/") ? "Game demo: " + path.slice(8).replace(/-/g, " ") : path.startsWith("/guides/") ? "Guide: " + path.slice(8).replace(/-/g, " ") : path), views })).sort((a, b) => b.views - a.views).slice(0, 10);
   })();
   const clicks = SITE_EVENTS.filter((k) => k !== "view").map((k) => ({ kind: k, count: cur.filter((r) => r.kind === k).length }));
-  const last = await get<{ at: string }>("SELECT at FROM site_visits WHERE kind='view' ORDER BY at DESC LIMIT 1");
+  const last = [...cur].reverse().find((r) => r.kind === "view") ?? (await all<{ at: string; path: string }>("SELECT at, path FROM site_visits WHERE kind='view' ORDER BY at DESC LIMIT 200")).find((r) => ofSite(r.path));
 
   return {
-    days,
+    days, site,
     kpis: Object.fromEntries((Object.keys(nowS) as (keyof typeof nowS)[]).map((k) => [k, { value: nowS[k], change: change(nowS[k], prevS[k]) }])),
     daily, pages, clicks,
     sources: top((r) => r.source, views),

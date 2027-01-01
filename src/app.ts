@@ -283,7 +283,7 @@ app.get("/api/site-stats", async (c) => {
   // The website belongs to the first workspace (the agency), like its enquiries
   const owner = await get<{ id: string }>("SELECT id FROM workspaces ORDER BY created_at LIMIT 1");
   if (owner?.id !== ws(c)) throw new HttpError(403, "Website stats are only for the agency's own account.");
-  return c.json(await siteStats(ws(c), days, c.req.query("tz") || "Africa/Johannesburg"));
+  return c.json(await siteStats(ws(c), days, c.req.query("tz") || "Africa/Johannesburg", c.req.query("site") === "games" ? "games" : "agency"));
 });
 app.post("/api/leads/alerts/test", async (c) => {
   throttle("alerttest:" + ws(c));

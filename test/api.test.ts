@@ -309,6 +309,18 @@ test("website visits are counted for the owner's Website page, without bots or t
   assert.deepEqual(s.sources.map((x: any) => x.name).sort(), ["Direct", "Facebook", "TikTok"]);
   assert.deepEqual(s.pages.map((x: any) => x.name).sort(), ["Contact", "Home", "Services"]);
   assert.deepEqual(s.devices.map((x: any) => x.name).sort(), ["Computer", "Phone"]);
+  // The games and overlays site (HQ Live Games) is counted on its own, not in the agency website's numbers
+  await send({ kind: "view", path: "/hub/overlays", referrer: "https://www.tiktok.com/" });
+  await send({ kind: "view", path: "/tiktok-games" });
+  await send({ kind: "whatsapp", path: "/hub/overlays" });
+  assert.equal((await a("GET", "/api/site-stats?days=7")).json.kpis.views.value, 3);
+  const g = (await a("GET", "/api/site-stats?site=games&days=7")).json;
+  assert.equal(g.site, "games");
+  assert.equal(g.kpis.views.value, 2);
+  assert.equal(g.kpis.whatsapp.value, 1);
+  assert.equal(g.kpis.leads.value, 0);
+  assert.deepEqual(g.pages.map((x: any) => x.name).sort(), ["Overlays", "TikTok LIVE games page"]);
+  assert.ok(g.sources.some((x: any) => x.name === "TikTok"));
   // Another workspace can't see the agency's website stats
   const b = client();
   await b("POST", "/api/auth/login", { email: "ben@example.com", password: "correct horse" });

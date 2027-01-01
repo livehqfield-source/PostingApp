@@ -538,6 +538,11 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeBuilder()});
 const fitPrev=()=>document.querySelectorAll('.ovp').forEach(p=>p.style.setProperty('--s',p.clientWidth/(p.classList.contains('z')?360:640)));
 new ResizeObserver(fitPrev).observe(document.documentElement);
 addEventListener('hashchange',()=>closeBuilder());
+// Visitor stats for the backend's Website page (no cookies, nothing personal): one view per tab opened
+let hitTab='';const hit=(kind,path)=>{try{fetch('/api/hit',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({kind,path,referrer:document.referrer,utm:new URLSearchParams(location.search).get('utm_source')||''})}).catch(()=>{})}catch{}};
+const hitView=()=>{const t=(location.hash.slice(1).split('-')[0]||'home').replace(/[^a-z]/g,'');if(t===hitTab)return;hitTab=t;hit('view','/hub/'+t)};
+hitView();addEventListener('hashchange',hitView);
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&/wa\.me|whatsapp/i.test(a.getAttribute('href')))hit('whatsapp','/hub/'+(hitTab||'home'))});
 addEventListener('hashchange',()=>{if(!render())scrollTo(0,0)});
 
 /* ---- game engine ---- */
