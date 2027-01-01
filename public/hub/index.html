@@ -26,8 +26,9 @@ button{font:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:18px;height:64px}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;font-size:24px;white-space:nowrap}
-nav{display:flex;gap:4px;flex:1;overflow-x:auto}
-nav a{text-decoration:none;padding:10px 14px;border-radius:8px;color:var(--mute);font-weight:600;white-space:nowrap}
+nav{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;text-decoration:none;padding:10px 14px;border-radius:8px;color:var(--mute);font-weight:600;white-space:nowrap}
 nav a.on{color:var(--ink);background:var(--bg2)}
 nav a:hover{color:var(--ink)}
 .me{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600}
@@ -153,7 +154,10 @@ a.ovc{text-decoration:none;color:inherit}a.ovc:hover,.wcard:hover{border-color:v
 .chev{display:inline-block;flex:none;margin-left:auto;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #c9d1d6;transition:transform .15s}
 .coll[open]>summary>.chev{transform:rotate(180deg)}.fg[open]>summary>.chev{border-top-color:#5eead4;transform:rotate(180deg)}
 .cnt{font-size:12px;font-weight:700;color:#0b0a14;background:#5eead4;border-radius:99px;padding:1px 8px}.cnt:empty{display:none}
-.fgroups{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:2px 0 6px}
+.fgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;padding:2px 0 6px}
+.fgroups:not(.all) .fg.more{display:none}
+.fmore{justify-self:start;background:none;border:1px dashed #5b6872;color:#c9d1d6;border-radius:10px;min-height:44px;padding:0 14px;font:inherit;font-weight:600;cursor:pointer}.fmore:hover{border-color:#5eead4;color:#e8edf0}
+.ovhead{margin-bottom:18px}
 .fg{position:relative}.fg>summary{font-size:17px;font-weight:700}
 .fopts{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:220px;background:#323c45;border:1px solid #45515b;border-radius:12px;padding:8px;box-shadow:0 18px 40px #0008}
 .fg:last-child .fopts{left:auto;right:0}
@@ -197,7 +201,7 @@ a.ovc{text-decoration:none;color:inherit}a.ovc:hover,.wcard:hover{border-color:v
 .steps3 p{margin:6px 0 0;color:var(--mute);font-size:15px}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-size:14px}
 @media(max-width:760px){.prof,.play{grid-template-columns:minmax(0,1fr)}.me span{display:none}}
-@media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav a{padding:10px 8px;font-size:15px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
+@media(max-width:600px){.bar{gap:8px}.logo b{display:none}nav{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}nav a{padding:10px 10px;font-size:15px}.hero .cap{background:linear-gradient(0deg,rgba(6,16,11,.92),rgba(6,16,11,.6) 75%,transparent);border-radius:0;max-width:none}}
 @media(max-width:430px){.me{display:none}}
 @media(max-width:380px){nav a{padding:10px 6px;font-size:14.5px}}
 /* Plugins */
@@ -227,8 +231,8 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-si
 </head>
 <body>
 <header><div class="wrap bar">
-  <a class="logo" href="#home" aria-label="HQ Live Games"><img class="lg-full" src="/hqlive-logo-light.svg" width="114" height="24" alt="HQ Live"><img class="lg-icon" src="/hqlive-icon.svg" width="30" height="30" alt="HQ Live"><span class="gbadge">GAMES</span></a>
-  <nav id="nav"><a href="#home">Store</a><a href="#library">Library</a><a href="#games">Games</a><a href="#overlays">Overlays</a><a href="#plugins">Plugins</a><a href="#profile">Profile</a></nav>
+  <a class="logo" href="#games" aria-label="HQ Live Games"><img class="lg-full" src="/hqlive-logo-light.svg" width="114" height="24" alt="HQ Live"><img class="lg-icon" src="/hqlive-icon.svg" width="30" height="30" alt="HQ Live"><span class="gbadge">GAMES</span></a>
+  <nav id="nav" aria-label="HQ Live Games"><a href="#games">LIVE games</a><a href="#overlays">Overlays</a><a href="#plugins">Plugins</a><a href="#arcade">Arcade</a><a href="#library">Library</a><a href="#profile">Profile</a></nav>
   <a class="me" href="#profile" id="me"></a>
 </div></header>
 <main class="wrap" id="view"></main>
@@ -293,13 +297,13 @@ function home(){
   const last=ids.sort((a,b)=>(acct.lib[b].last||0)-(acct.lib[a].last||0))[0];
   const g=G(last&&acct.lib[last].last?last:'penalties');const own=acct.lib[g.id];
   return `<div class="hero">${cover(g.id)}<div class="cap"><div class="kick">${own&&own.last?'Continue playing':'Featured · free to play'}</div><h1>${g.title}</h1><p>${g.blurb}${own?` Your best: ${own.best||0} ${g.unit}.`:''}</p><div class="row"><a class="btn" href="#play-${g.id}">Play now</a>${own?'':`<button class="btn ghost" data-add="${g.id}">Add to library</button>`}</div></div></div>
-  <section><h2>All games</h2><div class="grid">${GAMES.map(card).join('')}</div></section>`;
+  <section><h2>Arcade games</h2><p class="note" style="margin:-4px 0 14px">Quick games to play yourself, free. Looking for games your TikTok LIVE viewers play? <a href="#games">See LIVE games</a>.</p><div class="grid">${GAMES.map(card).join('')}</div></section>`;
 }
 function library(){
   const ids=Object.keys(acct.lib).filter(G);
   return `<h1>Your library</h1><p class="note">${ids.length} game${ids.length===1?'':'s'} · ${acct.mode==='account'?'saved to your account':'saved in this browser'}</p>
   <section style="margin-top:20px">${ids.length?`<div class="grid">${ids.map(id=>{const g=G(id),r=acct.lib[id];return `<article class="card"><div class="art">${cover(id)}</div><div class="body"><h3>${g.title}</h3><div class="stats"><span>Best <b>${r.best||0}</b> ${g.unit}</span><span>Played <b>${r.plays||0}</b></span><span>Last <b>${ago(r.last)}</b></span></div><div class="row"><a class="btn" href="#play-${id}">Play</a><button class="btn ghost" data-rm="${id}">Remove</button></div></div></article>`}).join('')}</div>`:`<div class="empty"><h3>Nothing here yet</h3><p>Add games from the store and they will show up here with your scores.</p><a class="btn" href="#home">Browse games</a></div>`}</section>
-  <section><div class="sh"><h2>Games</h2><a class="note" href="#home">See all in the store</a></div><div class="row5">${GAMES.map(g=>{const own=acct.lib[g.id];return `<article class="mcard"><div class="art">${cover(g.id)}${g.play?'':'<span class="soon">Coming soon</span>'}</div><div class="body"><h3>${g.title}</h3><span class="tag">${g.tag}</span><div class="row">${!g.play?'<button class="btn" disabled>Coming soon</button>':own?`<a class="btn" href="#play-${g.id}">Play</a>`:`<button class="btn" data-add="${g.id}">Add</button><a class="btn ghost" href="#play-${g.id}">Try</a>`}</div></div></article>`}).join('')}<a class="mcard more" href="#home"><b>Browse the store</b><span>Every football game in one place</span></a></div></section>
+  <section><div class="sh"><h2>Games</h2><a class="note" href="#arcade">See all arcade games</a></div><div class="row5">${GAMES.map(g=>{const own=acct.lib[g.id];return `<article class="mcard"><div class="art">${cover(g.id)}${g.play?'':'<span class="soon">Coming soon</span>'}</div><div class="body"><h3>${g.title}</h3><span class="tag">${g.tag}</span><div class="row">${!g.play?'<button class="btn" disabled>Coming soon</button>':own?`<a class="btn" href="#play-${g.id}">Play</a>`:`<button class="btn" data-add="${g.id}">Add</button><a class="btn ghost" href="#play-${g.id}">Try</a>`}</div></div></article>`}).join('')}<a class="mcard more" href="#home"><b>Browse the store</b><span>Every football game in one place</span></a></div></section>
   <section><div class="sh"><h2>TikTok games</h2><a class="note" href="#games">See all</a></div><div class="row5">${OVERLAYS.map(o=>`<article class="mcard"><img src="/img/games/${o.id}.webp" width="540" height="960" alt="${o.title} running on a TikTok LIVE" loading="lazy"><div class="body"><h3>${o.title}</h3><span class="tag">TikTok LIVE game</span><div class="row"><a class="btn" href="/tiktok/${o.id}/" target="_blank" rel="noopener">Watch it play</a></div></div></article>`).join('')}<a class="mcard more" href="#games" data-after="trial"><b>Play them on your LIVE</b><span>Start the free 7-day trial</span></a></div></section>`;
 }
 function profile(){
@@ -310,7 +314,7 @@ function profile(){
 }
 function playView(g){
   const r=acct.lib[g.id]||{};
-  return `<a href="#home" class="note">← Back to store</a><h1 style="margin-top:8px">${g.title}</h1><div class="play"><div class="stage" id="stage"><canvas id="cv"></canvas><div class="ov" id="ov"><div><div class="disp" id="ovt">${g.title}</div><p id="ovp" style="max-width:420px;margin:10px auto 18px">${g.how}</p><button class="btn" id="go">Start</button></div></div></div>
+  return `<a href="#arcade" class="note">← Back to the arcade</a><h1 style="margin-top:8px">${g.title}</h1><div class="play"><div class="stage" id="stage"><canvas id="cv"></canvas><div class="ov" id="ov"><div><div class="disp" id="ovt">${g.title}</div><p id="ovp" style="max-width:420px;margin:10px auto 18px">${g.how}</p><button class="btn" id="go">Start</button></div></div></div>
   <aside class="side"><div class="big"><div><b id="sc">0</b>${g.unit}</div><div><b id="bs">${r.best||0}</b>best</div></div><p class="note" style="margin-top:14px">${g.how}</p>${acct.lib[g.id]?'':`<p class="note">Playing adds this game to your library.</p>`}</aside></div>`;
 }
 
@@ -321,6 +325,7 @@ const OVERLAYS=[
  {id:'bomb-run',title:'Bomb Run',blurb:'Carry the lit bomb through 10 levels. Gifts boost, shield and skip, or make the runner drop it and fall back.'},
  {id:'last-stand',title:'Last Stand Arena',blurb:'Viewers comment to spawn into the arena and fight. Likes heal, gifts upgrade weapons, last one standing wins.'}
 ];
+const MAIN_F=['Platform','Style']; // shown straight away; the rest sit behind More filters
 const FILTERS=[
  ['Type',['Themes','Alerts','Widgets']],
  ['Platform',['TikTok','Twitch']],
@@ -533,10 +538,10 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='mcf')return;e.pre
 });
 
 function overlaysView(){
-  return `<details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Collections<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
-   <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}</div>
+  return `<div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick a theme, choose your look, copy your link into TikTok LIVE Studio or OBS. Every theme is free in Basic; upgrade any theme to Advanced from R149, once.</p></div>
+  <details class="coll" open><summary><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></svg>Filter themes<span class="cnt" data-count="all"></span><i class="chev" aria-hidden="true"></i></summary>
+   <div class="fgroups">${FILTERS.map(([g,opts])=>`<details class="fg${MAIN_F.includes(g)?'':' more'}"><summary>${g}<span class="cnt" data-count="${g}"></span><i class="chev" aria-hidden="true"></i></summary><div class="fopts">${opts.map(v=>`<label class="fo"><input type="checkbox" data-f="${g}" value="${esc(v)}">${esc(v)}</label>`).join('')}</div></details>`).join('')}<button class="fmore" type="button" data-fmore aria-expanded="false">More filters</button></div>
    <div id="picks"></div></details>
-  <div class="ovhead"><h1>Overlays for your LIVE</h1><p class="lead">Pick a theme, choose your look, copy your link into TikTok LIVE Studio or OBS. Every theme is free in Basic; upgrade any theme to Advanced from R149, once.</p></div>
   <div id="ovcards"></div>
   <section id="ovprices" style="margin-top:34px"><h2>Theme prices</h2><p class="note">Every theme comes in two versions. Pay once per theme and it's yours to keep. No monthly fees.</p><div class="plans3 plans2">
    <div><h3>Basic</h3><div class="pr">Free <small>every theme</small></div><ul><li>Scenes, alerts and widgets in the theme's colours</li><li>Works on TikTok and Twitch</li><li>Small "HQ Live" tag in the corner</li></ul><button class="btn ghost" type="button" data-go="ovcards">Pick a theme</button></div>
@@ -576,20 +581,21 @@ function gamesView(){
 
 let game=null,afterNav='';
 function render(){
-  const h=location.hash.slice(1)||(new URLSearchParams(location.search).has('invite')?'games':'home');
+  const h=location.hash.slice(1)||'games';
   stopGame();
   let html;
   if(h.startsWith('play-')&&G(h.slice(5))&&G(h.slice(5)).play)html=playView(G(h.slice(5)));
   else html=h==='library'?library():h==='profile'?profile():h==='games'?gamesView():h==='overlays'?overlaysView():h==='plugins'?pluginsView():h.startsWith('theme-')?themeView(...(m=>[m[1],m[2]])(h.match(/^theme-(.+?)(?:-(alerts|widgets|scenes))?$/))):home();
   $('#view').innerHTML=html;
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('theme-')&&a.getAttribute('href')==='#overlays')||(h.startsWith('play')&&a.getAttribute('href')==='#home')));
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h||(h.startsWith('theme-')&&a.getAttribute('href')==='#overlays')||((h==='home'||h==='arcade'||h.startsWith('play'))&&a.getAttribute('href')==='#arcade')));
+  const on=document.querySelector('#nav a.on'),nv=$('#nav');if(on&&nv.scrollWidth>nv.clientWidth)nv.scrollLeft=Math.max(0,on.offsetLeft-nv.offsetLeft-40);
   const p=acct.profile;
   $('#me').innerHTML=`<span>${esc(p.tag)}</span><div class="av" style="background:${esc(p.color)}">${esc(p.tag.slice(0,1).toUpperCase())}</div>`;
   $('#mode').textContent=acct.mode==='account'?'Signed in: your library and scores are saved to your account.':booted?'Guest mode: your library is saved in this browser only.':'Loading your account…';
   if(h.startsWith('play-')&&G(h.slice(5))?.play)startStage(G(h.slice(5)));
   if(h==='games'&&window.hqTrialInit)hqTrialInit();
   if(h==='plugins')loadSpots();
-  if(h==='overlays'){refreshPicks();fitPrev()}
+  if(h==='overlays'){refreshPicks();fitPrev();if(document.querySelector('.fg.more input:checked'))showAllFilters()}
   if(h.startsWith('theme-'))fitPrev();
   if(afterNav){const t=document.getElementById(afterNav);afterNav='';if(t){setTimeout(()=>t.scrollIntoView({block:'start'}),0);return true}}
 }
@@ -614,6 +620,8 @@ document.addEventListener('input',e=>{if(e.target.id==='t-un'||e.target.id==='t-
 document.addEventListener('change',e=>{if(e.target.id==='t-pf')THEMEUSER.pf=e.target.value;const i=e.target.closest('[data-f]');if(!i)return;PICK[i.dataset.f][i.checked?'add':'delete'](i.value);refreshPicks()});
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();const t=$('#tag').value.trim().slice(0,20);if(!t){toast('Pick a gamer tag');return}acct.profile.tag=t;saveProfile();toast('Profile saved');render()});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contains('fg')||!d.open||innerWidth<=860)return;document.querySelectorAll('.fg[open]').forEach(x=>x!==d&&(x.open=false))},true);
+function showAllFilters(){const g=document.querySelector('.fgroups'),b=document.querySelector('[data-fmore]');if(!g)return;g.classList.add('all');if(b)b.remove()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-fmore]'))showAllFilters()});
 document.addEventListener('click',e=>{if(innerWidth>860&&!e.target.closest('.fg'))document.querySelectorAll('.fg[open]').forEach(x=>x.open=false)});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeBuilder()});
 const fitPrev=()=>document.querySelectorAll('.ovp').forEach(p=>p.style.setProperty('--s',p.clientWidth/(p.classList.contains('z')?360:640)));
@@ -621,9 +629,9 @@ new ResizeObserver(fitPrev).observe(document.documentElement);
 addEventListener('hashchange',()=>closeBuilder());
 // Visitor stats for the backend's Website page (no cookies, nothing personal): one view per tab opened
 let hitTab='';const hit=(kind,path)=>{try{fetch('/api/hit',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({kind,path,referrer:document.referrer,utm:new URLSearchParams(location.search).get('utm_source')||''})}).catch(()=>{})}catch{}};
-const hitView=()=>{const t=(location.hash.slice(1).split('-')[0]||'home').replace(/[^a-z]/g,'');if(t===hitTab)return;hitTab=t;hit('view','/hub/'+t)};
+const hitView=()=>{let t=(location.hash.slice(1).split('-')[0]||'games').replace(/[^a-z]/g,'');if(t==='home')t='arcade';if(t===hitTab)return;hitTab=t;hit('view','/hub/'+t)};
 hitView();addEventListener('hashchange',hitView);
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&/wa\.me|whatsapp/i.test(a.getAttribute('href')))hit('whatsapp','/hub/'+(hitTab||'home'))});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&/wa\.me|whatsapp/i.test(a.getAttribute('href')))hit('whatsapp','/hub/'+(hitTab||'games'))});
 addEventListener('hashchange',()=>{if(!render())scrollTo(0,0)});
 
 /* ---- game engine ---- */

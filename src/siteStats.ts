@@ -21,7 +21,7 @@ export async function pruneVisits() {
 /** Pages of the games and overlays site (HQ Live Games); everything else is the agency website. */
 export const isGamesPath = (p: string) => /^\/(hub|tiktok-games|tiktok)(\/|$)/.test(p);
 export type Site = "agency" | "games";
-const GAME_PAGES: Record<string, string> = { "/hub": "Store", "/hub/home": "Store", "/hub/games": "Games", "/hub/overlays": "Overlays", "/hub/theme": "Overlay themes", "/hub/library": "Library", "/hub/profile": "Profile", "/hub/plugins": "Plugins", "/hub/play": "Playing a game", "/tiktok-games": "TikTok LIVE games page" };
+const GAME_PAGES: Record<string, string> = { "/hub": "LIVE games", "/hub/home": "Arcade", "/hub/arcade": "Arcade", "/hub/games": "LIVE games", "/hub/overlays": "Overlays", "/hub/theme": "Overlay themes", "/hub/library": "Library", "/hub/profile": "Profile", "/hub/plugins": "Plugins", "/hub/play": "Playing a game", "/tiktok-games": "TikTok LIVE games page" };
 
 interface Row { at: string; kind: string; path: string; source: string; device: string; visitor: string }
 const PAGE_NAMES: Record<string, string> = { "/": "Home", "/services": "Services", "/how-we-work": "How we work", "/client-portal": "Client portal", "/packages": "Packages", "/faq": "FAQ", "/contact": "Contact", "/guides": "Guides", "/free-page-check": "Free page check", "/privacy": "Privacy policy", "/terms": "Terms" };
