@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Capture: short video to text</title>
-<meta name="description" content="Turn a short video into text: TikTok, Reels or Shorts. Free, and the video never leaves your phone.">
+<meta name="description" content="Turn a short video into text: TikTok, Reels or Shorts. Free: paste a link or choose a video, and the writing-down happens on your device.">
 <meta name="theme-color" content="#16213a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316213a'/%3E%3Crect x='14' y='20' width='36' height='5' rx='2.5' fill='%23ffb547'/%3E%3Crect x='14' y='30' width='28' height='5' rx='2.5' fill='%23fff'/%3E%3Crect x='14' y='40' width='32' height='5' rx='2.5' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -79,12 +79,12 @@ footer a{color:inherit}
 <header><div class="wrap">
   <div class="brand"><i>≡</i>Capture</div>
   <h1>Any short video to <em>text</em>, in seconds.</h1>
-  <p>Get the words from a TikTok, Reel or Short: for captions, blog posts, quotes or subtitles. Free, and the video never leaves your phone.</p>
+  <p>Get the words from a TikTok, Reel or Short: for captions, blog posts, quotes or subtitles. Paste a link or choose a video. Free, and the writing-down happens on your device.</p>
 </div></header>
 <main><div class="wrap">
 
 <section class="card">
-  <label class="t" for="link">1. Video link <span class="note">(optional)</span></label>
+  <label class="t" for="link">1. Video link <span class="note">(or choose a video in step 2)</span></label>
   <input type="url" id="link" placeholder="Paste a TikTok, Reels or Shorts link" autocomplete="off" inputmode="url">
   <div id="prev" class="hide"></div>
 </section>
@@ -143,7 +143,7 @@ footer a{color:inherit}
 </section>
 
 <section class="card faq">
-  <details><summary>Do I have to save the video first?</summary><p>On a phone, yes: Capture doesn't pull videos off other apps' servers. In TikTok, tap <b>Share → Save video</b>, then choose the saved video above. On a computer you can skip that: use <b>Listen to a tab</b>, play the video in another tab, and Capture writes down what it hears.</p></details>
+  <details><summary>Do I have to save the video first?</summary><p>No. Paste a public TikTok, Instagram, YouTube or Facebook link in step 1 and press <b>Get the words from this link</b>: HQ Live's server fetches only the sound (videos up to 30 minutes). Some sites sometimes block that. Then save the video and choose it in step 2, or, on a computer, use <b>Listen to a tab</b>: play the video in another tab and Capture writes down what it hears.</p></details>
   <details><summary>Listen to a tab: what sound does it hear?</summary><p>Only the one tab you pick in the sharing box. A movie in another tab, Spotify, a game or your microphone isn't recorded. Sound from that same tab is, so close other videos or ads in it first. It works in Chrome and Edge on a computer; tick <b>Also share tab audio</b> when you pick the tab. The recording stays on your computer and is thrown away when you close Capture.</p></details>
   <details><summary>Is my video uploaded anywhere?</summary><p>No. The speech is turned into text by a model that runs inside your browser. The only download is the model itself, the first time, from Hugging Face. After that it works from your phone's storage.</p></details>
   <details><summary>How accurate is it?</summary><p>Clear speech comes out very well. Loud music, many people talking at once or heavy slang lower the accuracy: try <b>Accurate</b> and set the language. Always read it over before you post it.</p></details>
@@ -168,7 +168,8 @@ async function readLink(){
   if(!v){p.className='hide';return}
   let u;try{u=new URL(v)}catch{p.className='prev';p.innerHTML='<span class="note">That doesn\'t look like a link.</span>';return}
   const how=/tiktok\.com$/.test(u.hostname)?'In TikTok: <b>Share → Save video</b>.':/instagram\.com$/.test(u.hostname)?'In Instagram: save the Reel with a download option, or screen-record it.':/(youtube\.com|youtu\.be)$/.test(u.hostname)?'For a YouTube Short: download it from YouTube (Premium) or use your own upload.':'Save the video to your phone.';
-  const steps=`<ol class="steps"><li>${how}</li><li>Choose the saved video in step 2.</li></ol>`;
+  const get=/(tiktok\.com|instagram\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)$/.test(u.hostname)?`<button class="btn pri" type="button" id="linkGet" style="width:100%;margin-top:10px">⬇ Get the words from this link</button><div class="note" style="margin-top:6px">HQ Live's server fetches the sound from the public video. The writing-down still happens on your device.</div><div id="linkMsg" class="tip hide"></div>`:'';
+  const steps=get+`<details style="margin-top:8px"><summary>Or save the video yourself</summary><ol class="steps"><li>${how}</li><li>Choose the saved video in step 2.</li></ol></details>`;
   if(/tiktok\.com$/.test(u.hostname)){
     p.className='prev';p.innerHTML='<span class="note">Looking up the post…</span>';
     try{
@@ -207,6 +208,32 @@ async function toAudio(f){
 function progress(pct,text){$('#prog').classList.remove('hide');const b=$('#bar');if(pct==null){b.classList.add('busy')}else{b.classList.remove('busy');b.firstElementChild.style.width=Math.max(2,Math.min(100,pct))+'%'}$('#progT').innerHTML=text}
 
 $('#go').addEventListener('click',()=>run());
+
+/* ---------- Get the sound from a link (yt-dlp on HQ Live's server, one-time ticket per link) ---------- */
+document.addEventListener('click',e=>{if(e.target.closest('#linkGet'))fromLink()});
+function linkMsg(t){const m=$('#linkMsg');if(m){m.innerHTML=t;m.classList.toggle('hide',!t)}}
+async function fromLink(){
+  const v=$('#link').value.trim();if(!v||busy)return;
+  const b=$('#linkGet');b.disabled=true;linkMsg('');$('#res').classList.add('hide');
+  const fail=m=>{$('#prog').classList.add('hide');linkMsg(esc(m));b.disabled=false};
+  try{
+    progress(null,'Asking for the video…');
+    const tr=await fetch('/api/link/ticket',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:v})});
+    const tj=await tr.json().catch(()=>({}));if(!tr.ok)return fail(tj.error||"Couldn't use that link.");
+    // The fetcher sleeps when nobody has used it for a while: waking it up can take up to a minute
+    const wake=setTimeout(()=>progress(null,'Waking up the link fetcher. The first link in a while can take up to a minute…'),2500);
+    let ok=false;for(let i=0;i<8&&!ok;i++){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);const r=await fetch(tj.server+'/link/ping',{signal:c.signal,cache:'no-store'});clearTimeout(t);ok=r.ok}catch{}}
+    clearTimeout(wake);if(!ok)return fail("The link fetcher didn't wake up. Try again in a minute, or use Listen to a tab.");
+    progress(null,'Fetching the sound from the video…');
+    const ar=await fetch(tj.server+'/link/audio?t='+encodeURIComponent(tj.ticket),{cache:'no-store'});
+    if(!ar.ok){const j=await ar.json().catch(()=>({}));return fail(j.error||"Couldn't fetch the sound from that link.")}
+    const blob=await ar.blob();if(blob.size<1000)return fail("That link didn't have any sound to fetch.");
+    const ext=((ar.headers.get('content-disposition')||'').match(/\.(\w+)"/)||[,'m4a'])[1];
+    file=new File([blob],'link-audio.'+ext,{type:blob.type||'audio/mp4'});
+    $('#dropT').textContent='Sound from your link';$('#dropS').textContent=(blob.size/1048576).toFixed(1)+' MB · or choose a video instead';
+    b.disabled=false;run();
+  }catch{fail("Couldn't reach the link fetcher. Check your internet, or use Listen to a tab.")}
+}
 async function run(){
   if(!file||busy)return;busy=true;$('#go').disabled=true;$('#res').classList.add('hide');
   try{

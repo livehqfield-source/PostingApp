@@ -1,6 +1,7 @@
 // LiveHQ on a normal Node server (locally with npm start): the app from app.ts, plus the
 // agency website's pages, the sitemap, the scheduler and the keep-alive. On Cloudflare, worker/index.ts does this job.
 import { serve } from "@hono/node-server";
+import { linkFetch } from "./linkFetch.js";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Context } from "hono";
 import { readFile } from "node:fs/promises";
@@ -51,8 +52,10 @@ app.get("*", async (c) => c.html(await readFile("./public/404.html", "utf8"), 40
 
 /** The old address on Render (Render sets RENDER itself): everything is at the new address now. */
 export const NEW_SITE = "https://hqlive.hq-live-639.workers.dev";
-export function movedFrom(req: Request): Response {
+export async function movedFrom(req: Request): Promise<Response> {
   const u = new URL(req.url);
+  const link = await linkFetch(req); // Capture's link downloader runs here: Cloudflare can't run yt-dlp
+  if (link) return link;
   if (u.pathname === "/api/health" || u.pathname === "/api/ping") return Response.json({ ok: true, moved: NEW_SITE }); // Render's own check
   return new Response(null, { status: 308, headers: { location: NEW_SITE + u.pathname + u.search } });
 }
