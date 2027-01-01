@@ -220,8 +220,10 @@ export function respond(b: Biz, state: ConvoState, text: string, ctx: Ctx): Resu
   }
 
   // A fresh message
-  if (has(low, RE.book) || readPref(low, ctx.now).day) return startBooking(b, st, text, ctx);
   const a = answer(b, low, text);
+  // "What time do you close on Saturday?" names a day but asks a question
+  const asks = a && (has(low, RE.hours) || has(low, RE.price)) && /^(what|when|how|are|do|is|till|until)\b/.test(low);
+  if (has(low, RE.book) || (readPref(low, ctx.now).day && !asks)) return startBooking(b, st, text, ctx);
   // A longer message often asks more than one thing: the AI answers it all when it can, otherwise this answer is sent
   if (a) return { state: st, replies: [a], askAi: low.split(" ").length > 8 };
   if (has(low, RE.thanks)) return { state: st, replies: ["You're welcome!"] };

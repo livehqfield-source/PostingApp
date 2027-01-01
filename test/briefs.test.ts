@@ -46,6 +46,7 @@ test("a brief reads the website's own pages and keeps facts apart from what the 
   assert.equal(b.written, "ai");
   assert.deepEqual(b.offers, ["Cuts", "Colour"], "not what the seller offers");
   assert.equal(b.needs[0].need, "A booking app", "only needs with real proof, and not what they already have");
+  assert.equal(b.needs[0].why, "Seen: “Not built for phones”", "the quote, not the AI's reading of it");
   assert.deepEqual([b.people[0], b.needs.length, b.score, b.pages.length], ["Zanele Dube, owner", 1, 2.4, 3]);
   assert.ok(asked.includes("Booking apps") && asked.includes("Zanele Dube") && !asked.includes("secret"));
   assert.ok(read.every((u) => u.startsWith("https://glow.example")), "only their own website");

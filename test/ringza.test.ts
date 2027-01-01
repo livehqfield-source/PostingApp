@@ -196,6 +196,8 @@ test("two questions in one message go to the AI, with the usual answer as a back
   aiReply = "Yes, and there's free parking right outside.";
   assert.deepEqual(await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0191", text: q })).json.convo), [aiReply]);
   aiReply = null;
+  assert.match((await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0193", text: "What time do you close on Saturday?" })).json.convo))[0], /Sat 08:00-12:00/);
+  assert.match((await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0194", text: "Saturday morning please" })).json.convo))[0], /What would you like to book/);
   assert.match((await lastOut(o, (await o("POST", "/sim/text", { phone: "082 555 0192", text: q })).json.convo))[0], /12 Main Rd/);
 });
 
