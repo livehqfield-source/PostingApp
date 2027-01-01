@@ -392,6 +392,8 @@ export const tiktokProvider: Provider = {
   authUrl(state, redirectUri) {
     return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
       client_key: env("TIKTOK_CLIENT_KEY"), redirect_uri: redirectUri, response_type: "code", state,
+      // Always show TikTok's permission page: it says which account is being connected, also for someone who allowed this before
+      disable_auto_auth: "1",
       // video.upload (send videos to the TikTok inbox) needs the Content Posting API product on the TikTok app: TIKTOK_UPLOAD=1 asks for it
       // video.publish (Direct Post: posts straight to the profile) needs Direct Post switched on in the app's Content Posting API settings: TIKTOK_DIRECT=1 asks for it
       scope: "user.info.basic,user.info.profile,user.info.stats,video.list" + (env("TIKTOK_UPLOAD") === "1" ? ",video.upload" : "") + (env("TIKTOK_DIRECT") === "1" ? ",video.publish" : ""),

@@ -188,6 +188,7 @@ test("Instagram, Threads and TikTok: one sign-in each connects the account to th
   assert.match(th.cb.location, /connected=Threads/);
   const tt = await signIn(a, "tt", brand);
   assert.equal(tt.to.host, "www.tiktok.com");
+  assert.equal(tt.to.searchParams.get("disable_auto_auth"), "1");
   assert.match(tt.cb.location, /connected=TikTok/);
 
   const accts = (await a("GET", "/api/accounts")).json;
