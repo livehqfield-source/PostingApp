@@ -325,3 +325,9 @@ button.net,button.mn{font:inherit;text-align:left;cursor:pointer;width:100%}butt
 .briefg{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}.bl{margin:8px 0 0;padding-left:20px}.bl li{margin:6px 0;overflow-wrap:anywhere}
 .bf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:8px 0 0}.bf dt{color:var(--mute)}.bf dd{margin:0;overflow-wrap:anywhere}
 @media print{:root{color-scheme:light}aside,.noprint,.toast,.scrim,.drawer,.only{display:none!important}.app{display:block}main{padding:0}.briefg{grid-template-columns:1fr 1fr}.brief .panel{break-inside:avoid}.brief{font-size:13px}@page{margin:14mm}}
+
+/* Team: AI employees */
+.team{columns:2 340px;column-gap:14px}.tm{break-inside:avoid;margin:0 0 14px}.tm h2{margin:0;font-size:18px}.tm p{margin:10px 0}.tm .row{margin:10px 0}.tm textarea{width:100%}
+.tmh{display:flex;gap:12px;align-items:center}.tmi{font-size:28px;line-height:1}.tms{font-size:12.5px;font-weight:600}.tms.ok{color:light-dark(#15803D,#4ade80)}.tms.setup{color:light-dark(#B45309,#fbbf24)}
+.tm details{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.tm summary{cursor:pointer;font-weight:600;font-size:14px}
+.tdr{display:flex;flex-direction:column;gap:6px;margin-top:14px}.tdr button{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;font-size:14px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}.tdr button:hover{border-color:var(--ink)}

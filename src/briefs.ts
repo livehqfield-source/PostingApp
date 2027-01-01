@@ -52,7 +52,7 @@ export function checkedNeeds(out: Record<string, unknown>, source: string) {
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\b(the )?LEAD\b/g, "the business").replace(/\b(the )?SELLER\b/g, "us").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const list = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => str(x, max)).filter(Boolean).slice(0, n) : []);
 
-export interface Subject { name: string; website: string; selling: string; email?: string; phone?: string; place?: string; kind?: string; message?: string; rating?: Rating | null }
+export interface Subject { name: string; website: string; selling: string; rules?: string; email?: string; phone?: string; place?: string; kind?: string; message?: string; rating?: Rating | null }
 export async function writeBrief(s: Subject): Promise<Brief> {
   const pages: { url: string; text: string }[] = [];
   let note = "";
@@ -69,7 +69,7 @@ export async function writeBrief(s: Subject): Promise<Brief> {
   const r = s.rating ?? null, gaps = r ? fixes(r, true).slice(0, 6) : [];
   const facts = [["Business", s.kind], ["Where", s.place], ["Website", s.website], ["Email", s.email], ["Phone", s.phone],
     ["On social media", r ? r.socials.filter((x) => x.found).map((x) => x.label).join(", ") || "No accounts found" : ""]].filter((x) => x[1]).map(([label, value]) => ({ label: label!, value: value! }));
-  const out = text.length >= 200 || s.message || gaps.length ? jsonIn(await askAi({ system: SYSTEM, maxTokens: 900, user:
+  const out = text.length >= 200 || s.message || gaps.length ? jsonIn(await askAi({ system: SYSTEM + (s.rules?.trim() ? `\nThe seller's own rules, always follow them:\n${s.rules.trim()}` : ""), maxTokens: 900, user:
     `What the SELLER offers: ${s.selling}\n\nThe LEAD: ${s.name}${s.kind ? ` (${s.kind})` : ""}${s.place ? `, ${s.place}` : ""}\n${s.message ? `The LEAD wrote to the SELLER: "${s.message.slice(0, 1000)}"\n` : ""}\nCheck of the LEAD's online presence${r ? ` (${r.overall}/5, ${r.verdict})` : ""}:\n${gaps.map((g) => "- " + g).join("\n") || "none"}\n\n<website>\n${text || "No website text."}\n</website>` })) : null;
   const needs = out ? checkedNeeds(out, `${text}\n${gaps.join("\n")}\n${s.message ?? ""}`) : [], mine = plain(s.selling);
   const ai = Boolean(out && str(out.summary, 700));

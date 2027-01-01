@@ -21,7 +21,7 @@ import { cleanTikTokUser, eulerAccount, eulerToken, tokenAllowed } from "./tikto
 import { checkTiktokPost, importFromNetwork, publishPost, refreshChannels, refreshComments, tick } from "./scheduler.js";
 import { later, runtime, serveFile } from "./runtime.js";
 import { home } from "./stocklyHome.js";
-import { ringza, ringzaAdmin, hooks } from "./ringza.js";
+import { ringza, ringzaAdmin, hooks, twilioConfigured } from "./ringza.js";
 import { slotza, szPublic } from "./slotza.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
@@ -29,6 +29,7 @@ import { seedDemo, clearDemo, deleteBrands } from "./demo.js";
 import { clientEmail, findLinks, rateLinks, ratingHtml, ratingText, type Rating } from "./leadRating.js";
 import { DEFAULT_SELLING, getBrief, listBriefs, saveBrief, writeBrief, type Subject } from "./briefs.js";
 import { textAiReady } from "./textAi.js";
+import { dropSuggestion, notesOf, saveNote, suggestions, teamCounts, teamDrafts, WRITER_PLATFORMS, writePosts, writeReplies, writeReply, type Waiting } from "./team.js";
 
 type User = { id: string; workspace_id: string; email: string; name: string };
 type Env = { Variables: { user: User; viaKey?: boolean } };
@@ -330,7 +331,7 @@ app.post("/api/briefs", async (c) => {
     prospectId: z.string().max(60).optional(), leadId: z.string().max(60).optional(),
   }).parse(await c.req.json());
   if (await get("SELECT 1 FROM briefs WHERE workspace_id=? AND created_at > ? LIMIT 1 OFFSET 59", ws(c), new Date(Date.now() - 864e5).toISOString())) throw new HttpError(429, "That's 60 briefs in a day, the most the free AI can write. Try again tomorrow.");
-  const s: Subject = { name: b.name, website: b.website, selling: b.selling || DEFAULT_SELLING };
+  const s: Subject = { name: b.name, website: b.website, selling: b.selling || DEFAULT_SELLING, rules: (await notesOf(ws(c))).researcher };
   if (b.prospectId) {
     const p = await get<ProspectRow>("SELECT * FROM prospects WHERE id=? AND workspace_id=?", b.prospectId, ws(c));
     if (!p) throw new HttpError(404, "Business not found.");
@@ -525,7 +526,7 @@ const inboxOf = (a: AccountRow) => {
 app.get("/api/comments", async (c) => {
   const brand = c.req.query("brand");
   const accts = await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND comments IS NOT NULL" + (brand ? " AND brand_id=?" : "") + " ORDER BY created_at", ...(brand ? [ws(c), brand] : [ws(c)]));
-  const out = [];
+  const out = [], hints = await suggestions(ws(c));
   for (const a of accts) {
     const titles = await videoTitles(a.brand_id);
     const list = unreplied(JSON.parse(a.comments!), a.comments_done);
@@ -533,7 +534,7 @@ app.get("/api/comments", async (c) => {
     out.push({
       accountId: a.id, brandId: a.brand_id, platform: a.platform, channel: profile.title || a.handle, avatar: profile.avatar ?? null,
       inbox: inboxOf(a), canReply: !!platform(a.platform)?.adapter?.reply && !a.demo,
-      comments: list.map((x) => ({ ...x, postTitle: x.postId ? titles.get(x.postId) ?? null : null })),
+      comments: list.map((x) => ({ ...x, postTitle: x.postId ? titles.get(x.postId) ?? null : null, suggestion: hints.get(a.id + "|" + x.id) ?? null })),
     });
   }
   return c.json(out);
@@ -546,8 +547,60 @@ async function accountOf(c: Context, id: string) {
 async function markDone(a: AccountRow, commentId: string) {
   const done: string[] = a.comments_done ? JSON.parse(a.comments_done) : [];
   if (!done.includes(commentId)) done.push(commentId);
+  await dropSuggestion(a.id, commentId);
   await run("UPDATE accounts SET comments_done=? WHERE id=?", JSON.stringify(done.slice(-1000)), a.id);
 }
+/* ---------------- The Team page: AI employees (see team.ts) ---------------- */
+/** Every comment waiting for a reply that can be answered from here. */
+async function waitingComments(wsId: string): Promise<Waiting[]> {
+  const out: Waiting[] = [];
+  for (const a of await all<AccountRow>("SELECT * FROM accounts WHERE workspace_id=? AND comments IS NOT NULL AND demo=0", wsId)) {
+    if (!platform(a.platform)?.adapter?.reply) continue;
+    const list = unreplied(JSON.parse(a.comments!), a.comments_done);
+    if (!list.length) continue;
+    const titles = await videoTitles(a.brand_id);
+    for (const x of list) out.push({ account: a, comment: x, title: x.postId ? titles.get(x.postId) ?? null : null });
+  }
+  return out;
+}
+/** Every 15 minutes on Cloudflare: replies for new comments, where the owner let the helper work by itself. */
+export async function commentHelperRun(max = 3) {
+  if (!textAiReady()) return;
+  for (const w of await all<{ workspace_id: string }>("SELECT n.workspace_id FROM team_notes n JOIN workspaces w ON w.id=n.workspace_id WHERE n.role='comments_auto' AND n.notes='1' AND w.ai_enabled=1")) await writeReplies(w.workspace_id, await waitingComments(w.workspace_id), max);
+}
+app.get("/api/team", async (c) => {
+  const [n, notes, drafts, waiting, hints] = await Promise.all([teamCounts(ws(c)), notesOf(ws(c)), teamDrafts(ws(c)), waitingComments(ws(c)), suggestions(ws(c))]);
+  const replies = waiting.map((w) => hints.get(w.account.id + "|" + w.comment.id));
+  return c.json({ ai: textAiReady(), twilio: twilioConfigured(), gmail: gmailOn(), n: { ...n, comments: waiting.length, replies: replies.filter(Boolean).length, left: replies.filter((x) => x === "").length }, notes, platforms: WRITER_PLATFORMS,
+    drafts: drafts.map((d) => ({ id: d.id, brandId: d.brand_id, text: d.text, platform: JSON.parse(d.platforms)[0], at: d.scheduled_at })) });
+});
+app.put("/api/team/notes", async (c) => {
+  const b = z.object({ role: z.enum(["researcher", "content", "comments", "comments_auto", "brand"]), key: z.string().max(60).default(""), notes: z.string().trim().max(1500) }).parse(await c.req.json());
+  if (b.role === "brand") await brandOf(c, b.key);
+  await saveNote(ws(c), b.role, b.role === "brand" ? b.key : "", b.notes);
+  return c.json({ ok: true });
+});
+const needAi = async (c: Context<Env>) => { await aiOn(c); if (!textAiReady()) throw new HttpError(503, "The AI isn't connected right now."); };
+app.post("/api/team/content", async (c) => {
+  await needAi(c);
+  const b = z.object({ brandId: z.string(), topic: z.string().trim().max(500).default(""), count: z.number().int().min(1).max(5), platform: z.enum(WRITER_PLATFORMS as [string, ...string[]]) }).parse(await c.req.json());
+  const brand = await brandOf(c, b.brandId), notes = await notesOf(ws(c)), about = notes["brand:" + b.brandId] ?? "";
+  if (about.length < 20) throw new HttpError(400, `Tell the writer what ${brand.name} is about first, in a sentence or two.`);
+  const ids = await writePosts(ws(c), { ...b, brand: brand.name, about, rules: notes.content });
+  if (!ids.length) throw new HttpError(502, "The writer didn't come back with anything good enough to keep. Try again, or give it a clearer topic.");
+  return c.json({ written: ids.length, asked: b.count });
+});
+app.post("/api/team/replies", async (c) => {
+  await needAi(c);
+  const b = z.object({ accountId: z.string().optional(), commentId: z.string().optional() }).parse(await c.req.json()), waiting = await waitingComments(ws(c));
+  if (b.commentId) {
+    const w = waiting.find((x) => x.account.id === b.accountId && x.comment.id === b.commentId);
+    if (!w) throw new HttpError(404, "That comment isn't waiting any more.");
+    const notes = await notesOf(ws(c)), text = await writeReply(ws(c), w, notes["brand:" + w.account.brand_id] ?? "", notes.comments);
+    return c.json({ written: text ? 1 : 0, left: text ? 0 : 1, more: false });
+  }
+  return c.json(await writeReplies(ws(c), waiting, 8));
+});
 app.post("/api/accounts/:id/comments/:cid/reply", async (c) => {
   const a = await accountOf(c, c.req.param("id"));
   const { text } = z.object({ text: z.string().trim().min(1, "Write a reply first.").max(10000) }).parse(await c.req.json());

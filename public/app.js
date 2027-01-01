@@ -84,8 +84,8 @@ async function boot() {
 }
 
 /* ---------- Shell ---------- */
-const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', tiktok: '<path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.5 5 5"/>', apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
-const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['website', 'Website'], ['apps', 'Apps'], ['games', 'Game store'], ['tiktok', 'TikTok'], ['connections', 'Connections'], ['settings', 'Settings']];
+const ICON = { calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', compose: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', analytics: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', team: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 5.2a3.2 3.2 0 010 5.6M17.5 14.4c2.1.8 3.5 2.9 3.5 5.6"/>', leads: '<path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 9h8M8 12h5"/>', website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', comments: '<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>', approvals: '<path d="M5 12l4 4 10-10"/><rect x="2" y="2" width="20" height="20" rx="3"/>', tiktok: '<path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.5 5 5"/>', apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', games: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 14h.01"/>', connections: '<path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 016 6l-1 1M13 18l-1 1a4 4 0 01-6-6l1-1"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' };
+const NAV = () => [['calendar', 'Calendar'], ['comments', 'Comments'], ...(aiOn() ? [['compose', 'AI composer']] : []), ['analytics', 'Analytics'], ['approvals', 'Approvals'], ['leads', 'Leads'], ['team', 'Team'], ['website', 'Website'], ['apps', 'Apps'], ['games', 'Game store'], ['tiktok', 'TikTok'], ['connections', 'Connections'], ['settings', 'Settings']];
 let approvalCount = 0, leadCount = 0;
 async function refreshLeadCount() { try { leadCount = (await api('GET', '/api/leads')).filter(l => l.status === 'new').length; side(); } catch { } }
 const newComments = () => ACCOUNTS.reduce((n, a) => n + (a.new_comments || 0), 0);
@@ -709,7 +709,7 @@ async function vComments() {
   const chans = await api('GET', '/api/comments' + (ui.brand === 'all' ? '' : '?brand=' + encodeURIComponent(ui.brand)));
   const total = chans.reduce((n, c) => n + c.comments.length, 0);
   const head = `<div class="head"><div><h1>${total ? `${total} comment${total === 1 ? '' : 's'} waiting for a reply` : 'All caught up'}</h1><p class="sub">${ui.brand === 'all' ? 'All clients' : esc(B(ui.brand).name)} · comments your channels haven't replied to yet · updates every 5 minutes</p></div>
-  <div class="row">${hasChannels() ? '<button class="btn" data-act="syncall">Check for new comments</button>' : ''}</div></div>`;
+  <div class="row">${aiOn() && chans.some(ch => ch.canReply && ch.comments.some(c => c.suggestion == null)) ? '<button class="btn pri" data-act="replies">Draft replies</button>' : ''}${hasChannels() ? '<button class="btn" data-act="syncall">Check for new comments</button>' : ''}</div></div>`;
   if (!chans.length) return head + `<div class="empty">No channels with comments yet. Connect a YouTube channel under <a href="#connections" style="color:inherit">Connections</a>.</div>`;
   return head + chans.map(ch => `<section class="cpg" style="--cc:${esc(B(ch.brandId).color)}">
     <div class="cph">${ch.avatar ? `<img src="${esc(ch.avatar)}" alt="" width="36" height="36" referrerpolicy="no-referrer">` : badge(ch.platform)}
@@ -720,8 +720,47 @@ async function vComments() {
       <div style="flex:1;min-width:0"><div class="ch"><b>${esc(c.author)}</b><span>${esc(ago(c.at))}</span></div>
       <p>${esc(c.text)}</p>
       <div class="cf">${c.postTitle ? `On “${esc(short(c.postTitle, 70))}” · ` : ''}${c.likes} like${c.likes === 1 ? '' : 's'} · <a href="${esc(c.url)}" target="_blank" rel="noopener">Open on ${esc(PL[ch.platform]?.name || 'the network')}</a></div>
-      <form class="rep" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}">${ch.canReply ? `<textarea name="text" rows="1" maxlength="10000" placeholder="Reply as ${esc(ch.channel)}" aria-label="Reply to ${esc(c.author)}"></textarea><button class="btn sm pri" type="submit">Reply</button>` : ''}<button class="btn sm" type="button" data-act="cdone" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}" title="Hide it here without replying">Mark done</button></form></div></div>`).join('')
+      ${ch.canReply && c.suggestion ? '<p class="note" style="margin:8px 0 0">Suggested by the Comment helper. Check it, change what you like, then press Reply.</p>' : ch.canReply && c.suggestion === '' ? '<p class="note" style="margin:8px 0 0">The Comment helper left this one for you.</p>' : ''}
+      <form class="rep" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}">${ch.canReply ? `<textarea name="text" rows="${c.suggestion ? 2 : 1}" maxlength="10000" placeholder="Reply as ${esc(ch.channel)}" aria-label="Reply to ${esc(c.author)}">${esc(c.suggestion || '')}</textarea><button class="btn sm pri" type="submit">Reply</button>${aiOn() ? `<button class="btn sm" type="button" data-act="replies" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}">${c.suggestion ? 'Try another' : 'Draft a reply'}</button>` : ''}` : ''}<button class="btn sm" type="button" data-act="cdone" data-acct="${esc(ch.accountId)}" data-cid="${esc(c.id)}" title="Hide it here without replying">Mark done</button></form></div></div>`).join('')
       : '<div class="empty" style="padding:18px">Nothing waiting. Nice work.</div>'}</section>`).join('');
+}
+
+/* ---------- Team: the AI employees ---------- */
+const TEAM = [
+  { id: 'receptionist', icon: '☎️', name: 'Receptionist', job: 'Texts people back when a business misses their call, answers questions and books them in. Works in Ringza.', never: ['Make up a price, time or answer', 'Take payment or card details'], waits: 'It passes on anything it doesn\'t know to the business owner.' },
+  { id: 'researcher', icon: '🔎', name: 'Researcher', job: 'Reads a company\'s website and writes a one-page brief before you call them.', never: ['Suggest something without showing where it saw it', 'Contact anyone'], waits: 'You decide who to call.' },
+  { id: 'sales', icon: '✉️', name: 'Sales writer', job: 'Finds local businesses, checks their websites and writes each one a first email.', never: ['Send an email by itself', 'Write twice to the same business, or to anyone who said no'], waits: 'You read every email and press Send.' },
+  { id: 'content', icon: '📝', name: 'Content writer', job: 'Writes draft posts for your brands for Facebook, Instagram, Threads, LinkedIn and X.', never: ['Post or schedule anything', 'Make up prices, offers or results'], waits: 'Its posts stay drafts until you schedule them.' },
+  { id: 'comments', icon: '💬', name: 'Comment helper', job: 'Suggests a reply to each comment that\'s waiting on your channels.', never: ['Post a reply by itself', 'Answer complaints, rude comments or serious questions'], waits: 'You press Reply.' },
+];
+/** Saves what a brand is about, under the brand the text was shown for (not the one just picked). */
+function saveAbout(t) {
+  if (t.value === t.dataset.saved) return ui.tsave;
+  t.dataset.saved = t.value; return ui.tsave = api('PUT', '/api/team/notes', { role: 'brand', key: t.dataset.key, notes: t.value }).catch(fail);
+}
+async function vTeam() {
+  const d = await api('GET', '/api/team'), n = d.n, s = (k, one, many) => `${k} ${k === 1 ? one : many}`, off = !aiOn();
+  const st = {
+    receptionist: [d.twilio && n.phones ? 'ok' : 'setup', d.twilio ? (n.phones ? `Answering for ${s(n.phones, 'business', 'businesses')} · ${s(n.calls, 'missed call', 'missed calls')} this week` : 'Give a business a number to start') : 'Needs a Twilio account', `<a class="btn sm" href="/apps/ringza/admin.html" target="_blank" rel="noopener">${d.twilio && n.phones ? 'Open' : 'Finish setup'}</a>`],
+    researcher: [d.ai ? 'ok' : 'setup', `${s(n.briefs, 'brief', 'briefs')} this week`, '<button class="btn sm" data-act="teamleads" data-t="research">Write a brief</button>'],
+    sales: [d.gmail ? 'ok' : 'setup', `<b>${s(n.emails, 'email', 'emails')} waiting for you</b>${d.gmail ? ` · ${n.emailed} sent this week` : ' · connect Gmail to send them'}`, '<button class="btn sm" data-act="teamleads" data-t="find">Read them</button>'],
+    content: [off || !d.ai ? 'setup' : 'ok', n.drafts ? `<b>${s(n.drafts, 'draft', 'drafts')} waiting for you</b>` : 'Nothing waiting', ''],
+    comments: [off || !d.ai ? 'setup' : 'ok', n.comments ? `<b>${n.replies ? `${s(n.replies, 'reply', 'replies')} ready to check` : `${s(n.comments, 'comment', 'comments')} waiting`}</b>${n.left ? ` · ${n.left} left for you` : ''}` : 'No comments waiting', `${n.comments > n.replies + n.left && !off ? '<button class="btn sm pri" data-act="replies">Draft replies</button>' : ''}${n.comments ? '<a class="btn sm" href="#comments">Open comments</a>' : ''}`],
+  };
+  const rules = id => `<label class="f" for="tr-${id}">Your own rules for this one</label><textarea id="tr-${id}" class="tnote" data-role="${id}" rows="2" maxlength="1500" placeholder="${{ researcher: 'e.g. We don\'t work with restaurants', content: 'e.g. No emojis. Always friendly. Never mention other brands.', comments: 'e.g. Keep it short and funny. Say thanks in Afrikaans to Afrikaans comments.' }[id]}">${esc(d.notes[id] || '')}</textarea>`;
+  const bid = BRANDS.some(b => b.id === ui.tb) ? ui.tb : ui.brand !== 'all' ? ui.brand : (BRANDS[0] || {}).id;
+  const writer = BRANDS.length ? `<form id="writerf"><div class="g2"><div><label class="f" for="wb">Brand</label><select id="wb" style="width:100%">${BRANDS.map(b => `<option value="${esc(b.id)}"${b.id === bid ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+      <div><label class="f" for="wp">For</label><select id="wp" style="width:100%">${d.platforms.map(p => `<option value="${esc(p)}"${p === store.get('wp', 'fb') ? ' selected' : ''}>${esc(PL[p]?.name || p)}</option>`).join('')}</select></div></div>
+      <label class="f" for="wa">What this brand is about</label><textarea id="wa" data-key="${esc(bid)}" data-saved="${esc(d.notes['brand:' + bid] || '')}" rows="3" maxlength="1500" placeholder="What it does, who it's for, and how it sounds. Only facts from here are used.">${esc(d.notes['brand:' + bid] || '')}</textarea>
+      <div class="g2"><div><label class="f" for="wt">Topic (optional)</label><input type="text" id="wt" maxlength="500" style="width:100%" placeholder="e.g. Back to school"></div><div><label class="f" for="wn">How many</label><select id="wn" style="width:100%">${[1, 2, 3, 4, 5].map(k => `<option${k === 3 ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>
+      <button class="btn pri" type="submit" style="margin-top:12px"${off ? ' disabled' : ''}>Write drafts</button></form>
+      ${d.drafts.length ? `<div class="tdr">${d.drafts.map(p => `<button type="button" data-act="open" data-id="${esc(p.id)}">${badge(p.platform)}<span><b>${esc(B(p.brandId).name)}</b> ${esc(short(p.text, 110))}</span></button>`).join('')}</div>` : ''}` : '<p class="note">Add a brand first.</p>';
+  return `<div class="head"><div><h1>Your AI team</h1><p class="sub">Each one has a job, things it may never do, and a point where it waits for you.</p></div></div>
+  ${off ? '<div class="warn" style="margin-bottom:14px">AI is turned off in Settings, so the Content writer and Comment helper are resting.</div>' : ''}
+  <div class="team">${TEAM.map(e => `<article class="panel tm" id="tm-${e.id}"><div class="tmh"><span class="tmi" aria-hidden="true">${e.icon}</span><div><h2>${e.name}</h2><span class="tms ${st[e.id][0]}">${st[e.id][0] === 'ok' ? 'Working' : 'Needs setup'}</span></div></div>
+    <p>${e.job}</p><p class="tmw">${st[e.id][1]}</p>${st[e.id][2] ? `<div class="row">${st[e.id][2]}</div>` : ''}
+    ${e.id === 'content' ? writer : ''}${e.id === 'comments' ? `<label class="f" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="cauto"${d.notes.comments_auto === '1' ? ' checked' : ''}${off ? ' disabled' : ''}> <span>Work by itself: draft replies to new comments every 15 minutes. You still press Reply.</span></label>` : ''}
+    <details><summary>Its rules</summary><p class="note"><b>Never allowed to:</b></p><ul class="bl">${e.never.map(x => `<li>${x}</li>`).join('')}</ul><p class="note"><b>Waits for you:</b> ${e.waits}</p>${['researcher', 'content', 'comments'].includes(e.id) ? rules(e.id) : ''}</details></article>`).join('')}</div>`;
 }
 
 /* ---------- Connections ---------- */
@@ -989,7 +1028,7 @@ async function vSet() {
 }
 
 /* ---------- Render & routing ---------- */
-const VIEWS = { calendar: vCal, leads: vLeads, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, apps: vApps, games: vGames, tiktok: vTikTok, settings: vSet };
+const VIEWS = { calendar: vCal, leads: vLeads, team: vTeam, website: vWeb, comments: vComments, compose: vComp, analytics: vAna, approvals: vAppr, connections: vConn, apps: vApps, games: vGames, tiktok: vTikTok, settings: vSet };
 let seq = 0;
 let lastHtml = '';
 async function render(quiet) {
@@ -1023,7 +1062,7 @@ async function autoRefresh() {
   if (!ME || autoBusy || document.hidden || ui.d || ui.panel || dragId) return;
   const f = document.activeElement;
   if (f && f.matches('input, textarea, select') && $('#main').contains(f)) return;
-  if ([...document.querySelectorAll('.rep textarea')].some(t => t.value.trim())) return; // a reply is half written
+  if ([...document.querySelectorAll('.rep textarea')].some(t => t.value.trim() !== t.defaultValue.trim())) return; // a reply is half written
   autoBusy = true;
   try {
     if (ui.view !== 'connections') { ACCOUNTS = await api('GET', '/api/accounts'); }
@@ -1156,6 +1195,13 @@ const handlers = {
   },
   gdl() { const g = ui.gameDoc; if (!g) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.report], { type: 'text/markdown' })); a.download = (g.title || 'game').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') + '-breakdown.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   retry() { render(); },
+  teamleads(el) { ui.brief = null; ui.leadTab = el.dataset.t; store.set('leadTab', ui.leadTab); go('leads'); },
+  async replies(el) {
+    toast(el.dataset.cid ? 'Writing a reply…' : 'Writing replies…');
+    const r = await api('POST', '/api/team/replies', el.dataset.cid ? { accountId: el.dataset.acct, commentId: el.dataset.cid } : {});
+    if (ui.view === 'team') go('comments'); else await render();
+    toast(r.written ? `${r.written} repl${r.written === 1 ? 'y' : 'ies'} ready to check${r.left ? `, ${r.left} left for you` : ''}` : r.left ? 'Left for you: this needs a person' : 'Nothing new to reply to');
+  },
   brief(el) { return makeBrief(el.dataset.lead ? { leadId: el.dataset.lead } : { prospectId: el.dataset.prospect }); },
   briefopen(el) { ui.brief = el.dataset.id; window.scrollTo(0, 0); return render(); }, briefback() { ui.brief = null; return render(); },
   async briefdel(el) { if (!confirm('Delete this brief?')) return; await api('DELETE', '/api/briefs/' + encodeURIComponent(el.dataset.id)); await render(); toast('Brief deleted'); },
@@ -1206,6 +1252,10 @@ document.addEventListener('change', async e => {
   if (t.classList.contains('pedit')) { try { await api('PATCH', '/api/prospects/' + encodeURIComponent(t.dataset.id), { [t.dataset.f]: t.value }); } catch (err) { fail(err); } }
   if (['ftown', 'fkind', 'frad'].includes(t.id)) store.set(t.id, t.id === 'frad' ? +t.value : t.value);
   if (t.classList.contains('lst')) { try { await api('PATCH', '/api/leads/' + encodeURIComponent(t.dataset.id), { status: t.value }); await render(); } catch (err) { fail(err); } }
+  if (t.id === 'cauto') { try { await api('PUT', '/api/team/notes', { role: 'comments_auto', notes: t.checked ? '1' : '' }); toast(t.checked ? 'It now drafts replies by itself' : 'It waits until you ask'); } catch (err) { t.checked = !t.checked; fail(err); } return; }
+  if (t.classList.contains('tnote')) { try { await api('PUT', '/api/team/notes', { role: t.dataset.role, notes: t.value }); toast('Rules saved'); } catch (err) { fail(err); } return; }
+  if (t.id === 'wa') { saveAbout(t); return; }
+  if (t.id === 'wb') { ui.tb = t.value; await saveAbout($('#wa')); render(); return; }
   if (t.id === 'aitog') { try { await api('PATCH', '/api/settings', { aiEnabled: t.checked }); ME.workspace.aiEnabled = t.checked; side(); toast(t.checked ? 'AI features on' : 'AI features off. Everything else works the same.'); } catch (err) { t.checked = !t.checked; fail(err); } }
 });
 document.addEventListener('submit', async e => {
@@ -1225,6 +1275,13 @@ document.addEventListener('submit', async e => {
       btn.disabled = true; btn.textContent = 'Sending…';
       try { await api('POST', `/api/accounts/${encodeURIComponent(f.dataset.acct)}/comments/${encodeURIComponent(f.dataset.cid)}/reply`, { text }); f.text.value = ''; ACCOUNTS = await api('GET', '/api/accounts'); await render(); toast('Reply posted on YouTube'); }
       finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Reply'; } }
+    } else if (f.id === 'writerf') {
+      const btn = f.querySelector('[type=submit]'), brandId = $('#wb').value, count = +$('#wn').value; btn.disabled = true; btn.textContent = 'Writing…'; store.set('wp', $('#wp').value);
+      try {
+        await saveAbout($('#wa'));
+        const r = await api('POST', '/api/team/content', { brandId, topic: $('#wt').value, count, platform: $('#wp').value });
+        ui.tb = brandId; await render(); toast(`${r.written} draft${r.written === 1 ? '' : 's'} ready${r.written < r.asked ? `. ${r.asked - r.written} weren't good enough to keep` : ''}`);
+      } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Write drafts'; } }
     } else if (f.id === 'brieff') {
       const selling = $('#bfs').value.trim(), btn = f.querySelector('[type=submit]'); store.set('selling', selling); btn.disabled = true;
       try { await makeBrief({ name: $('#bfn').value.trim(), website: $('#bfw').value.trim(), selling }); } finally { btn.disabled = false; }
