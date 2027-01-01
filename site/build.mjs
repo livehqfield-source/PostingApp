@@ -341,6 +341,20 @@ pages["index.html"] = layout({ path: "/", desc: `${NAME} is a South African soci
 
 ${netChips}
 
+<!-- Trust: only promises the site already makes. Add real client reviews here when we have them (with the client's OK). -->
+<section class="safe" aria-labelledby="safeH">
+  <div class="wrap">
+    <h2 id="safeH">Try us before you pay us</h2>
+    <p class="safe-lead">Don't take our word for it. Send us your page links and judge our ideas first, for free.</p>
+    <div class="safe-grid">
+      <div class="safe-i"><b>Start with a free page check</b><span>We look at your pages and tell you what we'd change, within one working day. No obligation.</span></div>
+      <div class="safe-i"><b>Nothing goes out without your OK</b><span>Every post waits in your client portal until you approve it or ask for changes.</span></div>
+      <div class="safe-i"><b>Websites at one fixed price</b><span>A one-page website is R1,500 once-off, with no monthly fee, and live in 48 hours.</span></div>
+    </div>
+    <p class="safe-more"><a href="/free-page-check">Get your free page check</a> · or WhatsApp <a href="https://wa.me/27674072899" target="_blank" rel="noopener">067 407 2899</a></p>
+  </div>
+</section>
+
 <section id="rate">
   <div class="wrap ratesec">
     <div class="sec-h reveal">
