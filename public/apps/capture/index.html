@@ -269,7 +269,7 @@ $('#tabBtn').addEventListener('click',async()=>{
   mr.onstop=()=>finishTab();
   a.addEventListener('ended',()=>stopTab());if(v)v.addEventListener('ended',()=>stopTab());
   mr.start(1000);
-  $('#recSrc').textContent=v&&v.label?'· '+v.label.replace(/^(web-contents-media-stream:\/\/|Tab: ?)/,''):'';
+  $('#recSrc').textContent='· recording the tab you picked';
   $('#rec').classList.remove('hide');$('#tabBtn').disabled=true;$('#go').disabled=true;$('#res').classList.add('hide');$('#prog').classList.add('hide');
   rec.tick=setInterval(()=>{
     if(!rec)return;const secs=(Date.now()-rec.t0)/1000;$('#recT').textContent=clock(secs);
