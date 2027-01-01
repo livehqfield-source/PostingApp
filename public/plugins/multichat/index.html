@@ -526,7 +526,7 @@ function drawStep() {
     const on = ORDER.filter(p => draft[p].on);
     b.innerHTML = `<h2>2. Your accounts</h2><p class="note">Fill in each one and press <b>Check</b>. Multi-chat tests it and tells you exactly what to fix.</p>` + on.map(boxFor).join('');
   } else if (step === 2) {
-    const link = location.origin + '/plugins/multichat/overlay.html?room=' + draft.room;
+    const link = location.origin + '/plugins/multichat/overlay?room=' + draft.room;
     b.innerHTML = `<h2>3. Messages on your stream</h2><p class="note">Click any message in Multi-chat and press <b>Show on stream</b>: it pops up on your stream. Add this link to your streaming app once:</p>
       <div class="copyrow"><input type="text" readonly value="${esc(link)}" id="ovl"><button class="btn" id="ovc">Copy</button></div>
       <ol class="note"><li><b>OBS / Streamlabs:</b> Sources → + → <i>Browser</i> → paste the link → width 1920, height 1080 (1080 × 1920 for a vertical stream).</li><li><b>TikTok LIVE Studio:</b> Add source → <i>Link</i> → paste the link.</li><li>The background is see-through, so only the pop-up shows.</li></ol>
