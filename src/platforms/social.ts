@@ -1,6 +1,6 @@
 import type { Adapter, Metrics, RemoteComment, RemotePost } from "./index.js";
 import { run, get as dbGet, type PostRow } from "../db.js";
-import { encrypt } from "../security.js";
+import { decrypt, encrypt } from "../security.js";
 
 // Sign-in and API access for Facebook Pages, Instagram, Threads, TikTok and LinkedIn.
 // Each network needs its own developer app; its keys go in the host's environment settings.
@@ -43,8 +43,9 @@ async function call<T>(name: string, url: string, init: RequestInit & { token?: 
   if (failed) {
     const msg = (typeof err === "object" ? err?.message ?? err?.error_user_msg : null) ?? json?.error_description ?? json?.message ?? (typeof err === "string" ? err : null) ?? text.slice(0, 200);
     const code = typeof err === "object" ? err?.code : null;
+    if (code === "scope_not_authorized") throw Object.assign(new Error(`${name}: this account didn't give HQ Live every permission. Click Reconnect and leave every switch on.`), { code });
     if (res.status === 401 || code === 190 || /access token|expired|invalid_token|revoked/i.test(String(msg)))
-      throw new Error(`${name}: the sign-in expired or was removed. Click Reconnect on this account.`);
+      throw Object.assign(new Error(`${name}: the sign-in expired or was removed. Click Reconnect on this account.`), { code: "sign_in" });
     throw Object.assign(new Error(`${name}: ${msg || "request failed"} (${res.status})`), { code });
   }
   return { json: json as T, headers: res.headers };
@@ -368,13 +369,39 @@ interface TtSecret { openId: string; refreshToken: string }
 const ttParse = (s: string) => JSON.parse(s) as TtSecret;
 const ttCache = new Map<string, { token: string; until: number }>();
 interface TtTok { access_token: string; refresh_token: string; open_id: string; expires_in: number }
+async function ttRefresh(s: TtSecret) {
+  const { json } = await call<TtTok>("TikTok", `${TT}/oauth/token/`, { method: "POST", form: { client_key: env("TIKTOK_CLIENT_KEY"), client_secret: env("TIKTOK_CLIENT_SECRET"), grant_type: "refresh_token", refresh_token: s.refreshToken } });
+  if (json.refresh_token && json.refresh_token !== s.refreshToken) await saveSecret("tt", s.openId, { openId: s.openId, refreshToken: json.refresh_token });
+  ttCache.set(s.openId, { token: json.access_token, until: Date.now() + (json.expires_in - 60) * 1000 });
+  return json.access_token;
+}
+/**
+ * Cloudflare runs several copies of the app, and each renews the sign-in for itself. TikTok gives a new refresh
+ * token every time and stops accepting the old one, so always renew with the one saved last, and when another copy
+ * got there first, use what it saved.
+ */
 async function ttToken(s: TtSecret) {
   const hit = ttCache.get(s.openId);
   if (hit && hit.until > Date.now()) return hit.token;
-  const { json } = await call<TtTok>("TikTok", `${TT}/oauth/token/`, { method: "POST", form: { client_key: env("TIKTOK_CLIENT_KEY"), client_secret: env("TIKTOK_CLIENT_SECRET"), grant_type: "refresh_token", refresh_token: s.refreshToken } });
-  ttCache.set(s.openId, { token: json.access_token, until: Date.now() + (json.expires_in - 60) * 1000 });
-  if (json.refresh_token && json.refresh_token !== s.refreshToken) await saveSecret("tt", s.openId, { openId: s.openId, refreshToken: json.refresh_token });
-  return json.access_token;
+  const saved = async () => { const a = await dbGet<{ secret_enc: string }>("SELECT secret_enc FROM accounts WHERE platform='tt' AND external_id=? AND secret_enc IS NOT NULL LIMIT 1", s.openId); return a ? ttParse(decrypt(a.secret_enc)) : s; };
+  const first = await saved();
+  try { return await ttRefresh(first); }
+  catch (e) {
+    await sleep(1500);
+    const next = await saved();
+    if (next.refreshToken === first.refreshToken) throw e;
+    return ttRefresh(next);
+  }
+}
+/** Runs a TikTok call; when its token was replaced by another copy of the app, gets a new one and tries once more. */
+async function ttWith<T>(secret: string, work: (token: string) => Promise<T>): Promise<T> {
+  const s = ttParse(secret), token = await ttToken(s);
+  try { return await work(token); }
+  catch (e) {
+    if ((e as { code?: string }).code !== "sign_in") throw e;
+    if (ttCache.get(s.openId)?.token === token) ttCache.delete(s.openId);
+    return work(await ttToken(s));
+  }
 }
 interface TtUser { open_id: string; display_name?: string; username?: string; avatar_url?: string; follower_count?: number; likes_count?: number; video_count?: number; profile_deep_link?: string }
 const TT_USER = "open_id,display_name,username,avatar_url,follower_count,likes_count,video_count,profile_deep_link";
@@ -412,9 +439,8 @@ interface TtVideo { id: string; title?: string; video_description?: string; crea
 /** What TikTok allows this creator right now: needed before every Direct Post (TikTok's content sharing guidelines). */
 export interface TtCreator { nickname: string; username: string; avatar: string | null; privacyOptions: string[]; commentOff: boolean; duetOff: boolean; stitchOff: boolean; maxSeconds: number }
 export async function tiktokCreatorInfo(secret: string): Promise<TtCreator> {
-  const token = await ttToken(ttParse(secret));
-  const { json } = await call<{ data: { creator_avatar_url?: string; creator_username?: string; creator_nickname?: string; privacy_level_options?: string[]; comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean; max_video_post_duration_sec?: number } }>(
-    "TikTok", `${TT}/post/publish/creator_info/query/`, { method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: "{}" })
+  const { json } = await ttWith(secret, (token) => call<{ data: { creator_avatar_url?: string; creator_username?: string; creator_nickname?: string; privacy_level_options?: string[]; comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean; max_video_post_duration_sec?: number } }>(
+    "TikTok", `${TT}/post/publish/creator_info/query/`, { method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: "{}" }))
     .catch((e) => { throw /^(spam_risk|reached_active_user_cap)/.test(String(e?.code)) ? new Error("TikTok isn't letting this account post any more right now. Please try again later.") : e; });
   const d = json.data;
   return { nickname: d.creator_nickname || d.creator_username || "TikTok account", username: d.creator_username ?? "", avatar: d.creator_avatar_url ?? null,
@@ -426,9 +452,8 @@ export interface TtSettings { mode: "inbox" | "direct"; privacy?: string; commen
   result?: "live" | "failed" }
 /** Where TikTok is with a posted video. "processing" can take a few minutes. */
 export async function tiktokPostStatus(secret: string, publishId: string): Promise<{ state: "processing" | "live" | "failed"; error?: string }> {
-  const token = await ttToken(ttParse(secret));
-  const { json } = await call<{ data: { status?: string; fail_reason?: string } }>("TikTok", `${TT}/post/publish/status/fetch/`, {
-    method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: JSON.stringify({ publish_id: publishId }) });
+  const { json } = await ttWith(secret, (token) => call<{ data: { status?: string; fail_reason?: string } }>("TikTok", `${TT}/post/publish/status/fetch/`, {
+    method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" }, body: JSON.stringify({ publish_id: publishId }) }));
   if (json.data.status === "PUBLISH_COMPLETE") return { state: "live" };
   if (json.data.status === "FAILED") return { state: "failed", error: `TikTok couldn't post this video${json.data.fail_reason ? ` (${json.data.fail_reason.replace(/_/g, " ")})` : ""}.` };
   return { state: "processing" };
@@ -448,15 +473,14 @@ async function ttDirect(secret: string, text: string, post: PostRow, set: TtSett
   if (!set.privacy || !info.privacyOptions.includes(set.privacy)) throw new Error("Choose who can see this TikTok post again: TikTok changed the options for this account.");
   if (set.branded && set.privacy === "SELF_ONLY") throw new Error("Branded content can't be private on TikTok. Choose who can see it.");
   const { clip, bytes } = await ttVideoBytes(post);
-  const token = await ttToken(ttParse(secret));
-  const { json } = await call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/video/init/`, {
+  const { json } = await ttWith(secret, (token) => call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/video/init/`, {
     method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" },
     body: JSON.stringify({
       post_info: { title: text.slice(0, 2200), privacy_level: set.privacy, disable_comment: info.commentOff || !set.comment, disable_duet: info.duetOff || !set.duet, disable_stitch: info.stitchOff || !set.stitch,
         brand_content_toggle: !!(set.disclose && set.branded), brand_organic_toggle: !!(set.disclose && set.yourBrand) },
       source_info: { source: "FILE_UPLOAD", video_size: bytes.length, chunk_size: bytes.length, total_chunk_count: 1 },
     }),
-  });
+  }));
   const up = await fetch(json.data.upload_url, { method: "PUT", headers: { "content-type": clip.mime, "content-range": `bytes 0-${bytes.length - 1}/${bytes.length}` }, body: bytes as BodyInit, signal: AbortSignal.timeout(120_000) });
   if (!up.ok) throw new Error(`TikTok didn't accept the video (${up.status}). Try again.`);
   return { externalId: json.data.publish_id, url: info.username ? `https://www.tiktok.com/@${info.username}` : "https://www.tiktok.com/" };
@@ -477,23 +501,21 @@ export const tiktok: Adapter = {
     const f = await dbGet<{ data: ArrayBuffer | Uint8Array }>("SELECT data FROM media_files WHERE id=?", clip.id);
     if (!f) throw new Error("This post's video is missing. Add it again.");
     const bytes = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
-    const s = ttParse(secret), token = await ttToken(s);
-    const { json } = await call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/inbox/video/init/`, {
+    const { json } = await ttWith(secret, (token) => call<{ data: { publish_id: string; upload_url: string } }>("TikTok", `${TT}/post/publish/inbox/video/init/`, {
       method: "POST", token, headers: { "content-type": "application/json; charset=UTF-8" },
       body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: bytes.length, chunk_size: bytes.length, total_chunk_count: 1 } }),
-    });
+    }));
     const up = await fetch(json.data.upload_url, { method: "PUT", headers: { "content-type": clip.mime, "content-range": `bytes 0-${bytes.length - 1}/${bytes.length}` }, body: bytes as BodyInit, signal: AbortSignal.timeout(120_000) });
     if (!up.ok) throw new Error(`TikTok didn't accept the video (${up.status}). Try again.`);
-    const u = await ttUser(token).catch(() => null);
+    const u = await ttWith(secret, ttUser).catch(() => null);
     return { externalId: json.data.publish_id, url: u?.username ? `https://www.tiktok.com/@${u.username}` : "https://www.tiktok.com/" };
   },
-  async profile(_h, secret) { return ttProfile(await ttUser(await ttToken(ttParse(secret)))); },
-  async followers(_h, secret) { return (await ttUser(await ttToken(ttParse(secret)))).follower_count ?? 0; },
+  async profile(_h, secret) { return ttProfile(await ttWith(secret, ttUser)); },
+  async followers(_h, secret) { return (await ttWith(secret, ttUser)).follower_count ?? 0; },
   async importPosts(_h, secret) {
-    const token = await ttToken(ttParse(secret));
-    const { json } = await call<{ data: { videos?: TtVideo[] } }>("TikTok", `${TT}/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,like_count,comment_count,share_count`, {
+    const { json } = await ttWith(secret, (token) => call<{ data: { videos?: TtVideo[] } }>("TikTok", `${TT}/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,like_count,comment_count,share_count`, {
       method: "POST", token, headers: { "content-type": "application/json" }, body: JSON.stringify({ max_count: 20 }),
-    });
+    }));
     return (json.data.videos ?? []).map((v) => ({
       externalId: v.id, title: v.title || firstLine(v.video_description) || "TikTok video", description: v.video_description ?? "", state: "published" as const,
       at: new Date(v.create_time * 1000).toISOString(), url: v.share_url ?? "https://www.tiktok.com/", thumbnail: v.cover_image_url ?? null,

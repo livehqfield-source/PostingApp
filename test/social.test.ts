@@ -11,7 +11,7 @@ process.env.THREADS_APP_ID = "th-id"; process.env.THREADS_APP_SECRET = "th-secre
 process.env.TIKTOK_CLIENT_KEY = "tt-key"; process.env.TIKTOK_CLIENT_SECRET = "tt-secret";
 // LinkedIn keys are added in its own test, to check the setup guide first.
 
-let ttOpenId = "open1", ttFull = false, ttStatus: { status: string; fail_reason?: string } = { status: "PROCESSING_UPLOAD" };
+let ttStrict = 0, ttOpenId = "open1", ttFull = false, ttStatus: { status: string; fail_reason?: string } = { status: "PROCESSING_UPLOAD" };
 // Pretend networks: record calls, answer like the real APIs.
 const calls: { method: string; url: string; headers: Headers; body: string }[] = [];
 const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
@@ -55,6 +55,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (u.host === "graph.threads.net" && path.endsWith("/me")) return json({ id: "t1", username: "midnight", name: "Midnight Archives" });
   if (u.host === "graph.threads.net" && path.endsWith("/thread1")) return json({ permalink: "https://threads.net/@midnight/post/1" });
   // TikTok
+  if (path === "/v2/oauth/token/" && ttStrict) { // like the real one: each renewal replaces both tokens
+    if (new URLSearchParams(body).get("refresh_token") !== "rt" + ttStrict) return json({ error: "invalid_grant", error_description: "Refresh token is invalid or expired." }, 400);
+    ttStrict++; return json({ access_token: "at" + ttStrict, refresh_token: "rt" + ttStrict, open_id: ttOpenId, expires_in: 7200 });
+  }
+  if (ttStrict && u.host === "open.tiktokapis.com" && new Headers(init?.headers).get("authorization") !== "Bearer at" + ttStrict) return json({ error: { code: "access_token_invalid", message: "The access token is invalid" } }, 401);
   if (path === "/v2/oauth/token/") return json({ access_token: "tt-at", refresh_token: "tt-rt", open_id: ttOpenId, expires_in: 86400 });
   if (path === "/v2/user/info/") return json({ data: { user: { open_id: "open1", display_name: "Midnight", username: "midnight", follower_count: 12000, likes_count: 99000, video_count: 45 } }, error: { code: "ok" } });
   if (path === "/v2/post/publish/inbox/video/init/" && method === "POST") return json({ data: { publish_id: "pub_1", upload_url: "https://open-upload.tiktokapis.com/upload/?id=1" }, error: { code: "ok" } });
@@ -73,6 +78,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { app } = await import("../src/server.ts");
 const { publishDue } = await import("../src/scheduler.ts");
+const { run } = await import("../src/db.ts");
+const { encrypt } = await import("../src/security.ts");
 
 function client() {
   const jar = new Map<string, string>();
@@ -280,6 +287,18 @@ test("TikTok Direct Post: the creator's own choices are sent, and TikTok's final
   assert.equal(before.length, 1);
   assert.deepEqual(await ids(), before);
   ttOpenId = "open1";
+
+  // Another copy of the app renewed the sign-in: this copy's tokens are out of date, and it carries on with the saved one
+  const save = (rt: string) => run("UPDATE accounts SET secret_enc=? WHERE id=?", encrypt(JSON.stringify({ openId: "open-production", refreshToken: rt })), before[0]);
+  const creator = () => a("GET", `/api/brands/${brand}/tiktok`);
+  ttStrict = 5; await save("rt5");
+  assert.equal((await creator()).json.nickname, "Midnight", "an old access token is renewed");
+  assert.equal(ttStrict, 6);
+  ttStrict = 9; await save("rt8"); setTimeout(() => void save("rt9"), 500); // the other copy is just about to save its new one
+  assert.equal((await creator()).json.nickname, "Midnight", "a replaced refresh token is read again");
+  ttStrict = 20;
+  assert.match((await creator()).json.error, /Click Reconnect/, "really signed out is still reported");
+  ttStrict = 0;
 
   ttFull = true;
   assert.match((await a("GET", `/api/brands/${brand}/tiktok`)).json.error, /try again later/);
