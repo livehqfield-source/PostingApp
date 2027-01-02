@@ -134,3 +134,37 @@ test("beta pages: the launch-news tick box is saved with its wording, and the ow
   assert.match(csv, /no@example\.com,Slotza,no,no,/);
   assert.match(csv, /kay@example\.com,Multi-chat,Kay,yes,/);
 });
+
+test("beta: testers go to the owner's Google Sheet (Apps Script), only when something changed", async () => {
+  const { betaSheetSync } = await import("../src/beta.ts");
+  const li = await app.fetch(new Request("http://localhost/api/auth/login", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "10.9.0.3" }, body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery" }) }));
+  const cookie = li.headers.get("set-cookie")!.split(";")[0];
+  const owner = async (method: string, path: string, body?: unknown) => { const r = await app.fetch(new Request("http://localhost/api/beta-testers" + path, { method, headers: { "content-type": "application/json", cookie, "cf-connecting-ip": "10.9.0.3" }, body: body === undefined ? undefined : JSON.stringify(body) })); return { status: r.status, json: await r.json() as any }; };
+
+  assert.equal((await betaSheetSync()).ok, false); // nothing connected yet
+  const { sheet } = (await owner("GET", "")).json;
+  assert.match(sheet.token, /^[A-Za-z0-9]{20,}$/); assert.equal(sheet.url, "");
+  assert.equal((await owner("POST", "/sheet", { url: "https://evil.example.com/exec" })).status, 400);
+
+  const URL = "https://script.google.com/macros/s/AKfycbTESTtestTESTtest12345/exec";
+  const realFetch = globalThis.fetch; const sent: any[] = []; let secret = sheet.token;
+  globalThis.fetch = (async (u: string | URL | Request, i?: RequestInit) => {
+    if (String(u) !== URL) return realFetch(u as any, i);
+    const body = JSON.parse(String(i?.body)); sent.push(body);
+    return new Response(body.token === secret ? "ok" : "no");
+  }) as typeof fetch;
+  try {
+    const saved = await owner("POST", "/sheet", { url: URL });
+    assert.equal(saved.json.ok, true);
+    assert.deepEqual(sent[0].rows[0], ["Email or contact", "Product", "Name", "Agreed to launch news", "Agreed at", "Status", "Signed up"]);
+    assert.ok(sent[0].rows.some((r: string[]) => r[0] === "yes@example.com" && r[3] === "yes"));
+    assert.equal((await betaSheetSync()).skipped, true); assert.equal(sent.length, 1); // nothing new: not sent again
+    await run("INSERT INTO beta_testers (id, product, name, contact, code, status, created_at) VALUES ('bt_sheet','stockly','=HYPERLINK(1)','new@example.com','BT-SHEET01','in',?)", new Date().toISOString());
+    assert.equal((await betaSheetSync()).ok, true); assert.equal(sent.length, 2);
+    assert.ok(sent[1].rows.some((r: string[]) => r[2] === "'=HYPERLINK(1)")); // formulas stay text
+    secret = "changed";
+    const bad = await owner("POST", "/sheet/sync");
+    assert.equal(bad.json.ok, false); assert.match(bad.json.error, /different secret/);
+    assert.equal((await owner("GET", "")).json.sheet.last.ok, false);
+  } finally { globalThis.fetch = realFetch; }
+});

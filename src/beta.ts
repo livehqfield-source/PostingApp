@@ -254,23 +254,68 @@ betaOwner.get("/", async (c) => {
     "SELECT k.tester_id, k.day, k.at, COALESCE(t.name, m.name) AS name, COALESCE(t.contact, m.contact) AS contact, COALESCE(t.code, m.code) AS code, COALESCE(t.product, 'multichat') AS product FROM beta_checkins k LEFT JOIN beta_testers t ON t.id=k.tester_id LEFT JOIN mc_testers m ON m.id=k.tester_id WHERE k.done=0 AND k.channel='whatsapp' ORDER BY k.at");
   const feedback = await all(
     "SELECT f.id, f.product, f.day, f.answers, f.created_at, COALESCE(t.name, m.name) AS name FROM beta_feedback f LEFT JOIN beta_testers t ON t.id=f.tester_id LEFT JOIN mc_testers m ON m.id=f.tester_id ORDER BY f.created_at DESC LIMIT 60");
-  return c.json({ betaDay: BETA_DAY, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback });
+  const last = await meta("beta_sheet_last");
+  const sheet = { url: await meta("beta_sheet_url"), token: await sheetToken(), last: last ? JSON.parse(last) : null };
+  return c.json({ betaDay: BETA_DAY, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback, sheet });
 });
-/** Every tester's email (or WhatsApp) as a spreadsheet, with who agreed to hear about launches. */
-betaOwner.get("/export.csv", async (c) => {
+/** Every tester's email (or WhatsApp), with who agreed to hear about launches: a header row, then one row per tester. */
+async function testerRows(): Promise<string[][]> {
   const rows = await all<Record<string, string | number | null>>(
     "SELECT t.contact, t.product, t.name, t.status, t.created_at, k.agreed, k.at AS agreed_at FROM beta_testers t LEFT JOIN beta_consent k ON k.contact=lower(t.contact) AND k.product=t.product " +
     "UNION ALL SELECT m.contact, 'multichat', m.name, CASE WHEN m.revoked=1 THEN 'revoked' WHEN m.waitlist=1 THEN 'waitlist' ELSE 'in' END, m.created_at, k.agreed, k.at FROM mc_testers m LEFT JOIN beta_consent k ON k.contact=lower(m.contact) AND k.product='multichat' " +
     "ORDER BY 5 DESC");
-  const cell = (v: unknown) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const name = (p: string) => (p === "multichat" ? "Multi-chat" : PRODUCTS[p]?.name ?? p);
-  const lines = [["Email or contact", "Product", "Name", "Agreed to launch news", "Agreed at", "Status", "Signed up"].join(",")]
-    .concat(rows.map((r) => [r.contact, name(String(r.product)), r.name, r.agreed ? "yes" : "no", r.agreed ? r.agreed_at : "", r.status, String(r.created_at ?? "").slice(0, 10)].map(cell).join(",")));
+  // A leading = + - @ would run as a formula in Excel or Sheets: keep it as text
+  const safe = (v: unknown) => { const s = String(v ?? ""); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+  return [["Email or contact", "Product", "Name", "Agreed to launch news", "Agreed at", "Status", "Signed up"]]
+    .concat(rows.map((r) => [r.contact, name(String(r.product)), r.name, r.agreed ? "yes" : "no", r.agreed ? r.agreed_at : "", r.status, String(r.created_at ?? "").slice(0, 10)].map(safe)));
+}
+betaOwner.get("/export.csv", async (c) => {
+  const cell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const lines = (await testerRows()).map((r) => r.map(cell).join(","));
   c.header("Content-Type", "text/csv; charset=utf-8");
   c.header("Content-Disposition", `attachment; filename="hq-live-beta-testers-${now().slice(0, 10)}.csv"`);
   c.header("Cache-Control", "no-store");
   return c.body("\ufeff" + lines.join("\r\n") + "\r\n");
 });
+
+/* ---------- Google Sheet copy: an Apps Script in the owner's own sheet; we send it the whole list ---------- */
+const meta = async (k: string) => (await get<{ value: string }>("SELECT value FROM meta WHERE key=?", k))?.value ?? "";
+const setMeta = (k: string, v: string) => run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", k, v);
+const SHEET_URL = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+/** The secret the owner's script checks, so only this site can write to the sheet. */
+async function sheetToken() {
+  let t = await meta("beta_sheet_token");
+  if (!t) { t = newToken().replace(/[^A-Za-z0-9]/g, "").slice(0, 32); await setMeta("beta_sheet_token", t); }
+  return t;
+}
+/** Send the list to the owner's Google Sheet. Skips when nothing changed since the last good send, unless forced. */
+export async function betaSheetSync(force = false): Promise<{ ok: boolean; skipped?: boolean; error?: string; rows?: number }> {
+  const url = await meta("beta_sheet_url");
+  if (!url) return { ok: false, error: "No Google Sheet connected." };
+  const rows = await testerRows();
+  const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(rows)));
+  const hash = Array.from(new Uint8Array(sum), (x) => x.toString(16).padStart(2, "0")).join("");
+  if (!force && hash === (await meta("beta_sheet_hash"))) return { ok: true, skipped: true };
+  let res: { ok: boolean; error?: string; rows?: number };
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ token: await sheetToken(), rows }), redirect: "follow", signal: AbortSignal.timeout(15000) });
+    const text = (await r.text()).trim();
+    res = r.ok && text === "ok" ? { ok: true, rows: rows.length - 1 } : { ok: false, error: text === "no" ? "The sheet's script has a different secret code. Copy the script again." : `Google answered ${r.status}. Check the script is deployed as a web app for Anyone.` };
+  } catch (e) { res = { ok: false, error: "Couldn't reach the Google Sheet: " + (e as Error).message }; }
+  await setMeta("beta_sheet_last", JSON.stringify({ at: now(), ...res }));
+  if (res.ok) await setMeta("beta_sheet_hash", hash);
+  return res;
+}
+betaOwner.post("/sheet", async (c) => {
+  const b = z.object({ url: z.string().trim().max(300) }).parse(await c.req.json());
+  if (b.url && !SHEET_URL.test(b.url)) throw new BetaError(400, "Paste the web app link from Apps Script: it starts with https://script.google.com/macros/s/ and ends with /exec.");
+  await setMeta("beta_sheet_url", b.url);
+  await setMeta("beta_sheet_hash", "");
+  return c.json(b.url ? await betaSheetSync(true) : { ok: true });
+});
+betaOwner.post("/sheet/sync", async (c) => c.json(await betaSheetSync(true)));
+
 betaOwner.post("/checkins/:id/:day/done", async (c) => {
   await run("UPDATE beta_checkins SET done=1 WHERE tester_id=? AND day=?", c.req.param("id"), Number(c.req.param("day")));
   return c.json({ ok: true });
