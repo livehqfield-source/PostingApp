@@ -64,3 +64,46 @@ test("beta: signup per product, paid products wait for the owner, feedback by co
   await call("POST", `/api/beta-testers/${sipho.id}/revoke`, {}, "10.9.0.1", cookie);
   assert.ok((await get<{ expires_at: string }>("SELECT expires_at FROM tiktok_streamers WHERE username='sipho.live'"))!.expires_at <= new Date().toISOString());
 });
+
+test("beta pages: an email opens access straight away; games and overlays switch on, and stop when the week ends", async () => {
+  const realNow = Date.now;
+  Date.now = () => Date.parse("2027-01-05T10:00:00Z"); // during the beta week
+  try {
+    assert.equal((await call("POST", "/api/beta/access", { product: "ringza", email: "not-an-email" }, "10.6.0.1")).status, 400);
+    const rz = await call("POST", "/api/beta/access", { product: "ringza", email: "Naledi@Example.com" }, "10.6.0.1");
+    assert.equal(rz.status, 200); assert.equal(rz.json.status, "in"); assert.equal(rz.json.app, "/apps/ringza/"); assert.match(rz.json.code, /^BT-/);
+    const again = await call("POST", "/api/beta/access", { product: "ringza", email: "naledi@example.com" }, "10.6.0.1");
+    assert.equal(again.json.code, rz.json.code); assert.equal(again.json.again, true);
+    assert.equal((await call("GET", "/api/beta/access/" + rz.json.code)).json.product, "ringza");
+    assert.equal((await call("GET", "/api/beta/access/BT-NOPE0000")).status, 404);
+
+    // Overlays: an all-themes key at once
+    const ov = await call("POST", "/api/beta/access", { product: "overlays", email: "thabo@example.com" }, "10.6.0.2");
+    assert.match(ov.json.grant, /^HQ-/);
+    const key = await get<{ theme: string; revoked: number }>("SELECT theme, revoked FROM overlay_keys WHERE code=?", ov.json.grant);
+    assert.equal(key!.theme, "*"); assert.equal(key!.revoked, 0);
+
+    // Games: in straight away, then the TikTok username switches the games on until the week ends
+    const gm = await call("POST", "/api/beta/access", { product: "games", email: "lerato@example.com" }, "10.6.0.3");
+    assert.equal(gm.json.needsTikTok, true);
+    assert.equal((await call("POST", `/api/beta/access/${gm.json.code}/tiktok`, { handle: "not a name!" }, "10.6.0.3")).status, 400);
+    const on = await call("POST", `/api/beta/access/${gm.json.code}/tiktok`, { handle: "@Lerato.Live" }, "10.6.0.3");
+    assert.equal(on.json.needsTikTok, false);
+    const s = await get<{ plan: string; expires_at: string }>("SELECT plan, expires_at FROM tiktok_streamers WHERE username='lerato.live'");
+    assert.equal(s!.plan, "beta"); assert.equal(s!.expires_at, "2027-01-10T22:00:00.000Z");
+    assert.equal((await call("POST", `/api/beta/access/${gm.json.code}/tiktok`, { handle: "other" }, "10.6.0.3")).status, 409);
+
+    // Multi-chat: a tester code from its own programme
+    const mc = await call("POST", "/api/beta/access", { product: "multichat", email: "zee@example.com" }, "10.6.0.4");
+    assert.match(mc.json.code, /^MC-/); assert.equal(mc.json.app, "/plugins/multichat/");
+    assert.equal((await call("GET", "/api/multichat/check?code=" + mc.json.code)).status, 200);
+    assert.equal((await call("GET", "/api/beta/feedback/" + mc.json.code)).status, 200);
+
+    // After the week: no new sign-ups, and the beta overlay keys stop working
+    Date.now = () => Date.parse("2027-01-11T08:00:00Z");
+    assert.equal((await call("POST", "/api/beta/access", { product: "slotza", email: "late@example.com" }, "10.6.0.5")).status, 403);
+    const { betaExpire } = await import("../src/beta.ts");
+    await betaExpire();
+    assert.equal((await get<{ revoked: number }>("SELECT revoked FROM overlay_keys WHERE code=?", ov.json.grant))!.revoked, 1);
+  } finally { Date.now = realNow; }
+});

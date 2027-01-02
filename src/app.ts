@@ -24,7 +24,7 @@ import { home } from "./stocklyHome.js";
 import { ringza, ringzaAdmin, hooks, twilioConfigured } from "./ringza.js";
 import { slotza, szPublic } from "./slotza.js";
 import { mcOwner, mcPublic, testerByCode } from "./multichat.js";
-import { betaOwner, betaPublic, betaCheckins } from "./beta.js";
+import { betaOwner, betaPublic, betaCheckins, betaExpire } from "./beta.js";
 import { linkPublic } from "./linkTicket.js";
 import { CATEGORIES, OFF_IMAGE, matchScore, offBarcode, offSearch, productKey, type Product } from "./stockly.js";
 import { SITE_EVENTS, deviceOf, isBot, pruneVisits, recordHit, siteStats, sourceOf, visitorOf } from "./siteStats.js";
@@ -569,6 +569,7 @@ async function waitingComments(wsId: string): Promise<Waiting[]> {
 /** Every 15 minutes on Cloudflare: replies for new comments, where the owner let the helper work by itself. */
 /** Beta check-ins that fell due (src/beta.ts): emailed when the owner's Gmail script can send, else listed for WhatsApp. */
 export async function betaCheckinRun() {
+  await betaExpire();
   await betaCheckins(gmailOn() ? (to, subject, html, text) => sendClientMail(to, subject, html, text) : null, process.env.PUBLIC_URL || "https://hqlive.hq-live-639.workers.dev");
 }
 export async function commentHelperRun(max = 3) {

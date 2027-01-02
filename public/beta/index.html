@@ -46,13 +46,11 @@
                 <label><input type="radio" name="product" value="overlays">Overlays</label>
               </div>
             </fieldset>
-            <div class="field"><label for="bn">Your name</label><input type="text" id="bn" maxlength="60" autocomplete="name" required></div>
-            <div class="field" id="handleF" hidden><label for="bh">Your TikTok username</label><input type="text" id="bh" maxlength="80" placeholder="@yourname"></div>
-            <div class="field"><label for="bc">WhatsApp number or email</label><input type="text" id="bc" maxlength="120" required></div>
+            <div class="field"><label for="bc">Your email</label><input type="email" id="bc" maxlength="120" autocomplete="email" inputmode="email" required></div>
             <input class="hp" type="text" id="bw" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button class="btn btn--primary" type="submit" id="bgo">Join the beta</button>
             <p class="msg" id="bmsg" role="alert"></p>
-            <p class="fine">We only use this to run the beta and ask for your feedback.</p>
+            <p class="fine">Access opens as soon as you press the button. We only use your email to run the beta and ask for your feedback.</p>
           </form>
         </div>
       </div>
@@ -63,12 +61,12 @@
     <div class="container">
       <div class="sec-head"><h2 id="pH">In beta now</h2><p>Pick one, or try all six. No spot limit.</p></div>
       <ol class="prods">
-        <li><span class="left num">01</span><div><h3>Stockly</h3><p>A shared list of what’s in the house, with expiry dates and the shopping list.</p></div><span class="meta">For households</span><a class="btn" href="#join" data-pick="stockly">Join</a></li>
-        <li><span class="left num">02</span><div><h3>Ringza</h3><p>Miss a call and Ringza texts the caller back, answers questions and books them in.</p></div><span class="meta">For salons, clinics and trades</span><a class="btn" href="#join" data-pick="ringza">Join</a></li>
-        <li><span class="left num">03</span><div><h3>Slotza</h3><p>Your own booking page: customers pick a free time and book themselves in.</p></div><span class="meta">For anyone who takes bookings</span><a class="btn" href="#join" data-pick="slotza">Join</a></li>
-        <li><span class="left num">04</span><div><h3>Multi-chat</h3><p>Twitch, Kick, YouTube and TikTok LIVE chat in one window.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="multichat">Join</a></li>
-        <li><span class="left num">05</span><div><h3>TikTok LIVE games</h3><p>Games your viewers play with likes, comments and gifts, with their names on screen.</p></div><span class="meta">For TikTok streamers</span><a class="btn" href="#join" data-pick="games">Join</a></li>
-        <li><span class="left num">06</span><div><h3>Overlays</h3><p>Matching alerts, goal bars and scenes for TikTok LIVE Studio and OBS.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="overlays">Join</a></li>
+        <li><span class="left num">01</span><div><h3>Stockly</h3><p>A shared list of what’s in the house, with expiry dates and the shopping list.</p></div><span class="meta">For households</span><a class="btn" href="/beta/stockly/">Beta page</a></li>
+        <li><span class="left num">02</span><div><h3>Ringza</h3><p>Miss a call and Ringza texts the caller back, answers questions and books them in.</p></div><span class="meta">For salons, clinics and trades</span><a class="btn" href="/beta/ringza/">Beta page</a></li>
+        <li><span class="left num">03</span><div><h3>Slotza</h3><p>Your own booking page: customers pick a free time and book themselves in.</p></div><span class="meta">For anyone who takes bookings</span><a class="btn" href="/beta/slotza/">Beta page</a></li>
+        <li><span class="left num">04</span><div><h3>Multi-chat</h3><p>Twitch, Kick, YouTube and TikTok LIVE chat in one window.</p></div><span class="meta">For streamers</span><a class="btn" href="/beta/multi-chat/">Beta page</a></li>
+        <li><span class="left num">05</span><div><h3>TikTok LIVE games</h3><p>Games your viewers play with likes, comments and gifts, with their names on screen.</p></div><span class="meta">For TikTok streamers</span><a class="btn" href="/beta/tiktok-games/">Beta page</a></li>
+        <li><span class="left num">06</span><div><h3>Overlays</h3><p>Matching alerts, goal bars and scenes for TikTok LIVE Studio and OBS.</p></div><span class="meta">For streamers</span><a class="btn" href="/beta/overlays/">Beta page</a></li>
       </ol>
     </div>
   </section>
@@ -88,7 +86,7 @@
     <div class="container">
       <div class="sec-head"><h2 id="qH">Questions</h2></div>
       <details><summary>What does it cost to test?</summary><p>Nothing. Testers use the product free while it’s in beta.</p></details>
-      <details><summary>When do I get in?</summary><p>Stockly, Ringza, Slotza and Multi-chat: straight away. TikTok games and overlays: we switch you on within one working day.</p></details>
+      <details><summary>When do I get in?</summary><p>Straight away, for every product. Pop in your email and your beta page opens. The beta week runs Monday 4 to Sunday 10 January 2027.</p></details>
       <details><summary>How do I send feedback?</summary><p>We send you a link on day 1, 3 and 7. You can also <a href="https://wa.me/27674072899?text=Beta%20feedback%3A%20" target="_blank" rel="noopener">WhatsApp us</a> any time.</p></details>
     </div>
   </section>
@@ -114,50 +112,29 @@
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const NAMES = { stockly: "Stockly", ringza: "Ringza", slotza: "Slotza", multichat: "Multi-chat", games: "TikTok LIVE games", overlays: "Overlays" };
   const product = () => document.querySelector("input[name=product]:checked")?.value || "";
-  function sync() {
-    const p = product();
-    $("#handleF").hidden = !(p === "games" || p === "overlays");
-  }
+  const SLUG = { stockly: "stockly", ringza: "ringza", slotza: "slotza", multichat: "multi-chat", games: "tiktok-games", overlays: "overlays" };
+  function sync() {}
   const q = new URLSearchParams(location.search).get("p");
   const pick = (p) => { const r = document.querySelector(`input[name=product][value="${p}"]`); if (r) { r.checked = true; sync(); } };
   if (q) pick(q);
   document.addEventListener("click", (e) => { const a = e.target.closest("[data-pick]"); if (a) pick(a.dataset.pick); });
   $("#sel").addEventListener("change", sync);
 
-  function done(p, j) {
-    const next = j.status === "waitlist" ? "You’re on the waiting list. We’ll message you."
-      : j.status === "pending" ? "We’ll switch you on within one working day and send you the details."
-      : p === "multichat" ? "Open Multi-chat and follow the setup. It asks for this code to connect TikTok."
-      : `Open ${NAMES[p]} and make your account.`;
-    const open = j.status === "in" ? `<a class="btn btn--primary" href="${p === "multichat" ? "/plugins/multichat/" : esc(j.app)}">Open ${esc(NAMES[p])}</a>` : "";
-    $("#claimBox").innerHTML = `<div class="done"><h3>${j.again ? "You signed up already" : j.status === "waitlist" ? "You’re on the waiting list" : "You’re in"}</h3>
-      <p class="fine">${next}</p>${j.code ? `<p class="fine">Your tester code, for feedback${p === "multichat" ? " and TikTok" : ""}:</p><div class="code">${esc(j.code)}</div>` : ""}
-      <div class="row">${open}${j.code ? `<a class="btn" href="/beta/feedback/?c=${encodeURIComponent(j.code)}">Your feedback page</a>` : ""}</div>
-      <p class="fine">We’ll check in on day 1, 3 and 7. Two questions each time.</p></div>`;
-  }
-
   $("#bf").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = $("#bmsg"), go = $("#bgo"), p = product();
-    const name = $("#bn").value.trim(), contact = $("#bc").value.trim(), handle = $("#bh").value.trim();
+    const contact = $("#bc").value.trim();
     if (!p) { msg.textContent = "Pick a product."; return; }
-    if (!name) { msg.textContent = "Add your name."; $("#bn").focus(); return; }
-    if (p === "games" && !handle) { msg.textContent = "Add your TikTok username, so we can switch the games on for you."; $("#bh").focus(); return; }
-    if (contact.length < 3) { msg.textContent = "Add a WhatsApp number or email so we can reach you."; $("#bc").focus(); return; }
-    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Signing you up";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { msg.textContent = "Enter your email address."; $("#bc").focus(); return; }
+    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Opening your beta";
     try {
-      const url = p === "multichat" ? "/api/multichat/beta" : "/api/beta/join";
-      const body = p === "multichat" ? { name, handle, platforms: ["Other"], contact, website: $("#bw").value } : { product: p, name, handle, contact, website: $("#bw").value };
-      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch("/api/beta/access", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: p, email: contact, website: $("#bw").value }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "That didn’t work. Try again, or WhatsApp us on 067 407 2899.");
-      if (p === "multichat") { j.status = j.waitlist ? "waitlist" : "in"; }
-      done(p, j);
+      if (!r.ok) throw new Error(j.error || "That didn’t work. Try again, or WhatsApp us on +27 67 407 2899.");
+      location.href = `/beta/${SLUG[p]}/?c=${encodeURIComponent(j.code)}#access`;
     } catch (err) {
-      msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); sync();
+      msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Join the beta";
     }
   });
   try { fetch("/api/hit", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "view", path: "/beta", referrer: document.referrer }) }); } catch {}

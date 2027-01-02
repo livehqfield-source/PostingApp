@@ -19,6 +19,9 @@ export const BETA_SCHEMA = [
 
 /** Beta day: everyone who signs up gets in (no spot limit). */
 export const BETA_DAY = "2027-01-04";
+/** The beta week ends at the end of Sunday 10 January, South African time. Games and overlay access from the beta pages stops then. */
+export const BETA_END = "2027-01-10T22:00:00.000Z";
+export const betaOver = (at = Date.now()) => at >= Date.parse(BETA_END);
 export const PRODUCTS: Record<string, { name: string; open: boolean; app: string }> = {
   stockly: { name: "Stockly", open: true, app: "/apps/stockly/" },
   ringza: { name: "Ringza", open: true, app: "/apps/ringza/" },
@@ -97,6 +100,80 @@ betaPublic.post("/join", async (c) => {
     newId("bt"), b.product, b.name, b.handle.replace(/^@/, ""), b.contact, b.note, code, status, now());
   return c.json({ ok: true, status, code, app: p.app });
 });
+
+/* ---------- Beta pages (/beta/<product>/): an email is all it takes ---------- */
+const OVERLAY_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newOverlayKey = () => "HQ-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => OVERLAY_ABC[x % OVERLAY_ABC.length]).join("").replace(/(.{4})/, "$1-");
+/** Switch TikTok LIVE games on for a username until `until`. */
+async function grantGames(user: string, name: string, email: string, until: string) {
+  await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(username) DO UPDATE SET plan='beta', expires_at=MAX(tiktok_streamers.expires_at, excluded.expires_at), games=NULL",
+    user, name, email, "beta", until, now());
+}
+type Row = { id: string; product: string; name: string; handle: string; contact: string; code: string; status: string; grant_code: string; created_at: string };
+/** What a tester's beta page shows once they're in. */
+async function accessView(code: string) {
+  const c = cleanCode(code);
+  const t = c ? await get<Row>("SELECT id, product, name, handle, contact, code, status, grant_code, created_at FROM beta_testers WHERE code=? AND status<>'revoked'", c) : undefined;
+  if (t) return { product: t.product, code: t.code, app: PRODUCTS[t.product]?.app ?? "/beta/", status: t.status, grant: t.grant_code, needsTikTok: t.product === "games" && !t.handle, endsAt: BETA_END, over: betaOver() };
+  const m = c ? await get<{ code: string }>("SELECT code FROM mc_testers WHERE code=? AND revoked=0 AND waitlist=0", c) : undefined;
+  if (m) return { product: "multichat", code: m.code, app: "/plugins/multichat/", status: "in", grant: "", needsTikTok: false, endsAt: BETA_END, over: betaOver() };
+  return undefined;
+}
+betaPublic.post("/access", async (c) => {
+  const b = z.object({
+    product: z.enum(["multichat", ...Object.keys(PRODUCTS)] as [string, ...string[]], { message: "Pick a product." }),
+    email: z.string().trim().toLowerCase().max(120).refine(isEmail, "Enter your email address."),
+    website: z.string().max(0, "Leave that field empty.").default(""), // honeypot
+  }).parse(await c.req.json());
+  if (betaOver()) throw new BetaError(403, "The beta week has ended. Thanks for your interest: WhatsApp +27 67 407 2899 and we'll tell you when it opens.");
+  limit("access:" + clientIp(c), 10, 60, "You've signed up a few times already. WhatsApp +27 67 407 2899 if something went wrong.");
+  const name = b.email.split("@")[0].slice(0, 60);
+  if (b.product === "multichat") {
+    const d = await get<{ id: string; code: string | null }>("SELECT id, code FROM mc_testers WHERE lower(contact)=? AND revoked=0", b.email);
+    let code = d?.code ?? "";
+    if (d && !code) { code = newCode("MC-"); await run("UPDATE mc_testers SET code=?, waitlist=0 WHERE id=?", code, d.id); }
+    if (!d) { code = newCode("MC-"); await run("INSERT INTO mc_testers (id, name, handle, platforms, contact, note, code, waitlist, created_at) VALUES (?,?,?,?,?,?,?,0,?)", newId("mct"), name, "", "", b.email, "beta page", code, now()); }
+    return c.json({ ok: true, again: !!d, ...(await accessView(code))! });
+  }
+  const d = await get<Row>("SELECT id, product, name, handle, contact, code, status, grant_code, created_at FROM beta_testers WHERE product=? AND lower(contact)=? AND status<>'revoked'", b.product, b.email);
+  let code = d?.code ?? "";
+  if (!d) {
+    code = newCode("BT-");
+    await run("INSERT INTO beta_testers (id, product, name, handle, contact, note, code, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)", newId("bt"), b.product, name, "", b.email, "beta page", code, "in", now());
+  } else if (d.status !== "in") {
+    await run("UPDATE beta_testers SET status='in', created_at=? WHERE id=?", now(), d.id);
+  }
+  // Overlays: an all-themes key straight away, taken back when the week ends
+  if (b.product === "overlays" && !d?.grant_code) {
+    const key = newOverlayKey();
+    await run("INSERT INTO overlay_keys (code, theme, buyer, created_at) VALUES (?,?,?,?)", key, "*", "beta week: " + b.email, now());
+    await run("UPDATE beta_testers SET grant_code=? WHERE code=?", key, code);
+  }
+  return c.json({ ok: true, again: !!d, ...(await accessView(code))! });
+});
+betaPublic.get("/access/:code", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const v = await accessView(c.req.param("code"));
+  if (!v) throw new BetaError(404, "We couldn't find that beta access. Enter your email again.");
+  return c.json(v);
+});
+/** Games: the TikTok username the games switch on for, until the week ends. */
+betaPublic.post("/access/:code/tiktok", async (c) => {
+  const b = z.object({ handle: plain(40).pipe(z.string().regex(/^@?[A-Za-z0-9._]{2,24}$/, "That doesn't look like a TikTok username.")) }).parse(await c.req.json());
+  const t = await get<Row>("SELECT id, product, name, handle, contact, code, status, grant_code, created_at FROM beta_testers WHERE code=? AND status='in' AND product='games'", cleanCode(c.req.param("code")));
+  if (!t) throw new BetaError(404, "We couldn't find that beta access. Enter your email again.");
+  if (t.handle) throw new BetaError(409, "The games are already switched on for @" + t.handle + ". WhatsApp us to change it.");
+  if (betaOver()) throw new BetaError(403, "The beta week has ended.");
+  const user = b.handle.replace(/^@/, "").toLowerCase();
+  const taken = await get("SELECT 1 FROM tiktok_streamers WHERE username=? AND plan<>'beta' AND expires_at > ?", user, now());
+  if (!taken) await grantGames(user, t.name, t.contact, BETA_END);
+  await run("UPDATE beta_testers SET handle=?, grant_code=? WHERE id=?", user, "@" + user + " until " + BETA_END.slice(0, 10), t.id);
+  return c.json({ ok: true, ...(await accessView(t.code))! });
+});
+/** After the beta week: overlay keys handed out by the beta pages stop working. */
+export async function betaExpire() {
+  if (betaOver()) await run("UPDATE overlay_keys SET revoked=1 WHERE buyer LIKE 'beta week: %' AND revoked=0");
+}
 
 /** The feedback chat: who you are, which check-in is due, and what you've answered. */
 betaPublic.get("/feedback/:code", async (c) => {
@@ -185,12 +262,10 @@ betaOwner.post("/:id/accept", async (c) => {
     const user = t.handle.replace(/^@/, "").toLowerCase();
     if (!user) throw new BetaError(400, "This tester didn't give a TikTok username. Ask them for it first.");
     const until = new Date(Date.now() + 30 * 864e5).toISOString();
-    await run("INSERT INTO tiktok_streamers (username, name, email, plan, expires_at, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(username) DO UPDATE SET plan='beta', expires_at=MAX(tiktok_streamers.expires_at, excluded.expires_at), games=NULL",
-      user, t.name, isEmail(t.contact) ? t.contact : "", "beta", until, now());
+    await grantGames(user, t.name, isEmail(t.contact) ? t.contact : "", until);
     grant = "@" + user + " until " + until.slice(0, 10);
   } else if (t.product === "overlays" && !grant) {
-    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(8));
-    grant = "HQ-" + Array.from(rnd, (x) => abc[x % abc.length]).join("").replace(/(.{4})/, "$1-");
+    grant = newOverlayKey();
     await run("INSERT INTO overlay_keys (code, theme, buyer, created_at) VALUES (?,?,?,?)", grant, "*", "beta: " + t.name, now());
   } else if (t.product === "overlays") {
     await run("UPDATE overlay_keys SET revoked=0 WHERE code=?", grant);
