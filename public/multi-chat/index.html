@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-chat: Twitch, Kick, YouTube and TikTok LIVE chat in one window · HQ Live</title>
-<meta name="description" content="Multi-chat puts your Twitch, Kick, YouTube and TikTok LIVE chat in one window, with every platform's viewers added up. 10 free tester spots, with a free lifetime copy.">
+<meta name="description" content="Multi-chat puts your Twitch, Kick, YouTube and TikTok LIVE chat in one window, with every platform's viewers added up. Beta day is Monday 4 January, free for testers, with a free lifetime copy.">
 <link rel="canonical" href="https://hqlive.hq-live-639.workers.dev/multi-chat/">
 <meta property="og:title" content="Multi-chat: all your stream chats in one window">
-<meta property="og:description" content="Twitch, Kick, YouTube and TikTok LIVE chat together. 10 tester spots, free for life.">
+<meta property="og:description" content="Twitch, Kick, YouTube and TikTok LIVE chat together. Beta day Monday 4 January, free for testers, for life.">
 <meta property="og:image" content="https://hqlive.hq-live-639.workers.dev/img/multichat/dock.webp">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +23,7 @@
     <nav class="nav-links" aria-label="Multi-chat">
       <a href="#how">How it works</a>
       <a href="#questions">Questions</a>
-      <a class="btn btn--primary" href="#claim">Claim a spot</a>
+      <a class="btn btn--primary" href="#claim">Join the beta</a>
     </nav>
   </div>
 </header>
@@ -38,8 +38,8 @@
 
       <div class="claim" id="claim">
         <div class="count">
-          <span class="figure num" id="left">10</span>
-          <p><b id="leftLabel">Tester spots</b>Free for life</p>
+          <span class="figure num">4 Jan</span>
+          <p><b>Beta day, Monday</b>Free for life, no spot limit</p>
         </div>
         <div id="claimBox">
           <form id="mcf" novalidate>
@@ -56,7 +56,7 @@
             </fieldset>
             <div class="field"><label for="mcc">WhatsApp, email or Discord name</label><input type="text" id="mcc" maxlength="120" required></div>
             <input class="hp" type="text" id="mcw" tabindex="-1" autocomplete="off" aria-hidden="true">
-            <button class="btn btn--primary" type="submit" id="mcgo">Claim my tester spot</button>
+            <button class="btn btn--primary" type="submit" id="mcgo">Join the beta</button>
             <p class="msg" id="mcmsg" role="alert"></p>
             <p class="fine">We only use this to run the beta and send you your copy.</p>
           </form>
@@ -92,7 +92,7 @@
     <div class="container">
       <div class="sec-head"><h2 id="dealH">The beta</h2></div>
       <dl class="sheet">
-        <div><dt>Spots</dt><dd>10, then a waiting list</dd></div>
+        <div><dt>Beta day</dt><dd>Monday 4 January 2027, open to everyone</dd></div>
         <div><dt>Price for testers</dt><dd>Free, for life</dd></div>
         <div><dt>What we ask</dt><dd>Stream with it, tell us what breaks</dd></div>
         <div><dt>Twitch, Kick, YouTube</dt><dd>Open to anyone now</dd></div>
@@ -108,7 +108,7 @@
       <details><summary>Do I need to install anything?</summary><p>No. It runs in a browser tab or as a dock inside OBS.</p></details>
       <details><summary>Does it need my passwords?</summary><p>No. For Twitch and Kick you type your channel name. YouTube uses a free key from your own Google account, and the setup walks you through it.</p></details>
       <details><summary>What if a platform won’t connect?</summary><p>Setup checks each account as you go and tells you exactly what to fix.</p></details>
-      <details><summary>What if something breaks mid-stream?</summary><p><a href="https://wa.me/27674072899?text=Hi%20HQ%20Live%2C%20a%20question%20about%20the%20Multi-chat%20beta%3A" target="_blank" rel="noopener">WhatsApp us on 067 407 2899</a>. Fixing that is what the beta is for.</p></details>
+      <details><summary>What if something breaks mid-stream?</summary><p><a href="https://wa.me/27674072899?text=Hi%20HQ%20Live%2C%20a%20question%20about%20the%20Multi-chat%20beta%3A" target="_blank" rel="noopener">WhatsApp us on +27 67 407 2899</a>. Fixing that is what the beta is for.</p></details>
     </div>
   </section>
 
@@ -127,7 +127,7 @@
         <code id="link">https://hqlive.hq-live-639.workers.dev/plugins/multichat/</code>
         <div class="row">
           <button class="btn" type="button" id="copy">Copy the link</button>
-          <a class="btn btn--primary" href="#claim">Claim a spot</a>
+          <a class="btn btn--primary" href="#claim">Join the beta</a>
         </div>
         <img src="/img/multichat/setup.webp" width="880" height="740" alt="Multi-chat setup, step 1: tick TikTok, Twitch, YouTube or Kick" loading="lazy">
       </div>
@@ -156,29 +156,17 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  let full = false;
-  async function spots() {
-    try {
-      const j = await (await fetch("/api/multichat/beta", { cache: "no-store" })).json();
-      full = !j.left;
-      $("#left").textContent = j.left;
-      $("#leftLabel").textContent = j.left === 1 ? "Tester spot left" : full ? "Spots left: join the waiting list" : "Tester spots left";
-      if (full && $("#mcgo")) $("#mcgo").textContent = "Join the waiting list";
-    } catch {}
-  }
-  spots();
 
   function done(j) {
     const box = $("#claimBox");
     if (j.waitlist) {
-      box.innerHTML = `<div class="done"><h3>You're on the waiting list</h3><p class="fine">${j.again ? "You signed up already. " : ""}All 10 spots are taken. If one opens, we'll message you. Twitch, Kick and YouTube work without a code: <a href="/plugins/multichat/">open Multi-chat</a>.</p></div>`;
+      box.innerHTML = `<div class="done"><h3>You're on the waiting list</h3><p class="fine">${j.again ? "You signed up already. " : ""}We'll message you. Twitch, Kick and YouTube work without a code: <a href="/plugins/multichat/">open Multi-chat</a>.</p></div>`;
       return;
     }
     box.innerHTML = `<div class="done"><h3>${j.again ? "Here's your code again" : "You're in"}</h3><p class="fine">Your tester code. Multi-chat asks for it to connect TikTok.</p><div class="code" id="code">${esc(j.code || "")}</div>
       <div class="row"><button class="btn" type="button" id="copyCode">Copy code</button><a class="btn btn--primary" href="/plugins/multichat/">Open Multi-chat</a></div>
       <ol><li>Open Multi-chat and follow the setup.</li><li>Add it to OBS as a dock, or keep it in a tab.</li><li>WhatsApp us what breaks.</li></ol></div>`;
     $("#copyCode").onclick = () => navigator.clipboard.writeText(j.code).then(() => ($("#copyCode").textContent = "Copied"), () => {});
-    spots();
   }
 
   $("#mcf").addEventListener("submit", async (e) => {
@@ -189,14 +177,14 @@
     if (!body.name) { msg.textContent = "Add your name."; $("#mcn").setAttribute("aria-invalid", "true"); $("#mcn").focus(); return; }
     if (!body.platforms.length) { msg.textContent = "Tick where you stream."; return; }
     if (body.contact.length < 3) { msg.textContent = "Add a WhatsApp number, email or Discord name so we can reach you."; $("#mcc").setAttribute("aria-invalid", "true"); $("#mcc").focus(); return; }
-    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Saving your spot";
+    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Signing you up";
     try {
       const r = await fetch("/api/multichat/beta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "That didn't work. Try again, or WhatsApp us on 067 407 2899.");
+      if (!r.ok) throw new Error(j.error || "That didn't work. Try again, or WhatsApp us on +27 67 407 2899.");
       done(j);
     } catch (err) {
-      msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = full ? "Join the waiting list" : "Claim my tester spot";
+      msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Join the beta";
     }
   });
 

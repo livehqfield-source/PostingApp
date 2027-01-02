@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HQ Live beta: try Stockly, Ringza, Slotza, Multi-chat, TikTok LIVE games and overlays first</title>
-<meta name="description" content="Six HQ Live products are in beta. Claim a free tester spot, use it, and tell us what to improve. 10 spots per product.">
+<meta name="description" content="Six HQ Live products are in beta. Beta day is Monday 4 January 2027: sign up free, use it, and tell us what to improve. Open to everyone, anywhere.">
 <link rel="canonical" href="https://hqlive.hq-live-639.workers.dev/beta/">
 <link rel="icon" href="/hqlive-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +30,7 @@
     <div class="container">
       <div>
         <h1 id="h1">Try it first.<br>Help us fix it.</h1>
-        <p class="lead">Six products in beta, free for testers, ten spots each.</p>
+        <p class="lead">Beta day is <b>Monday 4 January</b>. Six products, free for testers, open to everyone, anywhere in the world.</p>
       </div>
       <div class="claim" id="join">
         <div id="claimBox">
@@ -50,7 +50,7 @@
             <div class="field" id="handleF" hidden><label for="bh">Your TikTok username</label><input type="text" id="bh" maxlength="80" placeholder="@yourname"></div>
             <div class="field"><label for="bc">WhatsApp number or email</label><input type="text" id="bc" maxlength="120" required></div>
             <input class="hp" type="text" id="bw" tabindex="-1" autocomplete="off" aria-hidden="true">
-            <button class="btn btn--primary" type="submit" id="bgo">Claim my tester spot</button>
+            <button class="btn btn--primary" type="submit" id="bgo">Join the beta</button>
             <p class="msg" id="bmsg" role="alert"></p>
             <p class="fine">We only use this to run the beta and ask for your feedback.</p>
           </form>
@@ -61,14 +61,14 @@
 
   <section class="sec" id="products" aria-labelledby="pH">
     <div class="container">
-      <div class="sec-head"><h2 id="pH">In beta now</h2><p>The number is how many tester spots are left.</p></div>
+      <div class="sec-head"><h2 id="pH">In beta now</h2><p>Pick one, or try all six. No spot limit.</p></div>
       <ol class="prods">
-        <li><span class="left num" data-left="stockly">10</span><div><h3>Stockly</h3><p>A shared list of what’s in the house, with expiry dates and the shopping list.</p></div><span class="meta">For households</span><a class="btn" href="#join" data-pick="stockly">Join</a></li>
-        <li><span class="left num" data-left="ringza">10</span><div><h3>Ringza</h3><p>Miss a call and Ringza texts the caller back, answers questions and books them in.</p></div><span class="meta">For salons, clinics and trades</span><a class="btn" href="#join" data-pick="ringza">Join</a></li>
-        <li><span class="left num" data-left="slotza">10</span><div><h3>Slotza</h3><p>Your own booking page: customers pick a free time and book themselves in.</p></div><span class="meta">For anyone who takes bookings</span><a class="btn" href="#join" data-pick="slotza">Join</a></li>
-        <li><span class="left num" data-left="multichat">10</span><div><h3>Multi-chat</h3><p>Twitch, Kick, YouTube and TikTok LIVE chat in one window.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="multichat">Join</a></li>
-        <li><span class="left num" data-left="games">10</span><div><h3>TikTok LIVE games</h3><p>Games your viewers play with likes, comments and gifts, with their names on screen.</p></div><span class="meta">For TikTok streamers</span><a class="btn" href="#join" data-pick="games">Join</a></li>
-        <li><span class="left num" data-left="overlays">10</span><div><h3>Overlays</h3><p>Matching alerts, goal bars and scenes for TikTok LIVE Studio and OBS.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="overlays">Join</a></li>
+        <li><span class="left num">01</span><div><h3>Stockly</h3><p>A shared list of what’s in the house, with expiry dates and the shopping list.</p></div><span class="meta">For households</span><a class="btn" href="#join" data-pick="stockly">Join</a></li>
+        <li><span class="left num">02</span><div><h3>Ringza</h3><p>Miss a call and Ringza texts the caller back, answers questions and books them in.</p></div><span class="meta">For salons, clinics and trades</span><a class="btn" href="#join" data-pick="ringza">Join</a></li>
+        <li><span class="left num">03</span><div><h3>Slotza</h3><p>Your own booking page: customers pick a free time and book themselves in.</p></div><span class="meta">For anyone who takes bookings</span><a class="btn" href="#join" data-pick="slotza">Join</a></li>
+        <li><span class="left num">04</span><div><h3>Multi-chat</h3><p>Twitch, Kick, YouTube and TikTok LIVE chat in one window.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="multichat">Join</a></li>
+        <li><span class="left num">05</span><div><h3>TikTok LIVE games</h3><p>Games your viewers play with likes, comments and gifts, with their names on screen.</p></div><span class="meta">For TikTok streamers</span><a class="btn" href="#join" data-pick="games">Join</a></li>
+        <li><span class="left num">06</span><div><h3>Overlays</h3><p>Matching alerts, goal bars and scenes for TikTok LIVE Studio and OBS.</p></div><span class="meta">For streamers</span><a class="btn" href="#join" data-pick="overlays">Join</a></li>
       </ol>
     </div>
   </section>
@@ -116,21 +116,11 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const NAMES = { stockly: "Stockly", ringza: "Ringza", slotza: "Slotza", multichat: "Multi-chat", games: "TikTok LIVE games", overlays: "Overlays" };
-  let left = {};
   const product = () => document.querySelector("input[name=product]:checked")?.value || "";
   function sync() {
     const p = product();
     $("#handleF").hidden = !(p === "games" || p === "overlays");
-    $("#bgo").textContent = p && left[p] === 0 ? "Join the waiting list" : "Claim my tester spot";
   }
-  async function spots() {
-    try {
-      left = (await (await fetch("/api/beta/spots", { cache: "no-store" })).json()).left;
-      document.querySelectorAll("[data-left]").forEach((el) => (el.textContent = left[el.dataset.left] ?? el.textContent));
-      sync();
-    } catch {}
-  }
-  spots();
   const q = new URLSearchParams(location.search).get("p");
   const pick = (p) => { const r = document.querySelector(`input[name=product][value="${p}"]`); if (r) { r.checked = true; sync(); } };
   if (q) pick(q);
@@ -138,7 +128,7 @@
   $("#sel").addEventListener("change", sync);
 
   function done(p, j) {
-    const next = j.status === "waitlist" ? "All 10 spots are taken, so you’re on the waiting list. If one opens, we’ll message you."
+    const next = j.status === "waitlist" ? "You’re on the waiting list. We’ll message you."
       : j.status === "pending" ? "We’ll switch you on within one working day and send you the details."
       : p === "multichat" ? "Open Multi-chat and follow the setup. It asks for this code to connect TikTok."
       : `Open ${NAMES[p]} and make your account.`;
@@ -147,7 +137,6 @@
       <p class="fine">${next}</p>${j.code ? `<p class="fine">Your tester code, for feedback${p === "multichat" ? " and TikTok" : ""}:</p><div class="code">${esc(j.code)}</div>` : ""}
       <div class="row">${open}${j.code ? `<a class="btn" href="/beta/feedback/?c=${encodeURIComponent(j.code)}">Your feedback page</a>` : ""}</div>
       <p class="fine">We’ll check in on day 1, 3 and 7. Two questions each time.</p></div>`;
-    spots();
   }
 
   $("#bf").addEventListener("submit", async (e) => {
@@ -158,7 +147,7 @@
     if (!name) { msg.textContent = "Add your name."; $("#bn").focus(); return; }
     if (p === "games" && !handle) { msg.textContent = "Add your TikTok username, so we can switch the games on for you."; $("#bh").focus(); return; }
     if (contact.length < 3) { msg.textContent = "Add a WhatsApp number or email so we can reach you."; $("#bc").focus(); return; }
-    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Saving your spot";
+    msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Signing you up";
     try {
       const url = p === "multichat" ? "/api/multichat/beta" : "/api/beta/join";
       const body = p === "multichat" ? { name, handle, platforms: ["Other"], contact, website: $("#bw").value } : { product: p, name, handle, contact, website: $("#bw").value };

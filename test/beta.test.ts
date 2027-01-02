@@ -21,7 +21,7 @@ test("beta check-ins fall on separate days", () => {
 });
 
 test("beta: signup per product, paid products wait for the owner, feedback by code", async () => {
-  assert.equal((await call("GET", "/api/beta/spots")).json.left.ringza, 10);
+  assert.equal((await call("GET", "/api/beta/spots")).json.betaDay, "2027-01-04");
   assert.equal((await call("POST", "/api/beta/join", { product: "nope", name: "A", contact: "a@example.com" })).status, 400);
   assert.equal((await call("POST", "/api/beta/join", { product: "games", name: "A", contact: "a@example.com" })).status, 400); // needs a TikTok username
 
@@ -31,7 +31,9 @@ test("beta: signup per product, paid products wait for the owner, feedback by co
   assert.equal(again.json.code, rz.json.code);
   const gm = await call("POST", "/api/beta/join", { product: "games", name: "Sipho", handle: "@Sipho.Live", contact: "0821234567" }, "10.2.0.3");
   assert.equal(gm.json.status, "pending");
-  assert.equal((await call("GET", "/api/beta/spots")).json.left.ringza, 9);
+  // No spot limit: the eleventh Ringza tester still gets straight in
+  await run("INSERT INTO beta_testers (id, product, name, contact, code, status, created_at) SELECT 'bt_fill' || value, 'ringza', 'F', 'f' || value || '@example.com', 'BT-FILL' || value, 'in', datetime('now') FROM json_each('[1,2,3,4,5,6,7,8,9,10]')");
+  assert.equal((await call("POST", "/api/beta/join", { product: "ringza", name: "Late", contact: "late@example.com" }, "10.2.0.4")).json.status, "in");
 
   // Feedback: day 1 once it's a day old
   await run("UPDATE beta_testers SET created_at=? WHERE code=?", ago(1.5), rz.json.code);

@@ -13,7 +13,8 @@ export const MULTICHAT_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mc_pins (room TEXT PRIMARY KEY, payload TEXT NOT NULL, at TEXT NOT NULL)",
 ].join(";\n") + ";";
 
-export const MC_SPOTS = 10;
+/** Beta day: no spot limit any more; the waitlist column stays for older rows. */
+export const MC_BETA_DAY = "2027-01-04";
 export const PLATFORMS = ["TikTok", "Twitch", "YouTube", "Kick", "Other"] as const;
 
 export class McError extends Error { constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 502, msg: string) { super(msg); } }
@@ -41,13 +42,12 @@ export async function testerByCode(code: string) {
   if (!c) return undefined;
   return get<{ id: string; name: string }>("SELECT id, name FROM mc_testers WHERE code=? AND revoked=0 AND waitlist=0", c);
 }
-const taken = async () => (await get<{ n: number }>("SELECT COUNT(*) AS n FROM mc_testers WHERE waitlist=0 AND revoked=0"))?.n ?? 0;
 
 /* ---------- Public: signup, code check, show-on-stream relay, Kick lookup ---------- */
 export const mcPublic = new Hono();
 mcPublic.onError(onError);
 
-mcPublic.get("/beta", async (c) => { const n = await taken(); return c.json({ spots: MC_SPOTS, left: Math.max(0, MC_SPOTS - n) }); });
+mcPublic.get("/beta", (c) => c.json({ betaDay: MC_BETA_DAY }));
 
 mcPublic.post("/beta", async (c) => {
   const b = z.object({
@@ -61,7 +61,7 @@ mcPublic.post("/beta", async (c) => {
   limit("mcbeta:" + ipOf(c), 3, 60, "You've signed up already. WhatsApp +27 67 407 2899 if something went wrong.");
   const dupe = await get<{ code: string | null; waitlist: number }>("SELECT code, waitlist FROM mc_testers WHERE lower(contact)=lower(?) AND revoked=0", b.contact);
   if (dupe) return c.json({ ok: true, again: true, waitlist: !!dupe.waitlist, code: dupe.code });
-  const full = (await taken()) >= MC_SPOTS;
+  const full = false;
   const code = full ? null : "MC-" + newToken().replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
   await run("INSERT INTO mc_testers (id, name, handle, platforms, contact, note, code, waitlist, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
     newId("mct"), b.name, b.handle.replace(/^@/, ""), b.platforms.join(","), b.contact, b.note, code, full ? 1 : 0, now());
@@ -111,7 +111,7 @@ mcPublic.get("/kick/:slug", async (c) => {
 /* ---------- Owner: the testers list (needs the backend login) ---------- */
 export const mcOwner = new Hono();
 mcOwner.onError(onError);
-mcOwner.get("/", async (c) => c.json({ spots: MC_SPOTS, testers: await all("SELECT id, name, handle, platforms, contact, note, code, waitlist, revoked, created_at FROM mc_testers ORDER BY waitlist, created_at") }));
+mcOwner.get("/", async (c) => c.json({ betaDay: MC_BETA_DAY, testers: await all("SELECT id, name, handle, platforms, contact, note, code, waitlist, revoked, created_at FROM mc_testers ORDER BY waitlist, created_at") }));
 mcOwner.post("/:id/revoke", async (c) => {
   const r = await run("UPDATE mc_testers SET revoked=1 WHERE id=?", c.req.param("id"));
   if (!r.changes) throw new McError(404, "Tester not found.");

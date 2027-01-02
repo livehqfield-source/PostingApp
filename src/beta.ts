@@ -17,7 +17,8 @@ export const BETA_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS beta_feedback (id TEXT PRIMARY KEY, tester_id TEXT NOT NULL, product TEXT NOT NULL, day INTEGER NOT NULL, answers TEXT NOT NULL, created_at TEXT NOT NULL)",
 ].join(";\n") + ";";
 
-export const BETA_SPOTS = 10;
+/** Beta day: everyone who signs up gets in (no spot limit). */
+export const BETA_DAY = "2027-01-04";
 export const PRODUCTS: Record<string, { name: string; open: boolean; app: string }> = {
   stockly: { name: "Stockly", open: true, app: "/apps/stockly/" },
   ringza: { name: "Ringza", open: true, app: "/apps/ringza/" },
@@ -51,7 +52,6 @@ const plain = (max: number) => z.string().trim().max(max).refine((v) => !/[<>]/.
 const cleanCode = (s: string) => s.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
 const newCode = (p: string) => p + newToken().replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
-const taken = async (product: string) => (await get<{ n: number }>("SELECT COUNT(*) AS n FROM beta_testers WHERE product=? AND status IN ('in','pending')", product))?.n ?? 0;
 
 /** The check-in that is due for someone who signed up at `created` (the latest one reached), or none. */
 export function dueCheckin(created: string, at = Date.now()) {
@@ -74,11 +74,7 @@ betaPublic.onError(onError);
 
 betaPublic.get("/spots", async (c) => {
   c.header("Cache-Control", "no-store");
-  const rows = await all<{ product: string; n: number }>("SELECT product, COUNT(*) AS n FROM beta_testers WHERE status IN ('in','pending') GROUP BY product");
-  const mc = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM mc_testers WHERE waitlist=0 AND revoked=0"))?.n ?? 0;
-  const left: Record<string, number> = { multichat: Math.max(0, BETA_SPOTS - mc) };
-  for (const p of Object.keys(PRODUCTS)) left[p] = Math.max(0, BETA_SPOTS - (rows.find((r) => r.product === p)?.n ?? 0));
-  return c.json({ spots: BETA_SPOTS, left });
+  return c.json({ betaDay: BETA_DAY });
 });
 
 betaPublic.post("/join", async (c) => {
@@ -95,7 +91,7 @@ betaPublic.post("/join", async (c) => {
   const dupe = await get<{ code: string; status: string }>("SELECT code, status FROM beta_testers WHERE product=? AND lower(contact)=lower(?) AND status<>'revoked'", b.product, b.contact);
   const p = PRODUCTS[b.product];
   if (dupe) return c.json({ ok: true, again: true, status: dupe.status, code: dupe.code, app: p.app });
-  const status = (await taken(b.product)) >= BETA_SPOTS ? "waitlist" : p.open ? "in" : "pending";
+  const status = p.open ? "in" : "pending";
   const code = newCode("BT-");
   await run("INSERT INTO beta_testers (id, product, name, handle, contact, note, code, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
     newId("bt"), b.product, b.name, b.handle.replace(/^@/, ""), b.contact, b.note, code, status, now());
@@ -166,7 +162,7 @@ betaOwner.get("/", async (c) => {
     "SELECT k.tester_id, k.day, k.at, COALESCE(t.name, m.name) AS name, COALESCE(t.contact, m.contact) AS contact, COALESCE(t.code, m.code) AS code, COALESCE(t.product, 'multichat') AS product FROM beta_checkins k LEFT JOIN beta_testers t ON t.id=k.tester_id LEFT JOIN mc_testers m ON m.id=k.tester_id WHERE k.done=0 AND k.channel='whatsapp' ORDER BY k.at");
   const feedback = await all(
     "SELECT f.id, f.product, f.day, f.answers, f.created_at, COALESCE(t.name, m.name) AS name FROM beta_feedback f LEFT JOIN beta_testers t ON t.id=f.tester_id LEFT JOIN mc_testers m ON m.id=f.tester_id ORDER BY f.created_at DESC LIMIT 60");
-  return c.json({ spots: BETA_SPOTS, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback });
+  return c.json({ betaDay: BETA_DAY, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback });
 });
 betaOwner.post("/checkins/:id/:day/done", async (c) => {
   await run("UPDATE beta_checkins SET done=1 WHERE tester_id=? AND day=?", c.req.param("id"), Number(c.req.param("day")));

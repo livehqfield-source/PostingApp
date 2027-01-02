@@ -13,8 +13,8 @@ const call = async (method: string, path: string, body?: unknown, ip = "10.1.0.1
 };
 const signup = (n: number, extra: Record<string, unknown> = {}) => call("POST", "/api/multichat/beta", { name: "Streamer " + n, handle: "@s" + n, platforms: ["TikTok", "Twitch"], contact: `s${n}@example.com`, note: "Fortnite", ...extra }, "10.2.0." + n);
 
-test("Multi-chat beta: 10 spots with codes, then a waiting list; codes unlock TikTok", async () => {
-  assert.deepEqual((await call("GET", "/api/multichat/beta")).json, { spots: 10, left: 10 });
+test("Multi-chat beta: codes for everyone (no spot limit); codes unlock TikTok", async () => {
+  assert.deepEqual((await call("GET", "/api/multichat/beta")).json, { betaDay: "2027-01-04" });
   assert.equal((await call("POST", "/api/multichat/beta", { name: "X", platforms: [], contact: "x@example.com" }, "10.3.0.1")).status, 400);
   assert.equal((await call("POST", "/api/multichat/beta", { name: "<b>X</b>", platforms: ["Kick"], contact: "x@example.com" }, "10.3.0.2")).status, 400);
   assert.equal((await call("POST", "/api/multichat/beta", { name: "Bot", platforms: ["Kick"], contact: "bot@example.com", website: "spam" }, "10.3.0.3")).status, 400);
@@ -22,12 +22,11 @@ test("Multi-chat beta: 10 spots with codes, then a waiting list; codes unlock Ti
   const codes: string[] = [];
   for (let i = 1; i <= 10; i++) { const r = await signup(i); assert.equal(r.status, 200); assert.equal(r.json.waitlist, false); assert.match(r.json.code, /^MC-[A-Z0-9]{8}$/); codes.push(r.json.code); }
   assert.equal(new Set(codes).size, 10);
-  assert.equal((await call("GET", "/api/multichat/beta")).json.left, 0);
   // Signing up again with the same contact gives the same code back, not a second spot
   const again = await call("POST", "/api/multichat/beta", { name: "Streamer 1", platforms: ["TikTok"], contact: "S1@example.com" }, "10.4.0.1");
   assert.equal(again.json.again, true); assert.equal(again.json.code, codes[0]);
   const late = await signup(11);
-  assert.equal(late.json.waitlist, true); assert.equal(late.json.code, null);
+  assert.equal(late.json.waitlist, false); assert.match(late.json.code, /^MC-/); // the eleventh still gets in
 
   // The setup's code check
   assert.equal((await call("GET", "/api/multichat/check?code=" + codes[3])).json.name, "Streamer 4");
@@ -49,6 +48,8 @@ test("Multi-chat beta: 10 spots with codes, then a waiting list; codes unlock Ti
 });
 
 test("Multi-chat: owner can remove and let in testers", async () => {
+  // Someone left on the waiting list from before beta day
+  await run("INSERT INTO mc_testers (id, name, contact, code, waitlist, created_at) VALUES ('mct_old','Streamer W','w@example.com',NULL,1,?)", new Date().toISOString());
   const su = await call("POST", "/api/auth/signup", { name: "Owner", email: "owner@example.com", password: "correct horse battery" }, "10.9.0.1");
   assert.equal(su.status, 200);
   const list = await call("GET", "/api/mc-testers", undefined, "10.9.0.1", su.cookie);
@@ -56,11 +57,9 @@ test("Multi-chat: owner can remove and let in testers", async () => {
   const first = list.json.testers.find((t: any) => t.name === "Streamer 1"), waiting = list.json.testers.find((t: any) => t.waitlist);
   assert.equal((await call("POST", `/api/mc-testers/${first.id}/revoke`, {}, "10.9.0.1", su.cookie)).status, 200);
   assert.equal((await call("GET", "/api/multichat/check?code=" + first.code)).status, 404);
-  assert.equal((await call("GET", "/api/multichat/beta")).json.left, 1);
   const inn = await call("POST", `/api/mc-testers/${waiting.id}/accept`, {}, "10.9.0.1", su.cookie);
   assert.match(inn.json.code, /^MC-/);
-  assert.equal((await call("GET", "/api/multichat/check?code=" + inn.json.code)).json.name, "Streamer 11");
-  assert.equal((await call("GET", "/api/multichat/beta")).json.left, 0);
+  assert.equal((await call("GET", "/api/multichat/check?code=" + inn.json.code)).json.name, "Streamer W");
 });
 
 test("Multi-chat: show-on-stream relay from the dock to the overlay", async () => {

@@ -492,14 +492,14 @@ const MC_FEATS=[
  ['🧩','Runs as an OBS dock, or just a browser tab','Next to OBS, Streamlabs, TikTok LIVE Studio or anything else.'],
 ];
 function pluginsView(){
-  return `<div class="ghero" style="grid-template-columns:minmax(0,1fr)"><div><span class="pill">Plugin · Beta · 10 testers</span><h1>Multi-chat</h1>
+  return `<div class="ghero" style="grid-template-columns:minmax(0,1fr)"><div><span class="pill">Plugin · Beta day Mon 4 Jan</span><h1>Multi-chat</h1>
   <p class="lead" style="max-width:720px">TikTok doesn't work with anything, so I built a multi-chat that does. Kick, TikTok, YouTube and Twitch chat in one window, with your viewers from every platform added up live.</p>
   <div class="pdots"><span><i style="background:#fe2c55"></i>TikTok</span><span><i style="background:#9146ff"></i>Twitch</span><span><i style="background:#ff3b3b"></i>YouTube</span><span><i style="background:#53fc18"></i>Kick</span></div>
   <div class="row" style="margin-top:16px"><a class="btn" href="#mcjoin">Get a tester spot</a><a class="btn ghost" href="/plugins/multichat/" target="_blank" rel="noopener">Open Multi-chat</a><a class="btn ghost" href="/multi-chat/">See the full page</a></div></div></div>
   <div class="plg"><div><h2>What it does</h2><ul class="feat">${MC_FEATS.map(f=>`<li><span class="ic" aria-hidden="true">${f[0]}</span><div><b>${f[1]}</b><span>${f[2]}</span></div></li>`).join('')}</ul>
   <div class="warnbox" style="margin-top:14px"><b style="color:var(--ink)">Coming during the beta:</b> type once and send it to one chat or every chat at the same time. TikTok doesn't let outside apps post into LIVE chat, so TikTok stays read-only. Tell me what you'd want next.</div></div>
   <div id="mcjoin"><div class="panel"><h2 style="margin-bottom:6px">Here's the deal</h2>
-  <p style="margin:0">Only <b>10 spots</b>. Testers get a <b>free lifetime copy</b>. All you do is use it on your streams and tell me what breaks.</p>
+  <p style="margin:0">Beta day is <b>Monday 4 January</b>, open to everyone. Testers get a <b>free lifetime copy</b>. All you do is use it on your streams and tell me what breaks.</p>
   <div class="spots" id="mcspots" aria-hidden="true">${'<i></i>'.repeat(10)}</div><p class="note" id="mcleft" style="margin:0">Checking spots…</p>
   <div id="mcbox">${mcForm()}</div></div>
   <p class="note" style="margin-top:12px">Twitch, Kick and YouTube work for anyone who opens Multi-chat. TikTok needs a tester code while it's in beta. Questions? <a href="https://wa.me/27674072899?text=${encodeURIComponent('Hi HQ Live, a question about the Multi-chat beta:')}" target="_blank" rel="noopener">WhatsApp us</a>.</p></div></div>`;
@@ -514,15 +514,12 @@ function mcForm(){return `<form class="mcform" id="mcf" novalidate>
   <button class="btn" type="submit" style="margin-top:16px;width:100%">Claim my tester spot</button>
   <p class="note" style="margin:10px 0 0">I only use this to run the beta and send you your copy.</p></form>`}
 async function loadSpots(){
-  try{const j=await (await fetch('/api/multichat/beta',{cache:'no-store'})).json();const l=$('#mcleft');if(!l)return;
-    document.querySelectorAll('#mcspots i').forEach((x,i)=>x.classList.toggle('gone',i>=j.left));
-    l.textContent=j.left?`${j.left} of ${j.spots} spots left`:'All 10 spots are taken. Sign up for the waiting list: you\'re next if a tester drops out.';
-    const b=$('#mcf button[type=submit]');if(b&&!j.left)b.textContent='Join the waiting list';
-  }catch{const l=$('#mcleft');if(l)l.textContent=''}
+  const l=$('#mcleft');if(l)l.textContent='Beta day: Monday 4 January. No spot limit.';
+  const d=$('#mcspots');if(d)d.hidden=true;
 }
 function mcDone(j){
   const box=$('#mcbox');if(!box)return;
-  if(j.waitlist){box.innerHTML=`<h3 style="margin-top:14px">You're on the waiting list</h3><p class="note">${j.again?'You signed up already. ':''}All 10 spots are taken right now. If one opens up, I'll message you. Meanwhile Multi-chat works for Twitch, Kick and YouTube without a code: <a href="/plugins/multichat/" target="_blank" rel="noopener">open it</a>.</p>`;return}
+  if(j.waitlist){box.innerHTML=`<h3 style="margin-top:14px">You're on the waiting list</h3><p class="note">${j.again?'You signed up already. ':''}I'll message you. Meanwhile Multi-chat works for Twitch, Kick and YouTube without a code: <a href="/plugins/multichat/" target="_blank" rel="noopener">open it</a>.</p>`;return}
   box.innerHTML=`<h3 style="margin-top:14px">${j.again?'Welcome back: here\'s your code again':'You\'re in! 🎉'}</h3><p class="note" style="margin:6px 0 0">Your tester code. Keep it: Multi-chat asks for it to connect TikTok.</p>
   <div class="codebox" id="mccode">${esc(j.code||'')}</div><div class="row"><button class="btn ghost" type="button" id="mccopy">Copy code</button><a class="btn" href="/plugins/multichat/" target="_blank" rel="noopener">Open Multi-chat</a></div>
   <ol class="note" style="padding-left:20px;margin-top:14px"><li>Open Multi-chat and follow the setup. It checks each account for you.</li><li>Add it to OBS as a dock (the setup shows how), or keep it open in a browser tab.</li><li>Stream with it, and WhatsApp me what breaks or what you'd change.</li></ol>`;
