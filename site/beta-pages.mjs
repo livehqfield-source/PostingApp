@@ -68,9 +68,8 @@ const page = (p) => `<!DOCTYPE html>
 <a class="skip" href="#main">Skip to the page</a>
 <header class="nav">
   <div class="container">
-    <a class="mark" href="/beta/">HQ Live beta</a>
-    <nav class="nav-links" aria-label="Beta">
-      <a href="/beta/">All betas</a>
+    <a class="mark" href="/beta/${p.slug}/">${esc(p.name)} beta</a>
+    <nav class="nav-links" aria-label="${esc(p.name)} beta">
       <a class="btn" href="${p.full}">View full site</a>
     </nav>
   </div>
@@ -133,11 +132,11 @@ const page = (p) => `<!DOCTYPE html>
 <footer class="foot">
   <div class="container">
     <div>
-      <a class="mark" href="/beta/">HQ Live beta</a>
-      <p>Made by HQ Live. Not made by, or connected to, TikTok, Twitch, Kick or YouTube.</p>
+      <a class="mark" href="/beta/${p.slug}/">${esc(p.name)} beta</a>
+      <p>${esc(p.name)} is made by HQ Live. Not made by, or connected to, TikTok, Twitch, Kick or YouTube.</p>
     </div>
     <ul>
-      ${P.filter((x) => x !== p).map((x) => `<li><a href="/beta/${x.slug}/">${esc(x.name)} beta</a></li>`).join("\n      ")}
+      <li><a href="${p.full}">View full site</a></li>
       <li><a href="https://wa.me/27674072899" target="_blank" rel="noopener">WhatsApp us</a></li>
       <li><a href="/privacy">Privacy</a></li>
     </ul>
