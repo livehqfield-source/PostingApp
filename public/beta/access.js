@@ -53,7 +53,7 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "Enter your email address."; $("#ae").setAttribute("aria-invalid", "true"); $("#ae").focus(); return; }
     $("#ae").removeAttribute("aria-invalid"); msg.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Opening your beta";
     try {
-      show(await api("POST", "/access", { product, email, website: $("#aw").value }));
+      show(await api("POST", "/access", { product, email, news: $("#an").checked, website: $("#aw").value }));
       $("#access").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       msg.textContent = err.message; go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Get beta access";

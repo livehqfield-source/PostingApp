@@ -14,6 +14,8 @@ import { newToken, clientIp } from "./security.js";
 export const BETA_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS beta_testers (id TEXT PRIMARY KEY, product TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', code TEXT UNIQUE NOT NULL, status TEXT NOT NULL, grant_code TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS beta_checkins (tester_id TEXT NOT NULL, day INTEGER NOT NULL, channel TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, PRIMARY KEY (tester_id, day))",
+  // Who agreed to hear about launches after the beta, when, and the exact words they agreed to (proof of consent)
+  "CREATE TABLE IF NOT EXISTS beta_consent (contact TEXT NOT NULL, product TEXT NOT NULL, agreed INTEGER NOT NULL, wording TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (contact, product))",
   "CREATE TABLE IF NOT EXISTS beta_feedback (id TEXT PRIMARY KEY, tester_id TEXT NOT NULL, product TEXT NOT NULL, day INTEGER NOT NULL, answers TEXT NOT NULL, created_at TEXT NOT NULL)",
 ].join(";\n") + ";";
 
@@ -101,6 +103,16 @@ betaPublic.post("/join", async (c) => {
   return c.json({ ok: true, status, code, app: p.app });
 });
 
+/* ---------- Consent to hear from us after the beta ---------- */
+/** The tick box's words, exactly as the pages show them. */
+export const newsWording = (productName: string) => `Email me when ${productName} launches, and about other HQ Live products. Unsubscribe any time.`;
+/** Save the tick box. A yes is never turned back into a no by a later sign-up without the tick. */
+export async function recordConsent(contact: string, product: string, agreed: boolean, wording?: string) {
+  const name = product === "multichat" ? "Multi-chat" : PRODUCTS[product]?.name ?? product;
+  await run("INSERT INTO beta_consent (contact, product, agreed, wording, at) VALUES (?,?,?,?,?) ON CONFLICT(contact, product) DO UPDATE SET agreed=1, wording=excluded.wording, at=excluded.at WHERE excluded.agreed=1 AND beta_consent.agreed=0",
+    contact.trim().toLowerCase(), product, agreed ? 1 : 0, wording ?? newsWording(name), now());
+}
+
 /* ---------- Beta pages (/beta/<product>/): an email is all it takes ---------- */
 const OVERLAY_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newOverlayKey = () => "HQ-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => OVERLAY_ABC[x % OVERLAY_ABC.length]).join("").replace(/(.{4})/, "$1-");
@@ -123,6 +135,7 @@ betaPublic.post("/access", async (c) => {
   const b = z.object({
     product: z.enum(["multichat", ...Object.keys(PRODUCTS)] as [string, ...string[]], { message: "Pick a product." }),
     email: z.string().trim().toLowerCase().max(120).refine(isEmail, "Enter your email address."),
+    news: z.boolean().default(false),
     website: z.string().max(0, "Leave that field empty.").default(""), // honeypot
   }).parse(await c.req.json());
   if (betaOver()) throw new BetaError(403, "The beta week has ended. Thanks for your interest: WhatsApp +27 67 407 2899 and we'll tell you when it opens.");
@@ -133,6 +146,7 @@ betaPublic.post("/access", async (c) => {
     let code = d?.code ?? "";
     if (d && !code) { code = newCode("MC-"); await run("UPDATE mc_testers SET code=?, waitlist=0 WHERE id=?", code, d.id); }
     if (!d) { code = newCode("MC-"); await run("INSERT INTO mc_testers (id, name, handle, platforms, contact, note, code, waitlist, created_at) VALUES (?,?,?,?,?,?,?,0,?)", newId("mct"), name, "", "", b.email, "beta page", code, now()); }
+    await recordConsent(b.email, "multichat", b.news);
     return c.json({ ok: true, again: !!d, ...(await accessView(code))! });
   }
   const d = await get<Row>("SELECT id, product, name, handle, contact, code, status, grant_code, created_at FROM beta_testers WHERE product=? AND lower(contact)=? AND status<>'revoked'", b.product, b.email);
@@ -143,6 +157,7 @@ betaPublic.post("/access", async (c) => {
   } else if (d.status !== "in") {
     await run("UPDATE beta_testers SET status='in', created_at=? WHERE id=?", now(), d.id);
   }
+  await recordConsent(b.email, b.product, b.news);
   // Overlays: an all-themes key straight away, taken back when the week ends
   if (b.product === "overlays" && !d?.grant_code) {
     const key = newOverlayKey();
@@ -234,12 +249,27 @@ export async function betaCheckins(mail: ((to: string, subject: string, html: st
 export const betaOwner = new Hono();
 betaOwner.onError(onError);
 betaOwner.get("/", async (c) => {
-  const testers = await all("SELECT id, product, name, handle, contact, note, code, status, grant_code, created_at, (SELECT COUNT(*) FROM beta_feedback f WHERE f.tester_id=beta_testers.id) AS feedback FROM beta_testers ORDER BY created_at DESC");
+  const testers = await all("SELECT id, product, name, handle, contact, note, code, status, grant_code, created_at, (SELECT COUNT(*) FROM beta_feedback f WHERE f.tester_id=beta_testers.id) AS feedback, COALESCE((SELECT agreed FROM beta_consent k WHERE k.contact=lower(beta_testers.contact) AND k.product=beta_testers.product), 0) AS news FROM beta_testers ORDER BY created_at DESC");
   const checkins = await all(
     "SELECT k.tester_id, k.day, k.at, COALESCE(t.name, m.name) AS name, COALESCE(t.contact, m.contact) AS contact, COALESCE(t.code, m.code) AS code, COALESCE(t.product, 'multichat') AS product FROM beta_checkins k LEFT JOIN beta_testers t ON t.id=k.tester_id LEFT JOIN mc_testers m ON m.id=k.tester_id WHERE k.done=0 AND k.channel='whatsapp' ORDER BY k.at");
   const feedback = await all(
     "SELECT f.id, f.product, f.day, f.answers, f.created_at, COALESCE(t.name, m.name) AS name FROM beta_feedback f LEFT JOIN beta_testers t ON t.id=f.tester_id LEFT JOIN mc_testers m ON m.id=f.tester_id ORDER BY f.created_at DESC LIMIT 60");
   return c.json({ betaDay: BETA_DAY, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback });
+});
+/** Every tester's email (or WhatsApp) as a spreadsheet, with who agreed to hear about launches. */
+betaOwner.get("/export.csv", async (c) => {
+  const rows = await all<Record<string, string | number | null>>(
+    "SELECT t.contact, t.product, t.name, t.status, t.created_at, k.agreed, k.at AS agreed_at FROM beta_testers t LEFT JOIN beta_consent k ON k.contact=lower(t.contact) AND k.product=t.product " +
+    "UNION ALL SELECT m.contact, 'multichat', m.name, CASE WHEN m.revoked=1 THEN 'revoked' WHEN m.waitlist=1 THEN 'waitlist' ELSE 'in' END, m.created_at, k.agreed, k.at FROM mc_testers m LEFT JOIN beta_consent k ON k.contact=lower(m.contact) AND k.product='multichat' " +
+    "ORDER BY 5 DESC");
+  const cell = (v: unknown) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const name = (p: string) => (p === "multichat" ? "Multi-chat" : PRODUCTS[p]?.name ?? p);
+  const lines = [["Email or contact", "Product", "Name", "Agreed to launch news", "Agreed at", "Status", "Signed up"].join(",")]
+    .concat(rows.map((r) => [r.contact, name(String(r.product)), r.name, r.agreed ? "yes" : "no", r.agreed ? r.agreed_at : "", r.status, String(r.created_at ?? "").slice(0, 10)].map(cell).join(",")));
+  c.header("Content-Type", "text/csv; charset=utf-8");
+  c.header("Content-Disposition", `attachment; filename="hq-live-beta-testers-${now().slice(0, 10)}.csv"`);
+  c.header("Cache-Control", "no-store");
+  return c.body("\ufeff" + lines.join("\r\n") + "\r\n");
 });
 betaOwner.post("/checkins/:id/:day/done", async (c) => {
   await run("UPDATE beta_checkins SET done=1 WHERE tester_id=? AND day=?", c.req.param("id"), Number(c.req.param("day")));

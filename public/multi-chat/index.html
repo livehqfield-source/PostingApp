@@ -55,10 +55,11 @@
               </div>
             </fieldset>
             <div class="field"><label for="mcc">WhatsApp, email or Discord name</label><input type="text" id="mcc" maxlength="120" required></div>
+            <label class="tick"><input type="checkbox" id="mcnews"><span>Tell me when Multi-chat launches, and about other HQ Live products. Unsubscribe any time.</span></label>
             <input class="hp" type="text" id="mcw" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button class="btn btn--primary" type="submit" id="mcgo">Join the beta</button>
             <p class="msg" id="mcmsg" role="alert"></p>
-            <p class="fine">We only use this to run the beta and send you your copy.</p>
+            <p class="fine">We use this to run the beta and send you your copy, and only send launch news if you tick the box.</p>
           </form>
         </div>
       </div>
@@ -172,7 +173,7 @@
   $("#mcf").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = $("#mcmsg"), go = $("#mcgo");
-    const body = { name: $("#mcn").value.trim(), platforms: [...document.querySelectorAll("input[name=mcp]:checked")].map((x) => x.value), contact: $("#mcc").value.trim(), website: $("#mcw").value };
+    const body = { name: $("#mcn").value.trim(), platforms: [...document.querySelectorAll("input[name=mcp]:checked")].map((x) => x.value), contact: $("#mcc").value.trim(), news: $("#mcnews").checked, website: $("#mcw").value };
     $("#mcn").removeAttribute("aria-invalid"); $("#mcc").removeAttribute("aria-invalid");
     if (!body.name) { msg.textContent = "Add your name."; $("#mcn").setAttribute("aria-invalid", "true"); $("#mcn").focus(); return; }
     if (!body.platforms.length) { msg.textContent = "Tick where you stream."; return; }

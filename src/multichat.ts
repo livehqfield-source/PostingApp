@@ -3,6 +3,7 @@
 // the "show on stream" relay between the chat dock and the overlay, and a Kick channel lookup.
 // Twitch chat is read straight from Twitch in the streamer's browser and YouTube with the streamer's own key,
 // so neither goes through here.
+import { recordConsent } from "./beta.js";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { all, get, newId, run } from "./db.js";
@@ -56,10 +57,12 @@ mcPublic.post("/beta", async (c) => {
     platforms: z.array(z.enum(PLATFORMS)).min(1, "Tick where you stream.").max(5),
     contact: plain(120).pipe(z.string().min(3, "Add a WhatsApp number, email or Discord name so we can reach you.")),
     note: plain(400).default(""),
+    news: z.boolean().default(false),
     website: z.string().max(0, "Leave that field empty.").default(""), // honeypot
   }).parse(await c.req.json());
   limit("mcbeta:" + ipOf(c), 3, 60, "You've signed up already. WhatsApp +27 67 407 2899 if something went wrong.");
   const dupe = await get<{ code: string | null; waitlist: number }>("SELECT code, waitlist FROM mc_testers WHERE lower(contact)=lower(?) AND revoked=0", b.contact);
+  await recordConsent(b.contact, "multichat", b.news, "Tell me when Multi-chat launches, and about other HQ Live products. Unsubscribe any time.");
   if (dupe) return c.json({ ok: true, again: true, waitlist: !!dupe.waitlist, code: dupe.code });
   const full = false;
   const code = full ? null : "MC-" + newToken().replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();

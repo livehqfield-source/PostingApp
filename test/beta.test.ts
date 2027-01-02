@@ -107,3 +107,30 @@ test("beta pages: an email opens access straight away; games and overlays switch
     assert.equal((await get<{ revoked: number }>("SELECT revoked FROM overlay_keys WHERE code=?", ov.json.grant))!.revoked, 1);
   } finally { Date.now = realNow; }
 });
+
+test("beta pages: the launch-news tick box is saved with its wording, and the owner can download every email as CSV", async () => {
+  const realNow = Date.now;
+  Date.now = () => Date.parse("2027-01-05T10:00:00Z");
+  try {
+    await call("POST", "/api/beta/access", { product: "slotza", email: "yes@example.com", news: true }, "10.7.0.1");
+    await call("POST", "/api/beta/access", { product: "slotza", email: "no@example.com" }, "10.7.0.1");
+    // A later sign-up without the tick doesn't undo a yes
+    await call("POST", "/api/beta/access", { product: "slotza", email: "YES@example.com", news: false }, "10.7.0.1");
+    const yes = await get<{ agreed: number; wording: string }>("SELECT agreed, wording FROM beta_consent WHERE contact='yes@example.com' AND product='slotza'");
+    assert.equal(yes!.agreed, 1); assert.match(yes!.wording, /^Email me when Slotza launches/);
+    assert.equal((await get<{ agreed: number }>("SELECT agreed FROM beta_consent WHERE contact='no@example.com'"))!.agreed, 0);
+    await call("POST", "/api/multichat/beta", { name: "Kay", platforms: ["Kick"], contact: "kay@example.com", news: true }, "10.7.0.2");
+    assert.match((await get<{ wording: string }>("SELECT wording FROM beta_consent WHERE contact='kay@example.com' AND product='multichat'"))!.wording, /^Tell me when Multi-chat launches/);
+  } finally { Date.now = realNow; }
+
+  assert.equal((await call("GET", "/api/beta-testers/export.csv")).status, 401); // owner only
+  const li = await app.fetch(new Request("http://localhost/api/auth/login", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "10.9.0.2" }, body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery" }) }));
+  const cookie = li.headers.get("set-cookie")!.split(";")[0];
+  const res = await app.fetch(new Request("http://localhost/api/beta-testers/export.csv", { headers: { cookie, "cf-connecting-ip": "10.9.0.2" } }));
+  assert.equal(res.status, 200); assert.match(res.headers.get("content-type")!, /text\/csv/);
+  const csv = await res.text();
+  assert.match(csv, /Email or contact,Product,Name,Agreed to launch news/);
+  assert.match(csv, /yes@example\.com,Slotza,yes,yes,/);
+  assert.match(csv, /no@example\.com,Slotza,no,no,/);
+  assert.match(csv, /kay@example\.com,Multi-chat,Kay,yes,/);
+});
