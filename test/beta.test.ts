@@ -168,3 +168,24 @@ test("beta: testers go to the owner's Google Sheet (Apps Script), only when some
     assert.equal((await owner("GET", "")).json.sheet.last.ok, false);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("beta pages: the logged-in owner goes straight through, with no email and no tester row", async () => {
+  const li = await app.fetch(new Request("http://localhost/api/auth/login", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "10.9.0.4" }, body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery" }) }));
+  const cookie = li.headers.get("set-cookie")!.split(";")[0];
+  const req = async (path: string, c?: string, body?: unknown) => { const r = await app.fetch(new Request("http://localhost/api/beta-testers" + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(c ? { cookie: c } : {}), "cf-connecting-ip": "10.9.0.4" }, body: body ? JSON.stringify(body) : undefined })); return { status: r.status, json: await r.json() as any }; };
+  assert.equal((await req("/preview/ringza")).status, 401); // a visitor still needs an email
+  const before = (await req("", cookie)).json.testers.length;
+  const r = await req("/preview/ringza", cookie);
+  assert.equal(r.status, 200); assert.equal(r.json.owner, true); assert.equal(r.json.app, "/apps/ringza/");
+  const o1 = (await req("/preview/overlays", cookie)).json, o2 = (await req("/preview/overlays", cookie)).json;
+  assert.match(o1.grant, /^HQ-/); assert.equal(o1.grant, o2.grant); // one lasting key
+  const mc = (await req("/preview/multichat", cookie)).json;
+  const chk = await app.fetch(new Request("http://localhost/api/multichat/check?code=" + mc.code, { headers: { "cf-connecting-ip": "10.9.0.4" } }));
+  assert.equal(chk.status, 200); // the owner's Multi-chat code works
+  assert.equal((await req("/preview/games", cookie)).json.needsTikTok, true);
+  const g = await req("/preview/games/tiktok", cookie, { handle: "@hq.owner" });
+  assert.equal(g.status, 200); assert.match(g.json.grant, /^@hq\.owner until/);
+  assert.equal((await req("/preview/games", cookie)).json.needsTikTok, false);
+  assert.equal((await req("", cookie)).json.testers.length, before); // not on the tester list
+  assert.equal((await req("/preview/nope", cookie)).status, 404);
+});

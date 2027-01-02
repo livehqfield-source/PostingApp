@@ -41,7 +41,11 @@ const cleanCode = (s: string) => s.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "
 export async function testerByCode(code: string) {
   const c = cleanCode(code);
   if (!c) return undefined;
-  return get<{ id: string; name: string }>("SELECT id, name FROM mc_testers WHERE code=? AND revoked=0 AND waitlist=0", c);
+  const t = await get<{ id: string; name: string }>("SELECT id, name FROM mc_testers WHERE code=? AND revoked=0 AND waitlist=0", c);
+  if (t) return t;
+  // The owner's own code, from their beta page while logged in (see /api/beta-testers/preview)
+  const own = (await get<{ value: string }>("SELECT value FROM meta WHERE key='mc_owner_code'"))?.value;
+  return own && own === c ? { id: "owner", name: "Owner" } : undefined;
 }
 
 /* ---------- Public: signup, code check, show-on-stream relay, Kick lookup ---------- */

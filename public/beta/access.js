@@ -25,7 +25,14 @@
         e.preventDefault();
         const h = $("#th").value.trim();
         if (!h) { $("#tmsg").textContent = "Add your TikTok username."; return; }
-        try { show(await api("POST", `/access/${encodeURIComponent(v.code)}/tiktok`, { handle: h })); } catch (err) { $("#tmsg").textContent = err.message; }
+        try {
+          if (v.owner) {
+            const r = await fetch("/api/beta-testers/preview/games/tiktok", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle: h }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || "That didn’t work. Try again.");
+            show(j);
+          } else show(await api("POST", `/access/${encodeURIComponent(v.code)}/tiktok`, { handle: h }));
+        } catch (err) { $("#tmsg").textContent = err.message; }
       });
     } else if (product === "games" && v.grant) {
       box.innerHTML = `<div class="keybox"><p class="fine">The games are on for <b>${esc(v.grant.split(" ")[0])}</b> until the beta week ends.</p></div>`;
@@ -33,10 +40,16 @@
   }
 
   function show(v) {
-    try { localStorage.setItem(KEY, v.code); } catch {}
-    $("#gate").innerHTML = `<div class="done"><h3>You’re in</h3><p class="fine">Your ${esc(name)} beta is open below.</p><a class="btn btn--primary" href="#access">Go to your beta</a></div>`;
-    $("#code").textContent = v.code;
-    $("#fb").href = "/beta/feedback/?c=" + encodeURIComponent(v.code);
+    if (v.owner) {
+      $("#gate").innerHTML = `<div class="done"><h3>Owner preview</h3><p class="fine">You’re logged in to your HQ Live backend, so the beta opens without an email. You aren’t added to the tester list.</p><a class="btn btn--primary" href="#access">Go to the beta</a></div>`;
+      $("#code").textContent = "Owner preview";
+      const fb = $("#fb"); if (fb) fb.closest("p") ? (fb.closest("p").hidden = true) : (fb.hidden = true);
+    } else {
+      try { localStorage.setItem(KEY, v.code); } catch {}
+      $("#gate").innerHTML = `<div class="done"><h3>You’re in</h3><p class="fine">Your ${esc(name)} beta is open below.</p><a class="btn btn--primary" href="#access">Go to your beta</a></div>`;
+      $("#code").textContent = v.code;
+      $("#fb").href = "/beta/feedback/?c=" + encodeURIComponent(v.code);
+    }
     $("#open").href = v.app;
     extra(v);
     $("#access").hidden = false;
@@ -45,7 +58,13 @@
   const fromUrl = new URLSearchParams(location.search).get("c");
   let saved = fromUrl || "";
   try { saved = saved || localStorage.getItem(KEY) || ""; } catch {}
-  if (saved) api("GET", "/access/" + encodeURIComponent(saved)).then((v) => { if (v.product === product) show(v); }).catch(() => { try { localStorage.removeItem(KEY); } catch {} });
+  const fromSaved = () => { if (saved) api("GET", "/access/" + encodeURIComponent(saved)).then((v) => { if (v.product === product) show(v); }).catch(() => { try { localStorage.removeItem(KEY); } catch {} }); };
+  // Logged in to the backend? Then the owner goes straight through, with no email.
+  if (fromUrl) fromSaved();
+  else fetch("/api/beta-testers/preview/" + encodeURIComponent(product), { cache: "no-store", redirect: "manual" })
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((v) => { if (v && v.owner) show(v); else fromSaved(); })
+    .catch(fromSaved);
 
   $("#af").addEventListener("submit", async (e) => {
     e.preventDefault();

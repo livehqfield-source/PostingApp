@@ -258,6 +258,40 @@ betaOwner.get("/", async (c) => {
   const sheet = { url: await meta("beta_sheet_url"), token: await sheetToken(), last: last ? JSON.parse(last) : null };
   return c.json({ betaDay: BETA_DAY, products: PRODUCTS, checkinDays: CHECKINS, testers, checkins, feedback, sheet });
 });
+/** The owner's way in to a beta page while logged in to the backend: no email, and not added to the
+ *  tester list or the Google Sheet. Overlays get a lasting all-themes key; Multi-chat a lasting code. */
+async function ownerOnce(key: string, make: () => Promise<string>) {
+  let v = await meta(key);
+  if (!v) { v = await make(); await setMeta(key, v); }
+  return v;
+}
+betaOwner.get("/preview/:product", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const product = c.req.param("product");
+  const base = { product, code: "OWNER", status: "in", owner: true, needsTikTok: false, endsAt: BETA_END, over: betaOver() };
+  if (product === "multichat") return c.json({ ...base, code: await ownerOnce("mc_owner_code", async () => newCode("MC-")), app: "/plugins/multichat/", grant: "" });
+  const p = PRODUCTS[product];
+  if (!p) throw new BetaError(404, "No such beta.");
+  let grant = "";
+  if (product === "overlays") grant = await ownerOnce("beta_owner_overlay_key", async () => {
+    const k = newOverlayKey();
+    await run("INSERT INTO overlay_keys (code, theme, buyer, created_at) VALUES (?,?,?,?)", k, "*", "owner preview", now());
+    return k;
+  });
+  if (product === "games") grant = await meta("beta_owner_games");
+  return c.json({ ...base, app: p.app, grant, needsTikTok: product === "games" && !grant });
+});
+/** Games for the owner: switch them on for their TikTok username until the beta week ends. */
+betaOwner.post("/preview/games/tiktok", async (c) => {
+  const b = z.object({ handle: plain(40).pipe(z.string().regex(/^@?[A-Za-z0-9._]{2,24}$/, "That doesn't look like a TikTok username.")) }).parse(await c.req.json());
+  const user = b.handle.replace(/^@/, "").toLowerCase();
+  const taken = await get("SELECT 1 FROM tiktok_streamers WHERE username=? AND plan<>'beta' AND expires_at > ?", user, now());
+  if (!taken) await grantGames(user, "Owner", "", BETA_END);
+  const grant = "@" + user + " until " + BETA_END.slice(0, 10);
+  await setMeta("beta_owner_games", grant);
+  return c.json({ product: "games", code: "OWNER", status: "in", owner: true, app: PRODUCTS.games.app, grant, needsTikTok: false, endsAt: BETA_END, over: betaOver() });
+});
+
 /** Every tester's email (or WhatsApp), with who agreed to hear about launches: a header row, then one row per tester. */
 async function testerRows(): Promise<string[][]> {
   const rows = await all<Record<string, string | number | null>>(
