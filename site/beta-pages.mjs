@@ -70,7 +70,7 @@ const page = (p) => `<!DOCTYPE html>
   <div class="container">
     <a class="mark" href="/beta/${p.slug}/">${esc(p.name)} beta</a>
     <nav class="nav-links" aria-label="${esc(p.name)} beta">
-      <a class="btn" href="${p.full}">View full site</a>
+      <a class="btn" href="/">View full site</a>
     </nav>
   </div>
 </header>
@@ -83,7 +83,7 @@ const page = (p) => `<!DOCTYPE html>
         <h1 id="h1">${esc(p.h1)}</h1>
         <p class="lead">${esc(p.lead)}</p>
         <p class="week"><b>Beta week</b> ${WEEK}</p>
-        <a class="btn full-site" href="${p.full}">View full site</a>
+        <a class="btn full-site" href="/">View full site</a>
       </div>
       <div class="claim" id="gate">
         <form id="af" novalidate>
@@ -104,7 +104,7 @@ const page = (p) => `<!DOCTYPE html>
         <div>
           <ol class="steps-list">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
           <div id="extra"></div>
-          <div class="row"><a class="btn btn--primary" id="open" href="${p.full}">Open ${esc(p.name)}</a><a class="btn" href="${p.full}">View full site</a></div>
+          <div class="row"><a class="btn btn--primary" id="open" href="${p.full}">Open ${esc(p.name)}</a><a class="btn" href="/">View full site</a></div>
           <p class="fine">Your tester code: <span class="code inline" id="code"></span> Keep it: it opens this page again and your feedback chats.</p>
           <div class="days">
             <div><b>Day 1</b><p>What you tried first, and anything that broke.</p></div>
@@ -123,7 +123,7 @@ const page = (p) => `<!DOCTYPE html>
 
   <section class="sec" aria-labelledby="wH">
     <div class="container">
-      <div class="sec-head"><h2 id="wH">What it does</h2><p><a href="${p.full}">View full site</a></p></div>
+      <div class="sec-head"><h2 id="wH">What it does</h2><p><a href="/">View full site</a></p></div>
       <ul class="prods">${p.what.map(([h, d], i) => `<li><span class="left num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(h)}</h3><p>${esc(d)}</p></div></li>`).join("")}</ul>
     </div>
   </section>
@@ -136,7 +136,7 @@ const page = (p) => `<!DOCTYPE html>
       <p>${esc(p.name)} is made by HQ Live. Not made by, or connected to, TikTok, Twitch, Kick or YouTube.</p>
     </div>
     <ul>
-      <li><a href="${p.full}">View full site</a></li>
+      <li><a href="/">View full site</a></li>
       <li><a href="https://wa.me/27674072899" target="_blank" rel="noopener">WhatsApp us</a></li>
       <li><a href="/privacy">Privacy</a></li>
     </ul>
